@@ -36,6 +36,8 @@ export interface WeaponHost {
   /** (x, y)에 있는 로봇의 조준 방향 (라디안). 하단형은 항상 위 */
   aimAngle(x: number, y: number): number;
   has(weapon: WeaponId): boolean;
+  /** 스킬 카드 레벨에 따른 무기 피해 배율 */
+  cardMul(weapon: WeaponId): number;
   /** 피해를 주고 연출까지 처리 */
   hitTarget(t: Target, baseDamage: number): void;
   /** (x, y) 반경 안 마디를 느리게 */

@@ -96,6 +96,14 @@ export interface ThemeText {
     speed2x: string;
     lobby: string;
     invincible: string;
+    refresh: string;
+    reviveTitle: string;
+    owned: string;
+    revived: string;
+    reviveDesc: string;
+    revive: string;
+    giveUp: string;
+    notEnoughNuts: string;
   };
   lobby: {
     guestName: string;
@@ -107,6 +115,33 @@ export interface ThemeText {
     notPlayed: string;
     tabs: { shop: string; cards: string; battle: string; quest: string; ranking: string };
     comingSoon: string;
+  };
+  cards: {
+    title: string;
+    levelUp: string;
+    locked: string;
+    /** 해금 조건 안내 (bossStage 예: "1-10") */
+    unlockByStage: (bossStage: string) => string;
+    unlockByEndless: string;
+    damage: (pct: number) => string;
+    notEnough: string;
+    leveled: string;
+  };
+  shop: {
+    title: string;
+    daily: string;
+    resetIn: (h: number, m: number) => string;
+    buy: string;
+    bought: string;
+    shardsN: (n: number) => string;
+    capsule: string;
+    capsuleDesc: (shards: number) => string;
+    draw: (n: number) => string;
+    rates: (common: number, rare: number, epic: number) => string;
+    results: string;
+    notEnoughCoins: string;
+    notEnoughNuts: string;
+    ok: string;
   };
   result: {
     newBest: string;
@@ -135,6 +170,7 @@ export interface ThemeText {
     unlockAll: string;
     resetData: string;
     resetConfirm: string;
+    nextDay: string;
     done: string;
     on: string;
     off: string;

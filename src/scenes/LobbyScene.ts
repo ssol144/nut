@@ -10,7 +10,8 @@ import { getSave } from '../platform/storage';
 import { theme, TEX } from '../themes';
 import { ensureWorldTextures } from './BootScene';
 import { showDevMenu } from './DevMenu';
-import { FONT, makeButton, makeText, onFiveTaps, toast } from './ui';
+import { anyCardUpgradable } from '../core/economy';
+import { createTabBar, createTopBar, FONT, makeButton, makeText, onFiveTaps, toast } from './ui';
 
 const W = SCREEN.width;
 const H = SCREEN.height;
@@ -18,8 +19,6 @@ const T = theme.text;
 const P = theme.palette;
 const PER_WORLD = STAGE_FORMULA.stagesPerWorld;
 
-const TOP_H = 96;
-const TAB_H = 112;
 const GRID_TOP = 360;
 const CELL_W = 316;
 const CELL_H = 104;
@@ -30,8 +29,7 @@ export class LobbyScene extends Phaser.Scene {
   private world = 1;
   private selected = 1;
   private bg!: Phaser.GameObjects.Image;
-  private coinText!: Phaser.GameObjects.Text;
-  private nutText!: Phaser.GameObjects.Text;
+  private topBar!: { refresh: () => void };
   private worldLayer!: Phaser.GameObjects.Container;
   private stageLayer!: Phaser.GameObjects.Container;
   private selectedText!: Phaser.GameObjects.Text;
@@ -54,7 +52,7 @@ export class LobbyScene extends Phaser.Scene {
     this.bg = this.add.image(0, 0, TEX.background(this.world)).setOrigin(0, 0);
     this.add.rectangle(0, 0, W, H, P.hex.overlay, 0.35).setOrigin(0, 0);
 
-    this.createTopBar();
+    this.topBar = createTopBar(this);
     const title = makeText(this, W / 2, 168, T.gameTitle, 64, P.css.title, '900');
     onFiveTaps(this, title, () => this.openDevMenu());
 
@@ -68,38 +66,19 @@ export class LobbyScene extends Phaser.Scene {
       fill: P.hex.rarity.epic,
       edge: 0xffffff,
     });
-    this.createTabs();
+    createTabBar(this, 'battle', { cards: anyCardUpgradable(getSave()) });
     this.refresh();
   }
 
   private refresh(): void {
     this.save = getSave();
-    this.coinText.setText(T.formatNumber(this.save.coins));
-    this.nutText.setText(T.formatNumber(this.save.goldNuts));
+    this.topBar.refresh();
     ensureWorldTextures(this, this.world);
     this.bg.setTexture(TEX.background(this.world));
     this.drawWorldTabs();
     this.drawStages();
     const s = buildStage(this.selected);
     this.selectedText.setText(T.stageName(s.id, s.world, s.indexInWorld, s.isBoss));
-  }
-
-  // ── 상단 ──
-
-  private createTopBar(): void {
-    this.add.rectangle(0, 0, W, TOP_H, P.hex.overlay, 0.6).setOrigin(0, 0);
-    this.add
-      .text(24, TOP_H / 2, T.lobby.guestName, { fontFamily: FONT, fontSize: '28px', fontStyle: '800', color: P.css.title })
-      .setOrigin(0, 0.5);
-    const pill = (x: number, icon: string) => {
-      this.add.rectangle(x, TOP_H / 2, 170, 52, P.hex.panel, 0.95).setStrokeStyle(2, P.hex.buttonEdge, 0.4);
-      this.add.image(x - 62, TOP_H / 2, TEX.icon(icon)).setScale(0.75);
-      return this.add
-        .text(x + 66, TOP_H / 2, '', { fontFamily: FONT, fontSize: '28px', fontStyle: '900', color: P.css.gold })
-        .setOrigin(1, 0.5);
-    };
-    this.coinText = pill(W - 296, 'coin');
-    this.nutText = pill(W - 106, 'goldNut');
   }
 
   // ── 월드 탭 ──
@@ -215,39 +194,6 @@ export class LobbyScene extends Phaser.Scene {
       this.refresh();
     });
     return c;
-  }
-
-  // ── 하단 탭 ──
-
-  private createTabs(): void {
-    const y0 = H - TAB_H;
-    this.add.rectangle(0, y0, W, TAB_H, P.hex.overlay, 0.75).setOrigin(0, 0);
-    const tabs: { id: keyof typeof T.lobby.tabs; icon: string }[] = [
-      { id: 'shop', icon: 'tab.shop' },
-      { id: 'cards', icon: 'tab.cards' },
-      { id: 'battle', icon: 'tab.battle' },
-      { id: 'quest', icon: 'tab.quest' },
-      { id: 'ranking', icon: 'tab.ranking' },
-    ];
-    const tw = W / tabs.length;
-    tabs.forEach((t, i) => {
-      const x = tw * i + tw / 2;
-      const on = t.id === 'battle';
-      const hit = this.add.rectangle(x, y0 + TAB_H / 2, tw, TAB_H, P.hex.button, on ? 0.8 : 0.001);
-      hit.setInteractive({ useHandCursor: true });
-      this.add.image(x, y0 + 42, TEX.icon(t.icon)).setScale(0.6).setAlpha(on ? 1 : 0.55);
-      this.add
-        .text(x, y0 + 86, T.lobby.tabs[t.id], {
-          fontFamily: FONT,
-          fontSize: '22px',
-          fontStyle: '800',
-          color: on ? P.css.title : P.css.subText,
-        })
-        .setOrigin(0.5);
-      hit.on('pointerup', () => {
-        if (!on) toast(this, T.lobby.comingSoon);
-      });
-    });
   }
 
   // ── 이동 ──

@@ -368,4 +368,47 @@ export const SAVE = {
 export const DEV = {
   giveCoins: 10_000,
   giveNuts: 1_000,
+  /** '하루 넘기기' 한 번에 앞당기는 시간 (ms) */
+  dayMs: 24 * 60 * 60 * 1000,
+} as const;
+
+/** 하루 초기화 시각 (8-5장, 기기 시간 기준) */
+export const DAY = {
+  resetHour: 5,
+} as const;
+
+/** 스킬 카드 (8-3, 9장). 레벨 n → n+1: 조각 shardsPerLevel × n + 코인 coinsPerLevel × n */
+export const SKILL_CARD = {
+  damagePerLevel: 0.08,
+  shardsPerLevel: 2,
+  coinsPerLevel: 100,
+} as const;
+
+/** 판 안 카드 새로고침 가격 (황금 너트). 마지막 값이 이후 계속 */
+export const REFRESH = {
+  prices: [10, 20, 40],
+} as const;
+
+/** 부활 (8-2장) */
+export const REVIVE = {
+  price: 50,
+  perRun: 1,
+  /** 부활 시 행렬을 경로 뒤로 미는 거리 */
+  pushBack: 700,
+} as const;
+
+/** 일일 상점 (8-3장). 해금된 무기 조각 묶음, 가격은 등급별 코인 */
+export const SHOP = {
+  items: 3,
+  shardsPerItem: 5,
+  prices: { common: 150, rare: 300, epic: 600, legendary: 1200 },
+} as const;
+
+/** 보급 캡슐 (8-2장). 1회 = 무기 하나의 조각 shardsPerDraw개 */
+export const CAPSULE = {
+  singlePrice: 100,
+  tenPrice: 900,
+  shardsPerDraw: 5,
+  /** 등급 확률 (%). 해금된 무기가 없는 등급은 빼고 다시 나눈다 */
+  rarityWeights: { common: 45, rare: 40, epic: 15, legendary: 0 },
 } as const;

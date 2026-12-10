@@ -1,12 +1,12 @@
 /**
  * 3장 선택 창 (7장). 전투를 멈춘 상태에서 띄운다.
- * 새로고침 버튼(황금 너트)은 경제가 들어오는 3단계에서 추가한다.
+ * 아래에 새로고침 버튼 (황금 너트, 가격은 한 판 안에서 오른다).
  */
 import Phaser from 'phaser';
 import { SCREEN } from '../config/balance';
 import { cardEffect, cardRarity, cardWeapon, isNewWeaponCard, type CardId, type RunBuild } from '../core/upgrades';
 import { theme, TEX } from '../themes';
-import { FONT } from './ui';
+import { FONT, makeButton } from './ui';
 
 const W = SCREEN.width;
 const H = SCREEN.height;
@@ -21,6 +21,8 @@ export interface UpgradeOverlayOptions {
   cards: CardId[];
   build: RunBuild;
   onPick: (card: CardId) => void;
+  /** 새로고침 가격과 보유 황금 너트. 없으면 버튼을 그리지 않음 */
+  refresh?: { price: number; owned: number; onRefresh: () => void };
 }
 
 export function showUpgradeOverlay(scene: Phaser.Scene, o: UpgradeOverlayOptions): Phaser.GameObjects.Container {
@@ -116,6 +118,43 @@ export function showUpgradeOverlay(scene: Phaser.Scene, o: UpgradeOverlayOptions
     });
     c.add(cardC);
   });
+
+  if (o.refresh) {
+    const r = o.refresh;
+    const by = top + totalH + 90;
+    const ok = r.owned >= r.price;
+    const btn = makeButton(
+      scene,
+      W / 2,
+      by,
+      '',
+      () => {
+        if (picked || scene.time.now - openedAt < INPUT_DELAY_MS) return;
+        if (!ok) {
+          const t = scene.add
+            .text(W / 2, by - 70, T.ui.notEnoughNuts, { fontFamily: FONT, fontSize: '26px', fontStyle: '800', color: P.css.danger })
+            .setOrigin(0.5);
+          c.add(t);
+          scene.tweens.add({ targets: t, alpha: 0, delay: 700, duration: 400, onComplete: () => t.destroy() });
+          return;
+        }
+        picked = true;
+        r.onRefresh();
+      },
+      { w: 320, h: 80, size: 28, fill: ok ? P.hex.button : P.hex.panel },
+    );
+    const style = { fontFamily: FONT, fontSize: '28px', fontStyle: '800', color: P.css.title };
+    btn.add(scene.add.text(-30, 0, T.ui.refresh, style).setOrigin(0.5));
+    btn.add(scene.add.image(62, 0, TEX.icon('goldNut')).setScale(0.45));
+    btn.add(scene.add.text(84, 0, T.formatNumber(r.price), { ...style, color: P.css.gold }).setOrigin(0, 0.5));
+    btn.setAlpha(ok ? 1 : 0.6);
+    c.add(btn);
+    c.add(
+      scene.add
+        .text(W / 2, by + 62, `${T.ui.owned} ${T.formatNumber(r.owned)}`, { fontFamily: FONT, fontSize: '20px', fontStyle: '700', color: P.css.gold })
+        .setOrigin(0.5),
+    );
+  }
 
   return c;
 }

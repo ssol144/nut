@@ -397,6 +397,29 @@ export function drawIcon(g: G, iconId: string): Size {
       g.strokeCircle(c, c, 26);
       return { w: S, h: S };
     }
+    case 'capsule': {
+      // 보급 캡슐: 낙하산에 매달린 세로형 금속 보급 포드 (가운데 너트 표시)
+      g.fillStyle(C.supply, 1);
+      g.fillRoundedRect(10, 2, 44, 12, { tl: 12, tr: 12, bl: 2, br: 2 });
+      g.lineStyle(2, C.metalLight, 0.9);
+      g.lineBetween(12, 13, 24, 22);
+      g.lineBetween(52, 13, 40, 22);
+      g.lineBetween(32, 13, 32, 22);
+      g.fillStyle(C.outline, 1);
+      g.fillRoundedRect(19, 20, 26, 42, 8);
+      g.fillStyle(C.metalLight, 1);
+      g.fillRoundedRect(22, 23, 20, 36, 6);
+      g.fillStyle(C.supply, 1);
+      g.fillRect(22, 28, 20, 5);
+      g.fillRect(22, 50, 20, 5);
+      g.fillStyle(C.outline, 1);
+      g.fillCircle(32, 41, 7);
+      g.fillStyle(C.gold, 1);
+      g.fillCircle(32, 41, 5);
+      g.fillStyle(C.outline, 1);
+      g.fillCircle(32, 41, 2);
+      return { w: S, h: S };
+    }
     case 'smoke': {
       g.fillStyle(0xdfe5f0, 0.85);
       g.fillCircle(16, 18, 12);

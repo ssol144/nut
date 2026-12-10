@@ -1,6 +1,7 @@
 /** 화면 공통: 글꼴, 버튼, 글자 */
 import Phaser from 'phaser';
-import { theme } from '../themes';
+import { getSave } from '../platform/storage';
+import { theme, TEX } from '../themes';
 
 /** 시스템 글꼴만 사용, 외부 파일 없음 */
 export const FONT = '"Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif';
@@ -86,5 +87,74 @@ export function onFiveTaps(scene: Phaser.Scene, obj: Phaser.GameObjects.GameObje
       taps = [];
       fn();
     }
+  });
+}
+
+// ── 화면 공통: 상단 화폐 표시, 하단 탭 ──
+
+export const TOP_BAR_H = 96;
+export const TAB_BAR_H = 112;
+
+/** 상단 바: 닉네임, 코인, 황금 너트. refresh()로 숫자를 새로 그린다 */
+export function createTopBar(scene: Phaser.Scene, title?: string): { refresh: () => void } {
+  const W = scene.scale.width;
+  const T = theme.text;
+  scene.add.rectangle(0, 0, W, TOP_BAR_H, P.hex.overlay, 0.6).setOrigin(0, 0).setDepth(50);
+  scene.add
+    .text(24, TOP_BAR_H / 2, title ?? T.lobby.guestName, { fontFamily: FONT, fontSize: '28px', fontStyle: '800', color: P.css.title })
+    .setOrigin(0, 0.5)
+    .setDepth(51);
+  const pill = (x: number, icon: string) => {
+    scene.add.rectangle(x, TOP_BAR_H / 2, 170, 52, P.hex.panel, 0.95).setStrokeStyle(2, P.hex.buttonEdge, 0.4).setDepth(51);
+    scene.add.image(x - 62, TOP_BAR_H / 2, TEX.icon(icon)).setScale(0.75).setDepth(52);
+    return scene.add
+      .text(x + 66, TOP_BAR_H / 2, '', { fontFamily: FONT, fontSize: '28px', fontStyle: '900', color: P.css.gold })
+      .setOrigin(1, 0.5)
+      .setDepth(52);
+  };
+  const coin = pill(W - 296, 'coin');
+  const nut = pill(W - 106, 'goldNut');
+  const refresh = () => {
+    const s = getSave();
+    coin.setText(T.formatNumber(s.coins));
+    nut.setText(T.formatNumber(s.goldNuts));
+  };
+  refresh();
+  return { refresh };
+}
+
+export type TabId = 'shop' | 'cards' | 'battle' | 'quest' | 'ranking';
+
+/** 하단 탭 5개. 화면 이동은 탭이 직접 한다. badges: 빨간 점을 찍을 탭 */
+export function createTabBar(scene: Phaser.Scene, active: TabId, badges: Partial<Record<TabId, boolean>> = {}): void {
+  const W = scene.scale.width;
+  const H = scene.scale.height;
+  const T = theme.text;
+  const y0 = H - TAB_BAR_H;
+  scene.add.rectangle(0, y0, W, TAB_BAR_H, P.hex.overlay, 0.85).setOrigin(0, 0).setDepth(50);
+  const tabs: { id: TabId; scene?: string }[] = [
+    { id: 'shop', scene: 'Shop' },
+    { id: 'cards', scene: 'Cards' },
+    { id: 'battle', scene: 'Lobby' },
+    { id: 'quest' },
+    { id: 'ranking' },
+  ];
+  const tw = W / tabs.length;
+  tabs.forEach((t, i) => {
+    const x = tw * i + tw / 2;
+    const on = t.id === active;
+    const hit = scene.add.rectangle(x, y0 + TAB_BAR_H / 2, tw, TAB_BAR_H, P.hex.button, on ? 0.8 : 0.001).setDepth(51);
+    hit.setInteractive({ useHandCursor: true });
+    scene.add.image(x, y0 + 42, TEX.icon(`tab.${t.id}`)).setScale(0.6).setAlpha(on ? 1 : 0.55).setDepth(52);
+    scene.add
+      .text(x, y0 + 86, T.lobby.tabs[t.id], { fontFamily: FONT, fontSize: '22px', fontStyle: '800', color: on ? P.css.title : P.css.subText })
+      .setOrigin(0.5)
+      .setDepth(52);
+    if (badges[t.id]) scene.add.circle(x + 26, y0 + 22, 9, P.hex.danger, 1).setStrokeStyle(2, 0xffffff, 1).setDepth(53);
+    hit.on('pointerup', () => {
+      if (on) return;
+      if (t.scene) scene.scene.start(t.scene);
+      else toast(scene, T.lobby.comingSoon);
+    });
   });
 }

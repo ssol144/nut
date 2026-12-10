@@ -15,6 +15,7 @@ import {
   MAX_FRAME,
   PLAYER,
   PUSH_BACK,
+  REVIVE,
   ROLLER,
   SCREEN,
   SIM_STEP,
@@ -42,6 +43,7 @@ import {
   type RunBuild,
   type XpState,
 } from '../core/upgrades';
+import { canRevive, cardDamageMul, refreshPrice, spendNuts } from '../core/economy';
 import { applyRunResult } from '../core/progression';
 import { unlockedWeapons } from '../core/save';
 import { vibrate } from '../platform/haptics';
@@ -57,7 +59,7 @@ import type { ResultData } from './ResultScene';
 import { FONT } from './ui';
 import { showUpgradeOverlay } from './UpgradeOverlay';
 
-type State = 'ready' | 'playing' | 'paused' | 'picking' | 'ended';
+type State = 'ready' | 'playing' | 'paused' | 'picking' | 'reviving' | 'ended';
 type PickReason = 'levelUp' | 'supply';
 
 interface Popup {
@@ -97,6 +99,10 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   private popups: Popup[] = [];
   private debris: Phaser.GameObjects.Particles.ParticleEmitter[] = [];
   private state: State = 'ready';
+  /** 스킬 카드 레벨에 따른 무기별 피해 배율 (판 시작 시 고정) */
+  private cardMuls: Partial<Record<WeaponId, number>> = {};
+  private refreshCount = 0;
+  private revivesUsed = 0;
   private dragStartX = 0;
   private playerStartX = 0;
   private dragging = false;
@@ -165,6 +171,10 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.smoke = undefined;
     const save = getSave();
     this.available = unlockedWeapons(save);
+    this.cardMuls = {};
+    for (const w of this.available) this.cardMuls[w] = cardDamageMul(save.cards[w]?.level ?? 1);
+    this.refreshCount = 0;
+    this.revivesUsed = 0;
     this.speedMul = save.settings.speed2x ? SPEED_2X : 1;
   }
 
@@ -268,6 +278,10 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
 
   has(w: WeaponId): boolean {
     return this.build.weapons.includes(w);
+  }
+
+  cardMul(w: WeaponId): number {
+    return this.cardMuls[w] ?? 1;
   }
 
   hitTarget(t: Target, baseDamage: number): void {
@@ -674,10 +688,58 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       if (devState.invincible) {
         this.chain.pushBack(PUSH_BACK);
         this.showBanner(T.ui.invincible, P.css.gold, 0.8);
+      } else if (this.revivesUsed < REVIVE.perRun) {
+        this.showReviveOverlay();
       } else {
         this.endBattle(false);
       }
     }
+  }
+
+  // ───────────────────────── 부활 (8-2) ─────────────────────────
+
+  private showReviveOverlay(): void {
+    this.state = 'reviving';
+    this.dragging = false;
+    vibrate(HAPTICS.defeat);
+    const c = this.makeOverlay(520);
+    const top = H / 2 - 260;
+    this.addText(c, top + 80, T.ui.reviveTitle, 44, P.css.title, '900');
+    this.addText(c, top + 150, T.ui.reviveDesc, 26, P.css.subText, '700');
+    const owned = getSave().goldNuts;
+    const ok = canRevive(getSave(), this.revivesUsed);
+    const price = this.addText(c, top + 240, `${T.formatNumber(REVIVE.price)}`, 40, P.css.gold, '900');
+    const nut = this.add.image(price.x - price.width / 2 - 34, price.y, TEX.icon('goldNut')).setScale(0.7);
+    c.add(nut);
+    this.addText(c, top + 300, `${T.ui.owned} ${T.formatNumber(owned)}`, 22, P.css.subText, '700');
+    const warn = this.addText(c, top + 470, ok ? '' : T.ui.notEnoughNuts, 24, P.css.danger, '800');
+    this.addButton(c, W / 2 - 125, top + 400, T.ui.revive, () => {
+      if (this.state !== 'reviving') return;
+      let paid = false;
+      updateSave((sv) => {
+        if (!canRevive(sv, this.revivesUsed)) return sv;
+        const next = spendNuts(sv, REVIVE.price);
+        if (!next) return sv;
+        paid = true;
+        return next;
+      });
+      if (!paid) {
+        warn.setText(T.ui.notEnoughNuts);
+        this.tweens.add({ targets: warn, scale: 1.15, duration: 90, yoyo: true });
+        return;
+      }
+      this.revivesUsed++;
+      this.chain.pushBack(REVIVE.pushBack);
+      this.layoutSegments();
+      this.closeOverlay();
+      this.state = 'playing';
+      this.showBanner(T.ui.revived, P.css.gold, 1.0);
+    });
+    this.addButton(c, W / 2 + 125, top + 400, T.ui.giveUp, () => {
+      if (this.state !== 'reviving') return;
+      this.closeOverlay();
+      this.endBattle(false);
+    });
   }
 
   private layoutSegments(): void {
@@ -719,6 +781,10 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   private openPick(): void {
     const reason = this.pickQueue.shift();
     if (!reason) return;
+    this.showPick(reason);
+  }
+
+  private showPick(reason: PickReason): void {
     const favored = CARD_WEIGHT.centerFavored as readonly string[];
     const center = this.layout.kind === 'center';
     const cards = drawCards(this.build, this.available, Math.random, undefined, (card) => {
@@ -742,6 +808,23 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
         c.destroy(true);
         this.state = 'playing';
         if (this.pickQueue.length > 0) this.openPick();
+      },
+      refresh: {
+        price: refreshPrice(this.refreshCount),
+        owned: getSave().goldNuts,
+        onRefresh: () => {
+          const cost = refreshPrice(this.refreshCount);
+          let paid = false;
+          updateSave((sv) => {
+            const next = spendNuts(sv, cost);
+            if (!next) return sv;
+            paid = true;
+            return next;
+          });
+          c.destroy(true);
+          if (paid) this.refreshCount++;
+          this.showPick(reason);
+        },
       },
     });
   }

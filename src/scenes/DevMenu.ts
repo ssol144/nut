@@ -5,6 +5,7 @@
 import Phaser from 'phaser';
 import { DEV, SCREEN, STAGE_FORMULA } from '../config/balance';
 import { applyUnlocks } from '../core/progression';
+import { addDevOffset } from '../platform/clock';
 import { resetSave, updateSave } from '../platform/storage';
 import { theme } from '../themes';
 import { devState } from './battle/devState';
@@ -33,7 +34,7 @@ export interface DevMenuOptions {
 export function showDevMenu(scene: Phaser.Scene, o: DevMenuOptions): Phaser.GameObjects.Container {
   const c = scene.add.container(0, 0).setDepth(1300);
   const dim = scene.add.rectangle(0, 0, W, H, P.hex.overlay, 0.8).setOrigin(0, 0).setInteractive();
-  const panelH = o.inBattle ? 980 : 800;
+  const panelH = o.inBattle ? 1065 : 885;
   const top = H / 2 - panelH / 2;
   const panel = scene.add.rectangle(W / 2, H / 2, 620, panelH, P.hex.panel, 1).setStrokeStyle(4, P.hex.warning, 0.8);
   c.add([dim, panel]);
@@ -118,11 +119,19 @@ export function showDevMenu(scene: Phaser.Scene, o: DevMenuOptions): Phaser.Game
     changed();
   });
   c.add(reset);
+  // 하루 넘기기: 기기 시간을 24시간 앞당긴 것처럼 (일일 상점·퀘스트 초기화 확인용)
+  c.add(
+    btn(W / 2, top + 650, 520, T.dev.nextDay, () => {
+      addDevOffset(DEV.dayMs);
+      toast(scene, T.dev.done);
+      changed();
+    }),
+  );
 
   if (o.inBattle) {
-    if (o.onLevelUp) c.add(btn(L, top + 670, 250, T.dev.levelUp, o.onLevelUp));
-    if (o.onSurge) c.add(btn(R, top + 670, 250, T.dev.surge, o.onSurge));
-    if (o.onKillAll) c.add(btn(W / 2, top + 755, 520, T.dev.killAll, o.onKillAll));
+    if (o.onLevelUp) c.add(btn(L, top + 755, 250, T.dev.levelUp, o.onLevelUp));
+    if (o.onSurge) c.add(btn(R, top + 755, 250, T.dev.surge, o.onSurge));
+    if (o.onKillAll) c.add(btn(W / 2, top + 840, 520, T.dev.killAll, o.onKillAll));
   }
   c.add(btn(W / 2, top + panelH - 80, 520, T.dev.close, o.onClose));
   return c;

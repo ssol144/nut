@@ -6,6 +6,7 @@ import Phaser from 'phaser';
 import { CHAIN_LIGHTNING, DRONE, FROST, LASER, MISSILE, PULSE, RAILGUN, ROLLER, SCREEN } from '../../config/balance';
 import { circlesOverlap, findNearest } from '../../core/combat';
 import { theme, TEX } from '../../themes';
+import type { WeaponId } from '../../config/weapons';
 import type { RobotRef, Target, WeaponHost } from './types';
 
 const W = SCREEN.width;
@@ -124,9 +125,9 @@ export class WeaponSystem {
     }
   }
 
-  /** 이 로봇의 피해 배율을 곱해 전투 화면에 피해 요청 */
-  private hit(t: Target, base: number): void {
-    this.host.hitTarget(t, base * this.robot.damageScale);
+  /** 이 로봇의 피해 배율과 스킬 카드 레벨 배율을 곱해 전투 화면에 피해 요청 */
+  private hit(t: Target, base: number, weapon: WeaponId): void {
+    this.host.hitTarget(t, base * this.robot.damageScale * this.host.cardMul(weapon));
   }
 
   /** 포구 위치와 조준 방향 (단위 벡터) */
@@ -255,7 +256,7 @@ export class WeaponSystem {
       const t = this.firstHit(s.img.x, s.img.y, LASER.bulletRadius);
       if (t) {
         this.lasers.kill(s);
-        this.hit(t, LASER.damage);
+        this.hit(t, LASER.damage, 'laser');
       }
     }
   }
@@ -284,7 +285,7 @@ export class WeaponSystem {
       const t = this.firstHit(x, y, DRONE.radius, (q) => (cd.get(q.view.seg.index) ?? 0) > now);
       if (t) {
         cd.set(t.view.seg.index, now + DRONE.hitCooldown);
-        this.hit(t, DRONE.damage);
+        this.hit(t, DRONE.damage, 'drone');
       }
     }
   }
@@ -313,7 +314,7 @@ export class WeaponSystem {
       const t = this.firstHit(s.img.x, s.img.y, RAILGUN.radius, (q) => s.hitSet.has(q.view.seg.index));
       if (t) {
         s.hitSet.add(t.view.seg.index);
-        this.hit(t, RAILGUN.damage);
+        this.hit(t, RAILGUN.damage, 'railgun');
         s.left--;
         if (s.left <= 0) this.rails.kill(s);
       }
@@ -354,7 +355,7 @@ export class WeaponSystem {
     const hitIdx = new Set<number>();
     let cur = first;
     hitIdx.add(targets.indexOf(first));
-    this.hit(cur, CHAIN_LIGHTNING.damage);
+    this.hit(cur, CHAIN_LIGHTNING.damage, 'chain');
     for (let b = 0; b < this.host.stats.chain.bounces; b++) {
       // 이미 죽은 마디도 후보에서 빼기
       targets.forEach((q, i) => {
@@ -373,7 +374,7 @@ export class WeaponSystem {
         total: CHAIN_LIGHTNING.boltShowTime,
       });
       hitIdx.add(ni);
-      this.hit(next, CHAIN_LIGHTNING.damage);
+      this.hit(next, CHAIN_LIGHTNING.damage, 'chain');
       cur = next;
     }
   }
@@ -403,7 +404,7 @@ export class WeaponSystem {
       const t = this.firstHit(s.img.x, s.img.y, FROST.radius);
       if (!t) continue;
       this.frosts.kill(s);
-      this.hit(t, FROST.damage);
+      this.hit(t, FROST.damage, 'frost');
       this.host.slowAround(t.x, t.y, FROST.areaRadius, this.host.stats.frost.slow, FROST.duration);
       this.fx.push({ kind: 'ring', x1: t.x, y1: t.y, x2: FROST.areaRadius, y2: 0, life: 0.35, total: 0.35 });
     }
@@ -453,7 +454,7 @@ export class WeaponSystem {
       const t = this.firstHit(img.x, img.y, r, (q) => (s.cooldown.get(q.view.seg.index) ?? 0) > now);
       if (t) {
         s.cooldown.set(t.view.seg.index, now + ROLLER.hitCooldown);
-        this.hit(t, ROLLER.damage);
+        this.hit(t, ROLLER.damage, 'roller');
       }
     }
   }
@@ -515,12 +516,12 @@ export class WeaponSystem {
       const t = this.firstHit(img.x, img.y, MISSILE.radius);
       if (!t) continue;
       this.missiles.kill(s);
-      this.hit(t, MISSILE.damage);
+      this.hit(t, MISSILE.damage, 'missile');
       // 주변 폭발
       const r2 = MISSILE.blastRadius;
       for (const q of targets) {
         if (q === t || !q.view.seg.alive) continue;
-        if ((q.x - t.x) ** 2 + (q.y - t.y) ** 2 <= (r2 + q.r) ** 2) this.hit(q, MISSILE.blastDamage);
+        if ((q.x - t.x) ** 2 + (q.y - t.y) ** 2 <= (r2 + q.r) ** 2) this.hit(q, MISSILE.blastDamage, 'missile');
       }
       this.fx.push({ kind: 'blast', x1: t.x, y1: t.y, x2: r2, y2: 0, life: 0.3, total: 0.3 });
     }
@@ -546,7 +547,7 @@ export class WeaponSystem {
         const d = Math.hypot(t.x - p.x, t.y - p.y);
         if (Math.abs(d - p.r) <= PULSE.thickness / 2 + t.r) {
           p.hit.add(t.view.seg.index);
-          this.hit(t, PULSE.damage);
+          this.hit(t, PULSE.damage, 'pulse');
         }
       }
       if (p.r >= p.max) this.pulses.splice(i, 1);
