@@ -68,6 +68,7 @@ export interface ThemeText {
     tapToResume: string;
     resume: string;
     retry: string;
+    nextStage: string;
     cleared: string;
     defeated: string;
     defeatedSub: string;

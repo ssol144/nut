@@ -93,6 +93,7 @@ export const text: ThemeText = {
     tapToResume: '화면을 눌러 계속',
     resume: '계속',
     retry: '다시 하기',
+    nextStage: '다음 스테이지',
     cleared: '클리어!',
     defeated: '방어선 돌파됨',
     defeatedSub: '지네가 방어선에 닿았습니다',

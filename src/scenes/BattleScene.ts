@@ -17,6 +17,7 @@ import {
   SCREEN,
   SIM_STEP,
   SPEED_2X,
+  STAGE_FORMULA,
   SURGE,
 } from '../config/balance';
 import { buildStage, type StageDef } from '../config/stages';
@@ -497,6 +498,16 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.scene.restart({ stage });
   }
 
+  /** 다른 스테이지로 이동. 주소(#stage번호)도 바꿔서 새로고침해도 그 스테이지로 시작 */
+  private goToStage(stage: number): void {
+    try {
+      window.location.hash = `stage${stage}`;
+    } catch {
+      // 주소를 바꿀 수 없는 환경이면 무시
+    }
+    this.restart(stage);
+  }
+
   // ───────────────────────── 매 프레임 ─────────────────────────
 
   update(time: number, deltaMs: number): void {
@@ -772,14 +783,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.devMenu = showDevMenu(this, {
       stage: this.stage.id,
       inBattle,
-      onStart: (stage) => {
-        try {
-          window.location.hash = `stage${stage}`;
-        } catch {
-          // 주소를 바꿀 수 없는 환경이면 무시
-        }
-        this.restart(stage);
-      },
+      onStart: (stage) => this.goToStage(stage),
       onLevelUp: () => {
         this.pickQueue.push('levelUp');
         close();
@@ -851,6 +855,12 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       c.add(this.add.circle(x, top + 360, 38, P.hex.button, 1).setStrokeStyle(3, P.hex.buttonEdge, 0.6));
       c.add(this.add.image(x, top + 360, TEX.icon(w)).setScale(0.9));
     });
-    this.addButton(c, W / 2, top + 470, T.ui.retry, () => this.restart(this.stage.id));
+    const hasNext = cleared && this.stage.id < STAGE_FORMULA.stagesPerWorld * STAGE_FORMULA.worlds;
+    if (hasNext) {
+      this.addButton(c, W / 2 - 125, top + 470, T.ui.retry, () => this.restart(this.stage.id));
+      this.addButton(c, W / 2 + 125, top + 470, T.ui.nextStage, () => this.goToStage(this.stage.id + 1));
+    } else {
+      this.addButton(c, W / 2, top + 470, T.ui.retry, () => this.restart(this.stage.id));
+    }
   }
 }
