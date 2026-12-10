@@ -1,0 +1,165 @@
+/**
+ * 판 밖 성장 (9장): 판 결과 반영, 상자, 조각, 무기 해금.
+ * 순수 함수. 저장 데이터를 바꾸지 않고 새 데이터를 돌려준다.
+ */
+import { REWARDS, STAGE_FORMULA } from '../config/balance';
+import { FIRST_WAVE_WEAPONS, WEAPONS, type WeaponId } from '../config/weapons';
+import { stageRecord, unlockedWeapons, type SaveData } from './save';
+
+export interface RunResult {
+  stage: number;
+  isBoss: boolean;
+  destroyed: number;
+  total: number;
+  cleared: boolean;
+}
+
+export interface ShardGain {
+  weapon: WeaponId;
+  amount: number;
+}
+
+export interface RunRewards {
+  percent: number;
+  newBest: boolean;
+  prevBest: number;
+  /** 클리어 기본 보상 */
+  clearCoins: number;
+  /** 첫 클리어 황금 너트 */
+  firstClearNuts: number;
+  /** 이번에 처음 연 상자 (0: 25%, 1: 50%, 2: 100%) */
+  chestsOpened: number[];
+  chestCoins: number;
+  shards: ShardGain[];
+  /** 이번 판으로 새로 해금된 무기 */
+  unlocked: WeaponId[];
+  /** 새로 열린 스테이지 (없으면 0) */
+  newStageUnlocked: number;
+  totalCoins: number;
+  totalNuts: number;
+}
+
+export function survivalPercent(destroyed: number, total: number): number {
+  if (total <= 0) return 0;
+  return Math.max(0, Math.min(100, Math.floor((destroyed / total) * 100)));
+}
+
+/** 해금 조건 충족 여부 (6장) */
+export function meetsUnlock(s: SaveData, w: WeaponId): boolean {
+  const u = WEAPONS[w].unlock;
+  switch (u.kind) {
+    case 'default':
+      return true;
+    case 'world':
+      return s.clearedStage >= u.world * STAGE_FORMULA.stagesPerWorld;
+    case 'stage':
+      return s.clearedStage >= u.stage;
+    case 'endless':
+      return s.endless.bestScore > 0;
+  }
+}
+
+/** 조건을 채웠는데 아직 안 열린 무기를 연다 */
+export function applyUnlocks(s: SaveData): { save: SaveData; unlocked: WeaponId[] } {
+  const unlocked: WeaponId[] = [];
+  const cards = { ...s.cards };
+  for (const w of FIRST_WAVE_WEAPONS) {
+    if (!cards[w]?.unlocked && meetsUnlock(s, w)) {
+      cards[w] = { ...(cards[w] ?? { level: 1, shards: 0 }), unlocked: true };
+      unlocked.push(w);
+    }
+  }
+  return { save: unlocked.length ? { ...s, cards } : s, unlocked };
+}
+
+/** 해금된 무기 중 하나를 골라 조각 n개 */
+export function rollShards(s: SaveData, amount: number, rng: () => number): ShardGain {
+  const pool = unlockedWeapons(s);
+  const weapon = pool[Math.min(pool.length - 1, Math.floor(rng() * pool.length))] ?? 'laser';
+  return { weapon, amount };
+}
+
+function addShards(s: SaveData, g: ShardGain): SaveData {
+  const c = s.cards[g.weapon];
+  return { ...s, cards: { ...s.cards, [g.weapon]: { ...c, shards: c.shards + g.amount } } };
+}
+
+/** 판 결과를 저장 데이터에 반영하고 받은 보상을 돌려준다 */
+export function applyRunResult(
+  save: SaveData,
+  r: RunResult,
+  rng: () => number = Math.random,
+  now = Date.now(),
+): { save: SaveData; rewards: RunRewards } {
+  const percent = r.cleared ? 100 : survivalPercent(r.destroyed, r.total);
+  const key = String(r.stage);
+  const prev = stageRecord(save, r.stage);
+  const rec = { ...prev, chests: [...prev.chests] as [boolean, boolean, boolean] };
+  const rewards: RunRewards = {
+    percent,
+    newBest: percent > prev.bestPercent,
+    prevBest: prev.bestPercent,
+    clearCoins: 0,
+    firstClearNuts: 0,
+    chestsOpened: [],
+    chestCoins: 0,
+    shards: [],
+    unlocked: [],
+    newStageUnlocked: 0,
+    totalCoins: 0,
+    totalNuts: 0,
+  };
+  rec.bestPercent = Math.max(prev.bestPercent, percent);
+
+  let s: SaveData = {
+    ...save,
+    stats: {
+      ...save.stats,
+      runs: save.stats.runs + 1,
+      clears: save.stats.clears + (r.cleared ? 1 : 0),
+      segmentsDestroyed: save.stats.segmentsDestroyed + r.destroyed,
+      perfectClears: save.stats.perfectClears + (r.cleared ? 1 : 0),
+    },
+  };
+
+  if (r.cleared) {
+    rewards.clearCoins = REWARDS.clearCoinsPerStage * r.stage;
+    if (!prev.firstClearClaimed) {
+      rewards.firstClearNuts = r.isBoss ? REWARDS.firstClearBossNuts : REWARDS.firstClearNuts;
+      rec.firstClearClaimed = true;
+    }
+    if (r.stage > s.clearedStage) {
+      s = { ...s, clearedStage: r.stage };
+      const maxStage = STAGE_FORMULA.stagesPerWorld * STAGE_FORMULA.worlds;
+      if (r.stage < maxStage) rewards.newStageUnlocked = r.stage + 1;
+    }
+  }
+
+  // 상자: 최고 기록이 기준을 처음 넘으면
+  REWARDS.chestThresholds.forEach((th, i) => {
+    if (rec.chests[i] || rec.bestPercent < th) return;
+    rec.chests[i] = true;
+    rewards.chestsOpened.push(i);
+  });
+  s = { ...s, stageRecords: { ...s.stageRecords, [key]: rec } };
+
+  // 무기 해금을 먼저 반영해야 새 무기 조각도 나올 수 있다
+  const u = applyUnlocks(s);
+  s = u.save;
+  rewards.unlocked = u.unlocked;
+
+  for (const i of rewards.chestsOpened) {
+    if (i === 0) rewards.chestCoins += REWARDS.chest25CoinsPerStage * r.stage;
+    if (i === 1) rewards.shards.push(rollShards(s, REWARDS.chest50Shards, rng));
+    if (i === 2) {
+      rewards.shards.push(rollShards(s, REWARDS.chest100Shards, rng));
+      rewards.chestCoins += REWARDS.chest100CoinsPerStage * r.stage;
+    }
+  }
+  for (const g of rewards.shards) s = addShards(s, g);
+
+  rewards.totalCoins = rewards.clearCoins + rewards.chestCoins;
+  rewards.totalNuts = rewards.firstClearNuts;
+  s = { ...s, coins: s.coins + rewards.totalCoins, goldNuts: s.goldNuts + rewards.totalNuts, updatedAt: now };
+  return { save: s, rewards };
+}

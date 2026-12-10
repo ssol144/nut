@@ -3,6 +3,8 @@ import { SCREEN } from './config/balance';
 import { theme } from './themes';
 import { BootScene } from './scenes/BootScene';
 import { BattleScene } from './scenes/BattleScene';
+import { LobbyScene } from './scenes/LobbyScene';
+import { ResultScene } from './scenes/ResultScene';
 
 document.title = theme.text.gameTitle;
 
@@ -18,5 +20,5 @@ new Phaser.Game({
   },
   input: { activePointers: 2 },
   render: { antialias: true, powerPreference: 'high-performance' },
-  scene: [BootScene, BattleScene],
+  scene: [BootScene, LobbyScene, BattleScene, ResultScene],
 });

@@ -374,6 +374,78 @@ export function drawIcon(g: G, iconId: string): Size {
       g.fillCircle(24, 22, 8);
       return { w: 48, h: 48 };
     }
+    case 'coin': {
+      g.fillStyle(C.goldDark, 1);
+      g.fillCircle(24, 25, 22);
+      g.fillStyle(C.gold, 1);
+      g.fillCircle(24, 23, 20);
+      g.fillStyle(C.goldDark, 1);
+      g.fillRoundedRect(19, 12, 10, 22, 3);
+      g.fillStyle(C.gold, 1);
+      g.fillRoundedRect(22, 15, 4, 16, 2);
+      return { w: 48, h: 48 };
+    }
+    case 'chest':
+    case 'chestOpen': {
+      const open = iconId === 'chestOpen';
+      g.fillStyle(C.outline, 1);
+      g.fillRoundedRect(2, 14, 44, 32, 6);
+      g.fillStyle(open ? C.gold : C.metalB, 1);
+      g.fillRoundedRect(5, 22, 38, 21, 4);
+      g.fillStyle(open ? C.goldDark : C.metalDark, 1);
+      g.fillRoundedRect(5, open ? 8 : 16, 38, 10, 4);
+      g.fillStyle(open ? 0xffffff : C.metalLight, 1);
+      g.fillRoundedRect(20, 26, 8, 9, 2);
+      return { w: 48, h: 48 };
+    }
+    case 'lock': {
+      g.lineStyle(6, C.metalLight, 1);
+      g.beginPath();
+      g.arc(24, 20, 10, Math.PI, 0, false);
+      g.strokePath();
+      g.fillStyle(C.metalLight, 1);
+      g.fillRoundedRect(9, 20, 30, 24, 5);
+      g.fillStyle(C.outline, 1);
+      g.fillCircle(24, 30, 4);
+      g.fillRect(22, 30, 4, 8);
+      return { w: 48, h: 48 };
+    }
+    case 'tab.shop': {
+      g.fillStyle(0xffffff, 1);
+      g.fillRoundedRect(10, 22, 44, 32, 6);
+      g.lineStyle(5, 0xffffff, 1);
+      g.beginPath();
+      g.arc(32, 22, 11, Math.PI, 0, false);
+      g.strokePath();
+      return { w: S, h: S };
+    }
+    case 'tab.cards': {
+      g.fillStyle(0xffffff, 0.55);
+      g.fillRoundedRect(8, 12, 30, 42, 5);
+      g.fillStyle(0xffffff, 1);
+      g.fillRoundedRect(24, 8, 30, 42, 5);
+      return { w: S, h: S };
+    }
+    case 'tab.battle': {
+      g.fillStyle(0xffffff, 1);
+      g.fillTriangle(32, 6, 48, 40, 16, 40);
+      g.fillRoundedRect(22, 40, 20, 14, 4);
+      return { w: S, h: S };
+    }
+    case 'tab.quest': {
+      g.fillStyle(0xffffff, 1);
+      g.fillRoundedRect(12, 8, 40, 48, 6);
+      g.fillStyle(C.outline, 1);
+      for (const y of [20, 31, 42]) g.fillRoundedRect(20, y, 24, 5, 2);
+      return { w: S, h: S };
+    }
+    case 'tab.ranking': {
+      g.fillStyle(0xffffff, 1);
+      g.fillRect(8, 32, 14, 22);
+      g.fillRect(25, 14, 14, 40);
+      g.fillRect(42, 24, 14, 30);
+      return { w: S, h: S };
+    }
     case 'laser': {
       for (const x of [20, 32, 44]) {
         g.fillStyle(C.laser, 0.35);

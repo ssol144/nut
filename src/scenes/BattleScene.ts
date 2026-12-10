@@ -17,11 +17,10 @@ import {
   SCREEN,
   SIM_STEP,
   SPEED_2X,
-  STAGE_FORMULA,
   SURGE,
 } from '../config/balance';
 import { buildStage, type StageDef } from '../config/stages';
-import { FIRST_WAVE_WEAPONS, type WeaponId } from '../config/weapons';
+import type { WeaponId } from '../config/weapons';
 import { Chain } from '../core/chain';
 import type { ChainPath } from '../core/chainPath';
 import { buildLayout, type Layout, type LayoutKind } from '../core/layouts';
@@ -40,13 +39,17 @@ import {
   type RunBuild,
   type XpState,
 } from '../core/upgrades';
+import { applyRunResult } from '../core/progression';
+import { unlockedWeapons } from '../core/save';
 import { vibrate } from '../platform/haptics';
+import { getSave, updateSave } from '../platform/storage';
 import { theme, TEX } from '../themes';
 import { ensureWorldTextures } from './BootScene';
 import { devState } from './battle/devState';
 import type { SegView, Target, TintKey, WeaponHost } from './battle/types';
 import { WeaponSystem } from './battle/WeaponSystem';
 import { showDevMenu } from './DevMenu';
+import type { ResultData } from './ResultScene';
 import { FONT } from './ui';
 import { showUpgradeOverlay } from './UpgradeOverlay';
 
@@ -65,8 +68,6 @@ const T = theme.text;
 const P = theme.palette;
 const HUD_H = 100;
 const BAR_W = 260;
-/** 2단계에서는 1차 무기 6종이 모두 카드로 등장. 3단계에서 해금 조건을 적용한다 */
-const AVAILABLE: readonly WeaponId[] = FIRST_WAVE_WEAPONS;
 
 export class BattleScene extends Phaser.Scene implements WeaponHost {
   private stage!: StageDef;
@@ -85,6 +86,8 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   private playerStartX = 0;
   private dragging = false;
   private speedMul = 1;
+  /** 이번 판에 카드로 나올 수 있는 무기 (해금된 무기) */
+  private available: WeaponId[] = ['laser'];
 
   // 판 안 성장
   private build: RunBuild = newBuild();
@@ -112,7 +115,6 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   private fpsText!: Phaser.GameObjects.Text;
   private weaponIcons: Phaser.GameObjects.GameObject[] = [];
   private overlay?: Phaser.GameObjects.Container;
-  private overlayTitle?: Phaser.GameObjects.Text;
   private devMenu?: Phaser.GameObjects.Container;
   private titleTaps: number[] = [];
 
@@ -130,7 +132,6 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.now = 0;
     this.dragging = false;
     this.overlay = undefined;
-    this.overlayTitle = undefined;
     this.devMenu = undefined;
     this.build = newBuild();
     this.stats = computeStats(this.build);
@@ -142,6 +143,9 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.titleTaps = [];
     this.robots = [];
     this.weapons = [];
+    const save = getSave();
+    this.available = unlockedWeapons(save);
+    this.speedMul = save.settings.speed2x ? SPEED_2X : 1;
   }
 
   create(): void {
@@ -387,6 +391,8 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     speedBtn.setSize(76, 76).setInteractive({ useHandCursor: true });
     speedBtn.on('pointerdown', () => {
       this.speedMul = this.speedMul === 1 ? SPEED_2X : 1;
+      const on = this.speedMul !== 1;
+      updateSave((sv) => ({ ...sv, settings: { ...sv.settings, speed2x: on } }));
       this.speedText.setText(this.speedMul === 1 ? T.ui.speed1x : T.ui.speed2x);
       spBg.setFillStyle(this.speedMul === 1 ? P.hex.button : P.hex.rarity.epic, 1);
     });
@@ -459,7 +465,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (this.devMenu) return;
       if (this.state === 'ready') {
-        if (this.overlayTitle && over.includes(this.overlayTitle)) return;
+        if (over.length > 0) return; // 제목(개발자 메뉴), 로비로 버튼
         this.startBattle();
       } else if (this.state === 'paused') {
         if (over.length === 0) this.resume();
@@ -535,7 +541,25 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.dragging = false;
     for (const w of this.weapons) w.clear();
     if (!cleared) vibrate(HAPTICS.defeat);
-    this.time.delayedCall(cleared ? 500 : 300, () => this.showResultOverlay(cleared));
+    const destroyed = this.chain.destroyedCount;
+    const total = this.chain.total;
+    let rewards!: ResultData['rewards'];
+    updateSave((sv) => {
+      const r = applyRunResult(sv, { stage: this.stage.id, isBoss: this.stage.isBoss, destroyed, total, cleared });
+      rewards = r.rewards;
+      return r.save;
+    });
+    const data: ResultData = {
+      stage: this.stage.id,
+      cleared,
+      destroyed,
+      total,
+      seconds: Math.round(this.now),
+      level: this.xp.level,
+      weapons: [...this.build.weapons],
+      rewards,
+    };
+    this.time.delayedCall(cleared ? 700 : 600, () => this.scene.start('Result', data));
   }
 
   /** 거울 로봇은 1번 로봇과 좌우 반대 위치 */
@@ -549,14 +573,8 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.scene.restart({ stage });
   }
 
-  /** 다른 스테이지로 이동. 주소(#stage번호)도 바꿔서 새로고침해도 그 스테이지로 시작 */
-  private goToStage(stage: number): void {
-    try {
-      window.location.hash = `stage${stage}`;
-    } catch {
-      // 주소를 바꿀 수 없는 환경이면 무시
-    }
-    this.restart(stage);
+  private goToLobby(): void {
+    this.scene.start('Lobby', { stage: this.stage.id });
   }
 
   // ───────────────────────── 매 프레임 ─────────────────────────
@@ -638,7 +656,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   private openPick(): void {
     const reason = this.pickQueue.shift();
     if (!reason) return;
-    const cards = drawCards(this.build, AVAILABLE);
+    const cards = drawCards(this.build, this.available);
     if (cards.length === 0) {
       this.pickQueue.length = 0; // 더 강화할 것이 없음
       return;
@@ -764,7 +782,6 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   private closeOverlay(): void {
     this.overlay?.destroy(true);
     this.overlay = undefined;
-    this.overlayTitle = undefined;
   }
 
   private makeOverlay(panelH: number): Phaser.GameObjects.Container {
@@ -818,7 +835,6 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
 
   /** 제목을 5번 빠르게 누르면 개발자 메뉴 */
   private makeDevTrigger(title: Phaser.GameObjects.Text, inBattle: boolean): void {
-    this.overlayTitle = title;
     title.setInteractive();
     title.on('pointerdown', () => {
       const t = this.time.now;
@@ -840,7 +856,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.devMenu = showDevMenu(this, {
       stage: this.stage.id,
       inBattle,
-      onStart: (stage) => this.goToStage(stage),
+      onStart: (stage) => this.restart(stage),
       onLevelUp: () => {
         this.pickQueue.push('levelUp');
         close();
@@ -865,8 +881,8 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   }
 
   private showReadyOverlay(): void {
-    const c = this.makeOverlay(440);
-    const top = H / 2 - 220;
+    const c = this.makeOverlay(560);
+    const top = H / 2 - 280;
     const title = this.addText(c, top + 80, T.gameTitle, 64, P.css.title, '900');
     this.makeDevTrigger(title, false);
     this.addText(
@@ -877,47 +893,19 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       P.css.hudText,
     );
     this.addText(c, top + 240, this.layout.kind === 'bottom' ? T.ui.dragHint : T.ui.autoAimHint, 28, P.css.subText, '700');
-    const tap = this.addText(c, top + 340, T.ui.tapToStart, 32, P.css.good, '800');
+    const tap = this.addText(c, top + 330, T.ui.tapToStart, 32, P.css.good, '800');
+    this.addButton(c, W / 2, top + 460, T.ui.lobby, () => this.goToLobby());
     this.tweens.add({ targets: tap, alpha: 0.35, duration: 700, yoyo: true, repeat: -1 });
   }
 
   private showPauseOverlay(auto: boolean): void {
-    const c = this.makeOverlay(420);
-    const top = H / 2 - 210;
+    const c = this.makeOverlay(520);
+    const top = H / 2 - 260;
     const title = this.addText(c, top + 80, auto ? T.ui.autoPaused : T.ui.paused, 48, P.css.title, '900');
     this.makeDevTrigger(title, true);
     this.addText(c, top + 160, T.ui.tapToResume, 28, P.css.subText, '700');
-    this.addButton(c, W / 2 - 125, top + 300, T.ui.resume, () => this.resume());
-    this.addButton(c, W / 2 + 125, top + 300, T.ui.retry, () => this.restart(this.stage.id));
-  }
-
-  private showResultOverlay(cleared: boolean): void {
-    const c = this.makeOverlay(560);
-    const top = H / 2 - 280;
-    this.addText(c, top + 85, cleared ? T.ui.cleared : T.ui.defeated, 56, cleared ? P.css.good : P.css.danger, '900');
-    if (!cleared) this.addText(c, top + 150, T.ui.defeatedSub, 26, P.css.subText, '700');
-    this.addText(c, top + 220, `${T.ui.survival} ${this.chain.progressPercent()}%`, 40, P.css.title, '900');
-    this.addText(
-      c,
-      top + 275,
-      `${this.chain.destroyedCount} / ${this.chain.total} · ${Math.round(this.now)}초 · ${T.ui.level} ${this.xp.level}`,
-      26,
-      P.css.subText,
-      '700',
-    );
-    // 이번 판 빌드
-    const n = this.build.weapons.length;
-    this.build.weapons.forEach((w, i) => {
-      const x = W / 2 + (i - (n - 1) / 2) * 92;
-      c.add(this.add.circle(x, top + 360, 38, P.hex.button, 1).setStrokeStyle(3, P.hex.buttonEdge, 0.6));
-      c.add(this.add.image(x, top + 360, TEX.icon(w)).setScale(0.9));
-    });
-    const hasNext = cleared && this.stage.id < STAGE_FORMULA.stagesPerWorld * STAGE_FORMULA.worlds;
-    if (hasNext) {
-      this.addButton(c, W / 2 - 125, top + 470, T.ui.retry, () => this.restart(this.stage.id));
-      this.addButton(c, W / 2 + 125, top + 470, T.ui.nextStage, () => this.goToStage(this.stage.id + 1));
-    } else {
-      this.addButton(c, W / 2, top + 470, T.ui.retry, () => this.restart(this.stage.id));
-    }
+    this.addButton(c, W / 2, top + 280, T.ui.resume, () => this.resume());
+    this.addButton(c, W / 2 - 125, top + 400, T.ui.retry, () => this.restart(this.stage.id));
+    this.addButton(c, W / 2 + 125, top + 400, T.ui.lobby, () => this.goToLobby());
   }
 }

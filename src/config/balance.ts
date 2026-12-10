@@ -1,7 +1,7 @@
 /**
  * 모든 밸런스·경제 수치는 이 파일에만 둔다.
  * 다른 파일에서 숫자를 직접 쓰지 말고 여기서 가져온다.
- * (1단계 시제품: 전투에 필요한 값만 있음. 경제 수치는 3단계에서 추가)
+ * (경제 수치는 3단계에서 차례로 추가)
  */
 
 /** 기준 해상도 (세로) */
@@ -289,4 +289,30 @@ export const FX = {
   damagePopupMs: 450,
   debrisPerBreak: 7,
   headDebrisPerBreak: 16,
+} as const;
+
+/** 스테이지 보상 (8-4장). "PerStage"는 스테이지 번호를 곱한다 */
+export const REWARDS = {
+  clearCoinsPerStage: 20,
+  /** 상자 기준 생존 기록 (%) */
+  chestThresholds: [25, 50, 100],
+  chest25CoinsPerStage: 50,
+  chest50Shards: 3,
+  chest100Shards: 6,
+  chest100CoinsPerStage: 100,
+  firstClearNuts: 10,
+  firstClearBossNuts: 50,
+} as const;
+
+/** 저장 (11장) */
+export const SAVE = {
+  version: 1,
+  /** 저장값이 이 범위를 벗어나면 잘라낸다 (깨진 데이터 대비) */
+  maxCurrency: 1e12,
+} as const;
+
+/** 개발자 메뉴 지급량 */
+export const DEV = {
+  giveCoins: 10_000,
+  giveNuts: 1_000,
 } as const;

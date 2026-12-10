@@ -1,0 +1,149 @@
+/**
+ * 결과 화면 (4장). 클리어/실패, 생존 기록, 받은 보상, 다시 하기·다음 스테이지·로비로.
+ * 그룹 순위 변화는 4단계(온라인), 기록 복사는 3-3단계에서 추가한다.
+ */
+import Phaser from 'phaser';
+import { REWARDS, SCREEN, STAGE_FORMULA } from '../config/balance';
+import { buildStage } from '../config/stages';
+import type { WeaponId } from '../config/weapons';
+import type { RunRewards } from '../core/progression';
+import { maxPlayableStage } from '../core/save';
+import { getSave } from '../platform/storage';
+import { theme, TEX } from '../themes';
+import { ensureWorldTextures } from './BootScene';
+import { FONT, makeButton, makeText } from './ui';
+
+const W = SCREEN.width;
+const H = SCREEN.height;
+const T = theme.text;
+const P = theme.palette;
+const MAX_STAGE = STAGE_FORMULA.stagesPerWorld * STAGE_FORMULA.worlds;
+
+export interface ResultData {
+  stage: number;
+  cleared: boolean;
+  destroyed: number;
+  total: number;
+  seconds: number;
+  level: number;
+  weapons: WeaponId[];
+  rewards: RunRewards;
+}
+
+export class ResultScene extends Phaser.Scene {
+  private d!: ResultData;
+
+  constructor() {
+    super('Result');
+  }
+
+  init(data: ResultData): void {
+    this.d = data;
+  }
+
+  create(): void {
+    const d = this.d;
+    const r = d.rewards;
+    const stage = buildStage(d.stage);
+    ensureWorldTextures(this, stage.world);
+    this.add.image(0, 0, TEX.background(stage.world)).setOrigin(0, 0);
+    this.add.rectangle(0, 0, W, H, P.hex.overlay, 0.55).setOrigin(0, 0);
+    this.add.rectangle(W / 2, H / 2, 620, 1080, P.hex.panel, 0.96).setStrokeStyle(4, P.hex.panelEdge, 0.7);
+
+    let y = 170;
+    makeText(this, W / 2, y, d.cleared ? T.ui.cleared : T.ui.defeated, 60, d.cleared ? P.css.good : P.css.danger, '900');
+    y += 64;
+    makeText(this, W / 2, y, T.stageName(stage.id, stage.world, stage.indexInWorld, stage.isBoss), 28, P.css.hudText);
+    y += 80;
+    makeText(this, W / 2, y, `${T.ui.survival} ${r.percent}%`, 48, P.css.title, '900');
+    if (r.newBest && r.percent > 0) {
+      const nb = makeText(this, W / 2 + 230, y - 34, T.result.newBest, 22, P.css.gold, '900', true).setAngle(12);
+      this.tweens.add({ targets: nb, scale: 1.15, duration: 500, yoyo: true, repeat: -1 });
+    }
+    y += 50;
+    makeText(
+      this,
+      W / 2,
+      y,
+      `${d.destroyed} / ${d.total} · ${d.seconds}초 · ${T.ui.level} ${d.level}`,
+      24,
+      P.css.subText,
+      '700',
+    );
+
+    // 상자 3개 상태 (이번에 연 상자는 반짝)
+    y += 60;
+    const rec = getSave().stageRecords[String(d.stage)];
+    REWARDS.chestThresholds.forEach((th, k) => {
+      const x = W / 2 + (k - 1) * 150;
+      const got = rec?.chests[k] ?? false;
+      const img = this.add.image(x, y, TEX.icon(got ? 'chestOpen' : 'chest')).setAlpha(got ? 1 : 0.4);
+      this.add
+        .text(x, y + 40, `${th}%`, { fontFamily: FONT, fontSize: '20px', fontStyle: '800', color: P.css.subText })
+        .setOrigin(0.5);
+      if (r.chestsOpened.includes(k)) {
+        this.tweens.add({ targets: img, scale: { from: 0.4, to: 1.25 }, duration: 380, delay: 250 + k * 180, ease: 'Back.Out' });
+      }
+    });
+
+    // 보상 목록
+    y += 90;
+    makeText(this, W / 2, y, T.result.rewards, 28, P.css.gold, '900');
+    y += 42;
+    const rows: { icon?: string; text: string; color?: string }[] = [];
+    if (r.clearCoins) rows.push({ icon: 'coin', text: `${T.result.clearCoins} +${T.formatNumber(r.clearCoins)}` });
+    if (r.firstClearNuts) rows.push({ icon: 'goldNut', text: `${T.result.firstClear} +${T.formatNumber(r.firstClearNuts)}` });
+    if (r.chestCoins) rows.push({ icon: 'coin', text: `${T.result.chestCoins} +${T.formatNumber(r.chestCoins)}` });
+    // 같은 무기 조각은 한 줄로
+    const shardSum = new Map<WeaponId, number>();
+    for (const g of r.shards) shardSum.set(g.weapon, (shardSum.get(g.weapon) ?? 0) + g.amount);
+    for (const [w, n] of shardSum) rows.push({ icon: w, text: T.result.shards(T.weaponNames[w] ?? w, n) });
+    for (const w of r.unlocked) rows.push({ icon: w, text: T.result.unlocked(T.weaponNames[w] ?? w), color: P.css.good });
+    if (r.newStageUnlocked) {
+      const ns = buildStage(r.newStageUnlocked);
+      rows.push({ text: T.result.stageOpened(T.stageName(ns.id, ns.world, ns.indexInWorld, ns.isBoss)), color: P.css.good });
+    }
+    if (rows.length === 0) rows.push({ text: T.result.noRewards, color: P.css.subText });
+    for (const row of rows.slice(0, 7)) {
+      const hasIcon = !!row.icon;
+      if (hasIcon) this.add.image(W / 2 - 230, y, TEX.icon(row.icon!)).setScale(0.6);
+      this.add
+        .text(hasIcon ? W / 2 - 195 : W / 2, y, row.text, {
+          fontFamily: FONT,
+          fontSize: '26px',
+          fontStyle: '800',
+          color: row.color ?? P.css.title,
+        })
+        .setOrigin(hasIcon ? 0 : 0.5, 0.5);
+      y += 40;
+    }
+
+    // 이번 빌드
+    makeText(this, W / 2, y + 6, T.result.build, 22, P.css.subText, '800');
+    const by = y + 56;
+    d.weapons.forEach((w, i) => {
+      const x = W / 2 + (i - (d.weapons.length - 1) / 2) * 88;
+      this.add.circle(x, by, 36, P.hex.button, 1).setStrokeStyle(3, P.hex.buttonEdge, 0.6);
+      this.add.image(x, by, TEX.icon(w)).setScale(0.85);
+    });
+
+    // 버튼
+    const canNext = d.cleared && d.stage < MAX_STAGE && d.stage + 1 <= maxPlayableStage(getSave());
+    const by2 = 1030;
+    if (canNext) {
+      makeButton(this, W / 2 - 140, by2, T.ui.retry, () => this.go('Battle', d.stage), { w: 250 });
+      makeButton(this, W / 2 + 140, by2, T.ui.nextStage, () => this.go('Battle', d.stage + 1), {
+        w: 250,
+        fill: P.hex.rarity.epic,
+        edge: 0xffffff,
+      });
+    } else {
+      makeButton(this, W / 2, by2, T.ui.retry, () => this.go('Battle', d.stage), { w: 520 });
+    }
+    makeButton(this, W / 2, by2 + 105, T.ui.lobby, () => this.go('Lobby', canNext ? d.stage + 1 : d.stage), { w: 520 });
+  }
+
+  private go(scene: 'Battle' | 'Lobby', stage: number): void {
+    this.scene.start(scene, { stage });
+  }
+}

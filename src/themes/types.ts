@@ -91,6 +91,29 @@ export interface ThemeText {
     lobby: string;
     invincible: string;
   };
+  lobby: {
+    guestName: string;
+    startBattle: string;
+    locked: string;
+    /** 잠긴 월드 안내 (예: "1-10 클리어 시 열림") */
+    worldLockHint(prevBossStage: string): string;
+    bestRecord: string;
+    notPlayed: string;
+    tabs: { shop: string; cards: string; battle: string; quest: string; ranking: string };
+    comingSoon: string;
+  };
+  result: {
+    newBest: string;
+    rewards: string;
+    noRewards: string;
+    clearCoins: string;
+    firstClear: string;
+    chestCoins: string;
+    shards: (weaponName: string, n: number) => string;
+    unlocked: (weaponName: string) => string;
+    stageOpened: (name: string) => string;
+    build: string;
+  };
   dev: {
     title: string;
     stage: string;
@@ -101,6 +124,12 @@ export interface ThemeText {
     surge: string;
     killAll: string;
     close: string;
+    giveCoins: string;
+    giveNuts: string;
+    unlockAll: string;
+    resetData: string;
+    resetConfirm: string;
+    done: string;
     on: string;
     off: string;
   };
