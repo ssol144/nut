@@ -88,6 +88,7 @@ export const text: ThemeText = {
   ui: {
     tapToStart: '화면을 눌러 전투 개시',
     dragHint: '드래그로 이동 · 공격은 자동',
+    autoAimHint: '포위 작전! 로봇이 자동으로 조준합니다',
     paused: '일시정지',
     autoPaused: '자동 일시정지됨',
     tapToResume: '화면을 눌러 계속',
@@ -100,6 +101,7 @@ export const text: ThemeText = {
     survival: '생존 기록',
     progress: '진행',
     surgeMark: '!',
+    speedUp: '돌진 속도',
     chooseUpgrade: '강화 선택',
     levelUp: '레벨 업!',
     supplyBox: '보급 상자!',

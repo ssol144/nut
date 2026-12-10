@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import type { Segment } from '../../core/chain';
 import type { WeaponId } from '../../config/weapons';
+import type { LayoutKind } from '../../core/layouts';
 import type { BuildStats } from '../../core/upgrades';
 
 export type TintKey = 'none' | 'flash' | 'danger' | 'frost';
@@ -29,10 +30,21 @@ export interface WeaponHost {
   readonly stats: BuildStats;
   /** 전투 시작 후 흐른 게임 시간 (초, 배속 반영) */
   readonly now: number;
-  playerX(): number;
+  readonly layoutKind: LayoutKind;
+  /** 롤러가 아래에서 반사되는 y */
+  readonly rollerBottom: number;
+  /** (x, y)에 있는 로봇의 조준 방향 (라디안). 하단형은 항상 위 */
+  aimAngle(x: number, y: number): number;
   has(weapon: WeaponId): boolean;
   /** 피해를 주고 연출까지 처리 */
   hitTarget(t: Target, baseDamage: number): void;
   /** (x, y) 반경 안 마디를 느리게 */
   slowAround(x: number, y: number, radius: number, slow: number, duration: number): void;
+}
+
+/** 무기를 쏘는 로봇 하나 */
+export interface RobotRef {
+  index: number;
+  damageScale: number;
+  pos(): { x: number; y: number };
 }

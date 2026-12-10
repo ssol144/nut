@@ -63,6 +63,7 @@ export interface ThemeText {
   ui: {
     tapToStart: string;
     dragHint: string;
+    autoAimHint: string;
     paused: string;
     autoPaused: string;
     tapToResume: string;
@@ -76,6 +77,7 @@ export interface ThemeText {
     progress: string;
     /** 돌진 예고 표시 */
     surgeMark: string;
+    speedUp: string;
     chooseUpgrade: string;
     levelUp: string;
     supplyBox: string;

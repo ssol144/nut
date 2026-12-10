@@ -29,6 +29,50 @@ export const PATH = {
   defenseY: 965,
 } as const;
 
+/**
+ * 배치 (5-7장). 하단형: 주인공 아래·위로 사격·좌우 이동. 중앙형: 주인공 가운데 고정·자동 조준.
+ */
+export const LAYOUT = {
+  /** 월드 안에서 중앙형이 되는 번호 */
+  centerIndices: [5, 10],
+  /** 월드별 로봇 수 (월드 1~5) */
+  robotsByWorld: [1, 1, 1, 2, 3],
+  /** 추가 로봇의 피해 배율 (2번, 3번) */
+  extraRobotDamage: [0.6, 0.4],
+  /** 하단형 3번 로봇: 가운데 고정, 주인공보다 이만큼 위 */
+  thirdRobotOffsetY: -90,
+} as const;
+
+/** 하단형 세로 기둥 경로 */
+export const COLUMN_PATH = {
+  /** 홀수. 7개면 경로 길이가 가로 줄 경로와 비슷해짐 */
+  columns: 7,
+  left: 80,
+  right: 640,
+  /** 위·아래 U턴이 반지름(기둥 간격/2 ≈ 47)만큼 불룩하므로 HUD·방어선과 떨어지게 */
+  topY: 170,
+  bottomY: 860,
+} as const;
+
+/** 중앙형: 바깥에서 안으로 감기는 둥근 사각 나선 */
+export const CENTER = {
+  x: 360,
+  y: 695,
+  /** 바깥 바퀴 반폭·반높이 */
+  halfW: 300,
+  halfH: 505,
+  /** 바퀴 사이 간격 */
+  gap: 110,
+  /** 모서리 둥글기 */
+  cornerRadius: 55,
+  /** 방어 원 반지름 (머리가 여기 닿으면 패배) */
+  defenseRadius: 150,
+  /** 진입로 시작 (화면 위 바깥) */
+  entryY: -80,
+  /** 추가 로봇 배치 반지름 (중앙형) */
+  robotRing: 80,
+} as const;
+
 /** 행렬(지네) 공통 */
 export const CHAIN = {
   /** 마디 사이 기본 간격 (경로 거리, px) */
@@ -128,9 +172,9 @@ export const DRONE = {
   damage: 2,
   /** 같은 마디를 다시 때리기까지 (초) */
   hitCooldown: 0.3,
-  /** 회전 중심: 주인공 위쪽으로 이만큼 (마디가 있는 높이까지 닿도록) */
-  centerOffsetY: -250,
-  orbitRadius: 150,
+  /** 주인공 주위 회전 반지름. 하단형은 아래쪽 2~3줄까지 닿도록 크게 */
+  orbitRadiusBottom: 280,
+  orbitRadiusCenter: 210,
   /** 회전 속도 (라디안/초) */
   angularSpeed: 2.6,
   radius: 18,

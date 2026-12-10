@@ -3,23 +3,15 @@
  * 수치는 balance.ts, 강화 반영 수치는 core/upgrades.computeStats에서 온다.
  */
 import Phaser from 'phaser';
-import {
-  CHAIN_LIGHTNING,
-  DRONE,
-  FROST,
-  LASER,
-  PLAYER,
-  RAILGUN,
-  ROLLER,
-  SCREEN,
-} from '../../config/balance';
+import { CHAIN_LIGHTNING, DRONE, FROST, LASER, RAILGUN, ROLLER, SCREEN } from '../../config/balance';
 import { circlesOverlap, findNearest } from '../../core/combat';
 import { theme, TEX } from '../../themes';
-import type { Target, WeaponHost } from './types';
+import type { RobotRef, Target, WeaponHost } from './types';
 
 const W = SCREEN.width;
 const H = SCREEN.height;
-const MUZZLE_Y = PLAYER.y + LASER.muzzleOffsetY;
+/** 포구: 로봇 중심에서 조준 방향으로 이만큼 앞 */
+const MUZZLE_FORWARD = -LASER.muzzleOffsetY;
 
 interface Shot {
   img: Phaser.GameObjects.Image;
@@ -44,7 +36,7 @@ class ShotPool {
     }
   }
 
-  spawn(x: number, y: number, vx: number, vy: number, left = 0): Shot | undefined {
+  spawn(x: number, y: number, vx: number, vy: number, left = 0, rotate = false): Shot | undefined {
     const s = this.shots.find((q) => !q.active);
     if (!s) return undefined;
     s.active = true;
@@ -53,7 +45,8 @@ class ShotPool {
     s.left = left;
     s.hitSet.clear();
     s.cooldown.clear();
-    s.img.setPosition(x, y).setVisible(true).setRotation(0);
+    // 길쭉한 탄(레이저·레일건)은 날아가는 방향으로 돌림 (그림은 위쪽 기준)
+    s.img.setPosition(x, y).setVisible(true).setRotation(rotate ? Math.atan2(vy, vx) + Math.PI / 2 : 0);
     return s;
   }
 
@@ -101,6 +94,7 @@ export class WeaponSystem {
   constructor(
     scene: Phaser.Scene,
     private readonly host: WeaponHost,
+    private readonly robot: RobotRef,
   ) {
     this.lasers = new ShotPool(scene, TEX.projectile('laser'), LASER.poolSize, 400);
     this.rails = new ShotPool(scene, TEX.projectile('railgun'), RAILGUN.poolSize, 401);
@@ -108,11 +102,27 @@ export class WeaponSystem {
     this.frosts = new ShotPool(scene, TEX.projectile('frost'), FROST.poolSize, 402);
     this.rollers = new ShotPool(scene, TEX.projectile('roller'), ROLLER.poolSize, 403);
     this.fxG = scene.add.graphics().setDepth(450);
-    // 드론은 최대 개수만큼 미리 만든다
-    for (let i = 0; i < 12; i++) {
-      this.drones.push(scene.add.image(-200, -200, TEX.projectile('drone')).setDepth(420).setVisible(false));
-      this.droneCooldown.push(new Map());
+    // 드론은 1번 로봇만. 최대 개수만큼 미리 만든다
+    if (robot.index === 0) {
+      for (let i = 0; i < 12; i++) {
+        this.drones.push(scene.add.image(-200, -200, TEX.projectile('drone')).setDepth(420).setVisible(false));
+        this.droneCooldown.push(new Map());
+      }
     }
+  }
+
+  /** 이 로봇의 피해 배율을 곱해 전투 화면에 피해 요청 */
+  private hit(t: Target, base: number): void {
+    this.host.hitTarget(t, base * this.robot.damageScale);
+  }
+
+  /** 포구 위치와 조준 방향 (단위 벡터) */
+  private muzzle(): { x: number; y: number; dx: number; dy: number; angle: number } {
+    const p = this.robot.pos();
+    const angle = this.host.aimAngle(p.x, p.y);
+    const dx = Math.cos(angle);
+    const dy = Math.sin(angle);
+    return { x: p.x + dx * MUZZLE_FORWARD, y: p.y + dy * MUZZLE_FORWARD, dx, dy, angle };
   }
 
   /** 판이 끝나면 화면의 탄을 모두 치움 */
@@ -126,7 +136,7 @@ export class WeaponSystem {
   /** 게임 시간 dt초 진행 */
   update(dt: number): void {
     this.updateLaser(dt);
-    if (this.host.has('drone')) this.updateDrones(dt);
+    if (this.host.has('drone') && this.drones.length > 0) this.updateDrones(dt);
     if (this.host.has('railgun')) this.fireRail(dt);
     if (this.host.has('chain')) this.fireChain(dt);
     if (this.host.has('frost')) this.fireFrost(dt);
@@ -194,23 +204,27 @@ export class WeaponSystem {
     while (this.laserAcc >= interval) {
       this.laserAcc -= interval;
       this.muzzleSide *= -1;
-      const baseX = this.host.playerX() + LASER.muzzleOffsetX * this.muzzleSide;
+      const m = this.muzzle();
+      // 양팔 번갈아 발사: 조준 방향에 수직으로 좌우
+      const px = -m.dy;
+      const py = m.dx;
       for (let i = 0; i < st.streams; i++) {
-        const off = (i - (st.streams - 1) / 2) * LASER.streamGap;
-        this.lasers.spawn(baseX + off, MUZZLE_Y, 0, -LASER.bulletSpeed);
+        const off = LASER.muzzleOffsetX * this.muzzleSide + (i - (st.streams - 1) / 2) * LASER.streamGap;
+        this.lasers.spawn(m.x + px * off, m.y + py * off, m.dx * LASER.bulletSpeed, m.dy * LASER.bulletSpeed, 0, true);
       }
     }
     for (const s of this.lasers.shots) {
       if (!s.active) continue;
+      s.img.x += s.vx * dt;
       s.img.y += s.vy * dt;
-      if (s.img.y < -40) {
+      if (this.offscreen(s, 40)) {
         this.lasers.kill(s);
         continue;
       }
       const t = this.firstHit(s.img.x, s.img.y, LASER.bulletRadius);
       if (t) {
         this.lasers.kill(s);
-        this.host.hitTarget(t, LASER.damage);
+        this.hit(t, LASER.damage);
       }
     }
   }
@@ -221,8 +235,8 @@ export class WeaponSystem {
     const st = this.host.stats.drone;
     const n = Math.min(st.count, this.drones.length);
     this.droneAngle = (this.droneAngle + st.angularSpeed * dt) % (Math.PI * 2);
-    const cx = this.host.playerX();
-    const cy = PLAYER.y + DRONE.centerOffsetY;
+    const { x: cx, y: cy } = this.robot.pos();
+    const radius = this.host.layoutKind === 'center' ? DRONE.orbitRadiusCenter : DRONE.orbitRadiusBottom;
     for (let i = 0; i < this.drones.length; i++) {
       const img = this.drones[i];
       if (i >= n) {
@@ -230,8 +244,8 @@ export class WeaponSystem {
         continue;
       }
       const a = this.droneAngle + (Math.PI * 2 * i) / n;
-      const x = cx + Math.cos(a) * DRONE.orbitRadius;
-      const y = cy + Math.sin(a) * DRONE.orbitRadius;
+      const x = cx + Math.cos(a) * radius;
+      const y = cy + Math.sin(a) * radius;
       img.setPosition(x, y).setRotation(a + Math.PI).setVisible(true);
 
       const cd = this.droneCooldown[i];
@@ -239,7 +253,7 @@ export class WeaponSystem {
       const t = this.firstHit(x, y, DRONE.radius, (q) => (cd.get(q.view.seg.index) ?? 0) > now);
       if (t) {
         cd.set(t.view.seg.index, now + DRONE.hitCooldown);
-        this.host.hitTarget(t, DRONE.damage);
+        this.hit(t, DRONE.damage);
       }
     }
   }
@@ -251,13 +265,15 @@ export class WeaponSystem {
     this.railAcc += dt;
     if (this.railAcc >= st.interval) {
       this.railAcc -= st.interval;
-      this.rails.spawn(this.host.playerX(), MUZZLE_Y - 20, 0, -RAILGUN.speed, st.pierce);
+      const m = this.muzzle();
+      this.rails.spawn(m.x, m.y, m.dx * RAILGUN.speed, m.dy * RAILGUN.speed, st.pierce, true);
     }
   }
 
   private moveRails(dt: number): void {
     for (const s of this.rails.shots) {
       if (!s.active) continue;
+      s.img.x += s.vx * dt;
       s.img.y += s.vy * dt;
       if (this.offscreen(s)) {
         this.rails.kill(s);
@@ -266,7 +282,7 @@ export class WeaponSystem {
       const t = this.firstHit(s.img.x, s.img.y, RAILGUN.radius, (q) => s.hitSet.has(q.view.seg.index));
       if (t) {
         s.hitSet.add(t.view.seg.index);
-        this.host.hitTarget(t, RAILGUN.damage);
+        this.hit(t, RAILGUN.damage);
         s.left--;
         if (s.left <= 0) this.rails.kill(s);
       }
@@ -280,13 +296,15 @@ export class WeaponSystem {
     this.chainAcc += dt;
     if (this.chainAcc >= st.interval) {
       this.chainAcc -= st.interval;
-      this.bolts.spawn(this.host.playerX(), MUZZLE_Y, 0, -CHAIN_LIGHTNING.speed);
+      const m = this.muzzle();
+      this.bolts.spawn(m.x, m.y, m.dx * CHAIN_LIGHTNING.speed, m.dy * CHAIN_LIGHTNING.speed);
     }
   }
 
   private moveBolts(dt: number): void {
     for (const s of this.bolts.shots) {
       if (!s.active) continue;
+      s.img.x += s.vx * dt;
       s.img.y += s.vy * dt;
       if (this.offscreen(s)) {
         this.bolts.kill(s);
@@ -305,7 +323,7 @@ export class WeaponSystem {
     const hitIdx = new Set<number>();
     let cur = first;
     hitIdx.add(targets.indexOf(first));
-    this.host.hitTarget(cur, CHAIN_LIGHTNING.damage);
+    this.hit(cur, CHAIN_LIGHTNING.damage);
     for (let b = 0; b < this.host.stats.chain.bounces; b++) {
       // 이미 죽은 마디도 후보에서 빼기
       targets.forEach((q, i) => {
@@ -324,7 +342,7 @@ export class WeaponSystem {
         total: CHAIN_LIGHTNING.boltShowTime,
       });
       hitIdx.add(ni);
-      this.host.hitTarget(next, CHAIN_LIGHTNING.damage);
+      this.hit(next, CHAIN_LIGHTNING.damage);
       cur = next;
     }
   }
@@ -336,13 +354,15 @@ export class WeaponSystem {
     this.frostAcc += dt;
     if (this.frostAcc >= st.interval) {
       this.frostAcc -= st.interval;
-      this.frosts.spawn(this.host.playerX(), MUZZLE_Y, 0, -FROST.speed);
+      const m = this.muzzle();
+      this.frosts.spawn(m.x, m.y, m.dx * FROST.speed, m.dy * FROST.speed);
     }
   }
 
   private moveFrosts(dt: number): void {
     for (const s of this.frosts.shots) {
       if (!s.active) continue;
+      s.img.x += s.vx * dt;
       s.img.y += s.vy * dt;
       s.img.rotation += 6 * dt;
       if (this.offscreen(s)) {
@@ -352,7 +372,7 @@ export class WeaponSystem {
       const t = this.firstHit(s.img.x, s.img.y, FROST.radius);
       if (!t) continue;
       this.frosts.kill(s);
-      this.host.hitTarget(t, FROST.damage);
+      this.hit(t, FROST.damage);
       this.host.slowAround(t.x, t.y, FROST.areaRadius, this.host.stats.frost.slow, FROST.duration);
       this.fx.push({ kind: 'ring', x1: t.x, y1: t.y, x2: FROST.areaRadius, y2: 0, life: 0.35, total: 0.35 });
     }
@@ -365,14 +385,9 @@ export class WeaponSystem {
     this.rollerAcc += dt;
     if (this.rollerAcc >= st.interval) {
       this.rollerAcc -= st.interval;
-      const a = -Math.PI / 2 + (Math.random() * 2 - 1) * ROLLER.spread;
-      this.rollers.spawn(
-        this.host.playerX(),
-        MUZZLE_Y,
-        Math.cos(a) * ROLLER.speed,
-        Math.sin(a) * ROLLER.speed,
-        st.bounces,
-      );
+      const m = this.muzzle();
+      const a = m.angle + (Math.random() * 2 - 1) * ROLLER.spread;
+      this.rollers.spawn(m.x, m.y, Math.cos(a) * ROLLER.speed, Math.sin(a) * ROLLER.speed, st.bounces);
     }
   }
 
@@ -392,7 +407,7 @@ export class WeaponSystem {
       if (img.y < ROLLER.topY && s.vy < 0 && s.left > 0) {
         s.vy = -s.vy;
         s.left--;
-      } else if (img.y > PLAYER.y && s.vy > 0 && s.left > 0) {
+      } else if (img.y > this.host.rollerBottom && s.vy > 0 && s.left > 0) {
         s.vy = -s.vy;
         s.left--;
       }
@@ -405,7 +420,7 @@ export class WeaponSystem {
       const t = this.firstHit(img.x, img.y, r, (q) => (s.cooldown.get(q.view.seg.index) ?? 0) > now);
       if (t) {
         s.cooldown.set(t.view.seg.index, now + ROLLER.hitCooldown);
-        this.host.hitTarget(t, ROLLER.damage);
+        this.hit(t, ROLLER.damage);
       }
     }
   }

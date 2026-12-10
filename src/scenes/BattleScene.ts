@@ -11,9 +11,9 @@ import {
   FX,
   HAPTICS,
   MAX_FRAME,
-  PATH,
   PLAYER,
   PUSH_BACK,
+  ROLLER,
   SCREEN,
   SIM_STEP,
   SPEED_2X,
@@ -23,7 +23,8 @@ import {
 import { buildStage, type StageDef } from '../config/stages';
 import { FIRST_WAVE_WEAPONS, type WeaponId } from '../config/weapons';
 import { Chain } from '../core/chain';
-import { buildZigzagPath, type ChainPath } from '../core/chainPath';
+import type { ChainPath } from '../core/chainPath';
+import { buildLayout, type Layout, type LayoutKind } from '../core/layouts';
 import { findInRadius, rollDamage } from '../core/combat';
 import { Surge, surgeParamsForStage } from '../core/surge';
 import {
@@ -72,8 +73,11 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   private path!: ChainPath;
   private chain!: Chain;
   private views: SegView[] = [];
+  private layout!: Layout;
+  /** 로봇들. [0]이 조종하는 로봇 */
+  private robots: Phaser.GameObjects.Image[] = [];
   private player!: Phaser.GameObjects.Image;
-  private weapons!: WeaponSystem;
+  private weapons: WeaponSystem[] = [];
   private popups: Popup[] = [];
   private debris: Phaser.GameObjects.Particles.ParticleEmitter[] = [];
   private state: State = 'ready';
@@ -92,6 +96,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   private surge!: Surge;
   private surgeMark!: Phaser.GameObjects.Text;
   private prevSurgePhase = 'wait';
+  private surgeBadge!: Phaser.GameObjects.Text;
   private rageTriggered = false;
 
   // WeaponHost
@@ -135,23 +140,17 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.rageTriggered = false;
     this.weaponIcons = [];
     this.titleTaps = [];
+    this.robots = [];
+    this.weapons = [];
   }
 
   create(): void {
     ensureWorldTextures(this, this.stage.world);
     this.add.image(0, 0, TEX.background(this.stage.world)).setOrigin(0, 0);
 
-    this.path = buildZigzagPath({
-      left: PATH.left,
-      right: PATH.right,
-      topY: PATH.topY,
-      bottomY: PATH.bottomY,
-      rows: PATH.rows,
-      arcSteps: PATH.arcSteps,
-      endY: PATH.defenseY,
-      entryY: PATH.entryY,
-    });
-    this.drawDefenseLine();
+    this.layout = buildLayout(this.stage);
+    this.path = this.layout.path;
+    this.drawDefense();
 
     this.chain = new Chain(this.stage.segments, {
       spacing: CHAIN.spacing,
@@ -161,8 +160,15 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     });
     this.createSegments();
 
-    this.player = this.add.image(W / 2, PLAYER.y, TEX.player).setDepth(500);
-    this.weapons = new WeaponSystem(this, this);
+    this.layout.robots.forEach((slot, i) => {
+      const img = this.add.image(slot.x, slot.y, TEX.player).setDepth(500 - i);
+      if (i > 0) img.setScale(0.85);
+      this.robots.push(img);
+      this.weapons.push(
+        new WeaponSystem(this, this, { index: i, damageScale: slot.damageScale, pos: () => ({ x: img.x, y: img.y }) }),
+      );
+    });
+    this.player = this.robots[0];
     this.createPopups();
     this.createDebris();
     this.createHud();
@@ -180,6 +186,18 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       .setOrigin(0.5)
       .setDepth(700)
       .setVisible(false);
+    this.surgeBadge = this.add
+      .text(14, HUD_H + 22, '', {
+        fontFamily: FONT,
+        fontSize: '24px',
+        fontStyle: '900',
+        color: P.css.danger,
+        stroke: P.css.numberStroke,
+        strokeThickness: 6,
+      })
+      .setOrigin(0, 0.5)
+      .setDepth(906)
+      .setVisible(false);
     this.layoutSegments();
 
     this.setupInput();
@@ -189,8 +207,19 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
 
   // ───────────────────────── WeaponHost ─────────────────────────
 
-  playerX(): number {
-    return this.player.x;
+  get layoutKind(): LayoutKind {
+    return this.layout.kind;
+  }
+
+  get rollerBottom(): number {
+    return this.layout.kind === 'bottom' ? PLAYER.y : H - ROLLER.radius;
+  }
+
+  /** 하단형: 항상 위. 중앙형: 화면에 보이는 마디 중 가장 앞선(방어선에 가장 가까운) 마디 */
+  aimAngle(x: number, y: number): number {
+    if (this.layout.aim === 'up') return -Math.PI / 2;
+    const t = this.targets.find((q) => q.view.seg.alive);
+    return t ? Math.atan2(t.y - y, t.x - x) : -Math.PI / 2;
   }
 
   has(w: WeaponId): boolean {
@@ -226,11 +255,25 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
 
   // ───────────────────────── 생성 ─────────────────────────
 
-  /** 방어선만 그린다. 경로는 미리 보여주지 않는다 */
-  private drawDefenseLine(): void {
+  /** 방어선(하단형) 또는 방어 원(중앙형)만 그린다. 경로는 미리 보여주지 않는다 */
+  private drawDefense(): void {
     const g = this.add.graphics().setDepth(1);
     g.lineStyle(3, P.hex.danger, 0.55);
-    for (let x = 0; x < W; x += 28) g.lineBetween(x, PATH.defenseY, x + 16, PATH.defenseY);
+    const d = this.layout.defense;
+    if (d.kind === 'line') {
+      for (let x = 0; x < W; x += 28) g.lineBetween(x, d.y, x + 16, d.y);
+      return;
+    }
+    const n = 40;
+    for (let i = 0; i < n; i += 2) {
+      const a0 = (Math.PI * 2 * i) / n;
+      const a1 = (Math.PI * 2 * (i + 1)) / n;
+      g.beginPath();
+      g.arc(d.x, d.y, d.r, a0, a1);
+      g.strokePath();
+    }
+    g.fillStyle(P.hex.danger, 0.05);
+    g.fillCircle(d.x, d.y, d.r);
   }
 
   private createSegments(): void {
@@ -402,10 +445,10 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     for (const o of this.weaponIcons) o.destroy();
     this.weaponIcons = [];
     this.build.weapons.forEach((w, i) => {
-      const x = 44 + i * 64;
-      const y = H - 46;
-      const bg = this.add.circle(x, y, 28, P.hex.panel, 0.85).setStrokeStyle(3, P.hex.rarity.common, 0.6).setDepth(905);
-      const ic = this.add.image(x, y, TEX.icon(w)).setScale(0.72).setDepth(906);
+      const x = 36 + i * 52;
+      const y = H - 30;
+      const bg = this.add.circle(x, y, 22, P.hex.panel, 0.85).setStrokeStyle(3, P.hex.rarity.common, 0.6).setDepth(905);
+      const ic = this.add.image(x, y, TEX.icon(w)).setScale(0.56).setDepth(906);
       this.weaponIcons.push(bg, ic);
     });
   }
@@ -424,7 +467,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       } else if (this.state === 'playing' && over.length > 0) {
         return; // HUD 버튼 등
       }
-      if (this.state === 'playing') {
+      if (this.state === 'playing' && this.layout.kind === 'bottom') {
         this.dragging = true;
         this.dragStartX = p.x;
         this.playerStartX = this.player.x;
@@ -434,6 +477,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       if (!this.dragging || !p.isDown || this.state !== 'playing') return;
       const x = this.playerStartX + (p.x - this.dragStartX) * PLAYER.dragRatio;
       this.player.x = Phaser.Math.Clamp(x, PLAYER.edgeMargin, W - PLAYER.edgeMargin);
+      this.syncRobots();
     });
     const stop = () => {
       this.dragging = false;
@@ -489,9 +533,16 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   private endBattle(cleared: boolean): void {
     this.state = 'ended';
     this.dragging = false;
-    this.weapons.clear();
+    for (const w of this.weapons) w.clear();
     if (!cleared) vibrate(HAPTICS.defeat);
     this.time.delayedCall(cleared ? 500 : 300, () => this.showResultOverlay(cleared));
+  }
+
+  /** 거울 로봇은 1번 로봇과 좌우 반대 위치 */
+  private syncRobots(): void {
+    this.layout.robots.forEach((slot, i) => {
+      if (slot.mode === 'mirror') this.robots[i].x = W - this.player.x;
+    });
   }
 
   private restart(stage: number): void {
@@ -513,7 +564,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   update(time: number, deltaMs: number): void {
     const realDt = Math.min(deltaMs / 1000, MAX_FRAME);
     this.updatePopups(realDt);
-    this.weapons.updateFx(realDt);
+    for (const w of this.weapons) w.updateFx(realDt);
     if (devState.showFps) this.fpsText.setText(`FPS ${Math.round(this.game.loop.actualFps)}`);
 
     if (this.state === 'playing') {
@@ -534,7 +585,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.surge.update(dt, inSafeZone);
     this.chain.update(dt, this.stage.speed * this.surge.multiplier);
     this.layoutSegments();
-    this.weapons.update(dt);
+    for (const w of this.weapons) w.update(dt);
 
     if (this.chain.isCleared()) {
       this.endBattle(true);
@@ -556,7 +607,9 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       v.sprite.setPosition(pose.x, pose.y).setRotation(pose.angle);
       v.label.setPosition(pose.x, pose.y);
       // 화면에 들어온 마디만 맞을 수 있다
-      if (pose.y > -v.radius) this.targets.push({ x: pose.x, y: pose.y, r: v.radius, view: v });
+      const r = v.radius;
+      if (pose.y > -r && pose.y < H + r && pose.x > -r && pose.x < W + r)
+        this.targets.push({ x: pose.x, y: pose.y, r, view: v });
     }
   }
 
@@ -614,6 +667,10 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     const phase = this.surge.phase;
     if (phase === 'rampUp' && this.prevSurgePhase !== 'rampUp') this.cameras.main.shake(120, 0.004);
     this.prevSurgePhase = phase;
+    const mult = this.surge.multiplier;
+    const showBadge = (phase === 'rampUp' || phase === 'hold' || phase === 'rampDown') && mult > 1.05;
+    this.surgeBadge.setVisible(showBadge && this.state !== 'ended');
+    if (showBadge) this.surgeBadge.setText(`${T.ui.speedUp} ×${mult.toFixed(1)}`);
     const front = this.views.find((v) => v.seg.alive);
     if (!front || !this.surge.warning || this.state === 'ended') {
       this.surgeMark.setVisible(false);
@@ -819,7 +876,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       32,
       P.css.hudText,
     );
-    this.addText(c, top + 240, T.ui.dragHint, 28, P.css.subText, '700');
+    this.addText(c, top + 240, this.layout.kind === 'bottom' ? T.ui.dragHint : T.ui.autoAimHint, 28, P.css.subText, '700');
     const tap = this.addText(c, top + 340, T.ui.tapToStart, 32, P.css.good, '800');
     this.tweens.add({ targets: tap, alpha: 0.35, duration: 700, yoyo: true, repeat: -1 });
   }

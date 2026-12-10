@@ -129,3 +129,137 @@ export function buildZigzagPath(o: ZigzagOptions): ChainPath {
   if (o.endY > last.y) pts.push({ x: last.x, y: o.endY });
   return new ChainPath(pts);
 }
+
+// ───────────────────────── 경로 변형 (다가오는 방향 섞기) ─────────────────────────
+
+/** 세로선 x = cx 기준 좌우 뒤집기 */
+export function mirrorX(path: ChainPath, cx: number): ChainPath {
+  return new ChainPath(path.points.map((p) => ({ x: 2 * cx - p.x, y: p.y })));
+}
+
+/** 가로선 y = cy 기준 위아래 뒤집기 */
+export function mirrorY(path: ChainPath, cy: number): ChainPath {
+  return new ChainPath(path.points.map((p) => ({ x: p.x, y: 2 * cy - p.y })));
+}
+
+/**
+ * 꺾인 모서리를 둥글게 (2차 곡선 근사). 각 모서리에서 radius만큼 앞뒤를 잘라 곡선으로 잇는다.
+ * 첫 점과 끝 점은 그대로 둔다.
+ */
+export function roundCorners(points: Vec[], radius: number, steps = 8): Vec[] {
+  if (points.length < 3 || radius <= 0) return points.slice();
+  const out: Vec[] = [points[0]];
+  for (let i = 1; i < points.length - 1; i++) {
+    const a = points[i - 1];
+    const p = points[i];
+    const b = points[i + 1];
+    const la = Math.hypot(p.x - a.x, p.y - a.y);
+    const lb = Math.hypot(b.x - p.x, b.y - p.y);
+    const r = Math.min(radius, la / 2, lb / 2);
+    if (r <= 0) {
+      out.push(p);
+      continue;
+    }
+    const s = { x: p.x + ((a.x - p.x) / la) * r, y: p.y + ((a.y - p.y) / la) * r };
+    const e = { x: p.x + ((b.x - p.x) / lb) * r, y: p.y + ((b.y - p.y) / lb) * r };
+    for (let k = 0; k <= steps; k++) {
+      const t = k / steps;
+      const u = 1 - t;
+      out.push({
+        x: u * u * s.x + 2 * u * t * p.x + t * t * e.x,
+        y: u * u * s.y + 2 * u * t * p.y + t * t * e.y,
+      });
+    }
+  }
+  out.push(points[points.length - 1]);
+  return out;
+}
+
+export interface ColumnOptions {
+  columns: number;
+  left: number;
+  right: number;
+  topY: number;
+  bottomY: number;
+  arcSteps: number;
+  /** 화면 위 바깥 진입 y */
+  entryY: number;
+  /** 마지막 기둥 아래에서 내려가 닿는 방어선 y */
+  endY: number;
+}
+
+/**
+ * 세로 기둥 지그재그: 첫 기둥은 위→아래, 다음은 아래→위 …
+ * 기둥 수는 홀수여야 마지막이 아래로 끝난다.
+ */
+export function buildColumnPath(o: ColumnOptions): ChainPath {
+  if (o.columns < 1 || o.columns % 2 === 0) throw new Error('기둥 수는 홀수여야 합니다');
+  const gap = o.columns > 1 ? (o.right - o.left) / (o.columns - 1) : 0;
+  const r = gap / 2;
+  const pts: Vec[] = [{ x: o.left, y: o.entryY }];
+  for (let c = 0; c < o.columns; c++) {
+    const x = o.left + gap * c;
+    const down = c % 2 === 0;
+    const endY = down ? o.bottomY : o.topY;
+    if (c > 0) pts.push({ x, y: down ? o.topY : o.bottomY });
+    pts.push({ x, y: endY });
+    if (c < o.columns - 1) {
+      // 반원: 아래 끝이면 아래로 불룩, 위 끝이면 위로 불룩
+      const cx = x + r;
+      const side = down ? 1 : -1;
+      for (let k = 1; k < o.arcSteps; k++) {
+        const a = Math.PI - (Math.PI * k) / o.arcSteps; // 180° → 0°
+        pts.push({ x: cx + r * Math.cos(a), y: endY + side * r * Math.sin(a) });
+      }
+    }
+  }
+  const last = pts[pts.length - 1];
+  if (o.endY > last.y) pts.push({ x: last.x, y: o.endY });
+  return new ChainPath(pts);
+}
+
+export interface SpiralOptions {
+  cx: number;
+  cy: number;
+  halfW: number;
+  halfH: number;
+  gap: number;
+  cornerRadius: number;
+  /** 방어 원 반지름. 나선은 이 원에 닿으며 끝난다 */
+  defenseRadius: number;
+  /** 화면 위 바깥 진입 y */
+  entryY: number;
+}
+
+/**
+ * 둥근 사각 나선: 위에서 내려와 왼쪽 위 모서리에서 시계 방향으로 돌며 안쪽으로 감긴다.
+ * 안쪽 바퀴가 방어 원에 너무 가까워지면 멈추고, 왼쪽 변 가운데에서 중심을 향해 방어 원까지 들어간다.
+ */
+export function buildSpiralPath(o: SpiralOptions): ChainPath {
+  const { cx, cy, gap } = o;
+  const minHalf = o.defenseRadius + gap / 4;
+  const pts: Vec[] = [{ x: cx - o.halfW, y: o.entryY }];
+  let k = 0;
+  for (;;) {
+    const hw = o.halfW - k * gap;
+    const hh = o.halfH - k * gap;
+    const nextHw = hw - gap;
+    const top = cy - hh;
+    pts.push({ x: cx - hw, y: top }); // 왼쪽 위
+    pts.push({ x: cx + hw, y: top }); // 오른쪽 위
+    pts.push({ x: cx + hw, y: cy + hh }); // 오른쪽 아래
+    pts.push({ x: cx - hw, y: cy + hh }); // 왼쪽 아래
+    if (nextHw < minHalf || hh - gap < minHalf) {
+      // 마지막: 왼쪽 변을 가운데까지 올라가 중심 쪽으로 방어 원까지
+      pts.push({ x: cx - hw, y: cy });
+      pts.push({ x: cx - o.defenseRadius, y: cy });
+      break;
+    }
+    pts.push({ x: cx - hw, y: top + gap }); // 왼쪽 변을 올라가 다음 바퀴로
+    k++;
+    if (k > 20) break;
+  }
+  // 위 루프에서 다음 바퀴의 왼쪽 위 = 현재 바퀴 왼쪽 변 위 끝이므로 중복 점 정리
+  const dedup = pts.filter((p, i) => i === 0 || p.x !== pts[i - 1].x || p.y !== pts[i - 1].y);
+  return new ChainPath(roundCorners(dedup, o.cornerRadius));
+}
