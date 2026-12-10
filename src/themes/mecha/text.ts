@@ -1,4 +1,48 @@
+import { cardWeapon, isNewWeaponCard, type CardEffect, type CardId } from '../../core/upgrades';
 import type { ThemeText } from '../types';
+
+const WEAPON_NAMES: Record<string, string> = {
+  laser: '연발 레이저',
+  drone: '회전 드론',
+  railgun: '레일건',
+  chain: '전기 체인',
+  frost: '냉각 빔',
+  roller: '롤러 폭탄',
+};
+
+const WEAPON_DESCS: Record<string, string> = {
+  laser: '위로 연속 발사',
+  drone: '앞쪽을 돌며 닿는 마디에 피해',
+  railgun: '느리지만 여러 마디를 관통',
+  chain: '맞은 마디에서 가까운 마디로 번개가 튕김',
+  frost: '맞은 구간의 행렬을 느리게 함',
+  roller: '위로 굴러가 피해, 끝에 닿으면 되돌아옴',
+};
+
+const UPGRADE_TITLES: Record<string, string> = {
+  'laser.streams': '레이저 연발',
+  'drone.count': '드론 추가',
+  'railgun.pierce': '레일건 관통',
+  'chain.bounce': '체인 튕김',
+  'frost.slow': '냉각 강화',
+  'roller.bounce': '롤러 반사',
+  'common.attack': '공격력',
+  'common.rate': '연사 속도',
+  'common.crit': '치명타',
+};
+
+/** 효과 문구: {a} = 이전 값, {b} = 다음 값 */
+const UPGRADE_DESCS: Record<string, string> = {
+  'laser.streams': '레이저 {a}줄 → {b}줄',
+  'drone.count': '드론 {a}개 → {b}개',
+  'railgun.pierce': '관통 {a}마디 → {b}마디',
+  'chain.bounce': '튕김 {a}회 → {b}회',
+  'frost.slow': '감속 {a}% → {b}%',
+  'roller.bounce': '위아래 반사 {a}회 → {b}회',
+  'common.attack': '모든 무기 피해 +{a}% → +{b}%',
+  'common.rate': '모든 무기 연사 +{a}% → +{b}%',
+  'common.crit': '치명타 확률 {a}% → {b}% (피해 2배)',
+};
 
 const STAGE_SUFFIX = ['입구', '외곽', '보급로', '관제탑', '격납고', '지하 통로', '발전소', '방어선', '심층부'];
 
@@ -24,16 +68,18 @@ export function formatNumber(n: number): string {
 
 export const text: ThemeText = {
   gameTitle: '너트 크래커',
-  weaponNames: {
-    laser: '연발 레이저',
-    drone: '회전 드론',
-    railgun: '레일건',
-    chain: '전기 체인',
-    frost: '냉각 빔',
-    roller: '롤러 폭탄',
-  },
+  weaponNames: WEAPON_NAMES,
   worldNames: ['달 기지', '화성 사막', '소행성대', '기계 행성', '블랙홀'],
   bossNames: ['굴착 드릴 지네', '기계 전갈', '소행성 분쇄기', '공장 거신', '차원 전함'],
+  rarityNames: { common: '일반', rare: '희귀', epic: '영웅', legendary: '전설' },
+  cardTitle(card: CardId) {
+    if (isNewWeaponCard(card)) return WEAPON_NAMES[cardWeapon(card)!] ?? card;
+    return UPGRADE_TITLES[card] ?? card;
+  },
+  cardDesc(card: CardId, effect: CardEffect | null) {
+    if (isNewWeaponCard(card) || !effect) return WEAPON_DESCS[cardWeapon(card) ?? ''] ?? '';
+    return (UPGRADE_DESCS[card] ?? '').replace('{a}', String(effect.from)).replace('{b}', String(effect.to));
+  },
   stageName(stage, world, indexInWorld, isBoss) {
     const worldName = this.worldNames[world - 1] ?? '';
     const tail = isBoss ? this.bossNames[world - 1] : `${worldName} ${STAGE_SUFFIX[indexInWorld - 1] ?? ''}`;
@@ -53,6 +99,31 @@ export const text: ThemeText = {
     survival: '생존 기록',
     progress: '진행',
     surgeMark: '!',
+    chooseUpgrade: '강화 선택',
+    levelUp: '레벨 업!',
+    supplyBox: '보급 상자!',
+    newWeapon: '새 무기',
+    maxLevel: '최대',
+    level: 'Lv',
+    bossWarning: '경고! 보스 접근',
+    bossRage: '보스 폭주!',
+    speed1x: '×1',
+    speed2x: '×2',
+    lobby: '로비로',
+    invincible: '무적',
+  },
+  dev: {
+    title: '개발자 메뉴',
+    stage: '스테이지',
+    start: '이 스테이지 시작',
+    invincible: '무적',
+    fps: 'FPS 표시',
+    levelUp: '즉시 레벨업',
+    surge: '돌진 발동',
+    killAll: '전체 파괴',
+    close: '닫기',
+    on: '켜짐',
+    off: '꺼짐',
   },
   formatNumber,
 };

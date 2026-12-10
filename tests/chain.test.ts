@@ -82,3 +82,35 @@ describe('Chain', () => {
     expect(c.hasBreached(1100)).toBe(true);
   });
 });
+
+describe('Chain 감속·밀어내기', () => {
+  it('감속된 마디는 느리게 가고 따라잡지 않아서 뒤쪽 전체가 늦어진다', () => {
+    const c = make();
+    c.applySlow(c.segments[2], 0.5, 1);
+    run(c, 1, 40);
+    expect(c.segments[0].d).toBeCloseTo(1040);
+    expect(c.segments[1].d).toBeCloseTo(990);
+    expect(c.segments[2].d).toBeCloseTo(920, 0); // 20만 전진
+    expect(c.segments[3].d).toBeCloseTo(870, 0); // 바로 뒤라 같이 늦어짐
+    expect(c.segments[2].slowLeft).toBe(0);
+    run(c, 0.5, 40); // 감속이 풀리면 스프링으로 다시 붙음
+    expect(c.segments[1].d - c.segments[2].d).toBeCloseTo(50, 3);
+  });
+
+  it('더 약한 감속이 와도 센 감속을 유지', () => {
+    const c = make();
+    c.applySlow(c.segments[1], 0.6, 2);
+    c.applySlow(c.segments[1], 0.3, 1);
+    expect(c.segments[1].slow).toBe(0.6);
+    expect(c.segments[1].slowLeft).toBe(2);
+  });
+
+  it('밀어내기는 살아있는 마디를 모두 뒤로 보낸다', () => {
+    const c = make();
+    c.damage(c.segments[4], 999);
+    c.pushBack(300);
+    expect(c.segments[0].d).toBe(700);
+    expect(c.segments[3].d).toBe(550);
+    expect(c.segments[4].d).toBe(800); // 죽은 마디는 그대로
+  });
+});

@@ -1,0 +1,121 @@
+/**
+ * 3장 선택 창 (7장). 전투를 멈춘 상태에서 띄운다.
+ * 새로고침 버튼(황금 너트)은 경제가 들어오는 3단계에서 추가한다.
+ */
+import Phaser from 'phaser';
+import { SCREEN } from '../config/balance';
+import { cardEffect, cardRarity, cardWeapon, isNewWeaponCard, type CardId, type RunBuild } from '../core/upgrades';
+import { theme, TEX } from '../themes';
+import { FONT } from './ui';
+
+const W = SCREEN.width;
+const H = SCREEN.height;
+const T = theme.text;
+const P = theme.palette;
+
+/** 잘못 누르는 것을 막기 위해, 창이 뜬 뒤 이 시간(ms) 동안은 눌러도 무시 */
+const INPUT_DELAY_MS = 350;
+
+export interface UpgradeOverlayOptions {
+  title: string;
+  cards: CardId[];
+  build: RunBuild;
+  onPick: (card: CardId) => void;
+}
+
+export function showUpgradeOverlay(scene: Phaser.Scene, o: UpgradeOverlayOptions): Phaser.GameObjects.Container {
+  const c = scene.add.container(0, 0).setDepth(1100);
+  const dim = scene.add.rectangle(0, 0, W, H, P.hex.overlay, 0.72).setOrigin(0, 0).setInteractive();
+  c.add(dim);
+
+  const cardW = 620;
+  const cardH = 200;
+  const gap = 26;
+  const totalH = o.cards.length * cardH + (o.cards.length - 1) * gap;
+  const top = H / 2 - totalH / 2 + 30;
+
+  const title = scene.add
+    .text(W / 2, top - 90, o.title, {
+      fontFamily: FONT,
+      fontSize: '52px',
+      fontStyle: '900',
+      color: P.css.title,
+      stroke: P.css.numberStroke,
+      strokeThickness: 8,
+    })
+    .setOrigin(0.5);
+  const sub = scene.add
+    .text(W / 2, top - 38, T.ui.chooseUpgrade, { fontFamily: FONT, fontSize: '26px', fontStyle: '700', color: P.css.subText })
+    .setOrigin(0.5);
+  c.add([title, sub]);
+
+  const openedAt = scene.time.now;
+  let picked = false;
+
+  o.cards.forEach((card, i) => {
+    const y = top + i * (cardH + gap) + cardH / 2;
+    const rarity = cardRarity(card);
+    const color = P.hex.rarity[rarity];
+    const effect = cardEffect(o.build, card);
+    const iconId = cardWeapon(card) ?? card;
+
+    const g = scene.add.graphics();
+    g.fillStyle(P.hex.panel, 1);
+    g.fillRoundedRect(-cardW / 2, -cardH / 2, cardW, cardH, 26);
+    g.lineStyle(6, color, 1);
+    g.strokeRoundedRect(-cardW / 2, -cardH / 2, cardW, cardH, 26);
+    // 아이콘 바탕
+    g.fillStyle(color, 0.18);
+    g.fillCircle(-cardW / 2 + 100, 0, 66);
+    g.lineStyle(3, color, 0.8);
+    g.strokeCircle(-cardW / 2 + 100, 0, 66);
+
+    const icon = scene.add.image(-cardW / 2 + 100, 0, TEX.icon(iconId)).setScale(1.5);
+    const tx = -cardW / 2 + 196;
+    const tag = isNewWeaponCard(card) ? `${T.ui.newWeapon} · ${T.rarityNames[rarity]}` : T.rarityNames[rarity];
+    const tagText = scene.add
+      .text(tx, -58, tag, { fontFamily: FONT, fontSize: '22px', fontStyle: '800', color: P.css.rarity[rarity] })
+      .setOrigin(0, 0.5);
+    const name = scene.add
+      .text(tx, -14, T.cardTitle(card), { fontFamily: FONT, fontSize: '36px', fontStyle: '900', color: P.css.title })
+      .setOrigin(0, 0.5);
+    const desc = scene.add
+      .text(tx, 38, T.cardDesc(card, effect), {
+        fontFamily: FONT,
+        fontSize: '25px',
+        fontStyle: '700',
+        color: P.css.subText,
+        wordWrap: { width: cardW - 220 },
+      })
+      .setOrigin(0, 0.5);
+    const parts: Phaser.GameObjects.GameObject[] = [g, icon, tagText, name, desc];
+    if (effect) {
+      const lv = scene.add
+        .text(cardW / 2 - 26, -58, `${T.ui.level} ${effect.level + 1}/${effect.max}`, {
+          fontFamily: FONT,
+          fontSize: '22px',
+          fontStyle: '800',
+          color: P.css.hudText,
+        })
+        .setOrigin(1, 0.5);
+      parts.push(lv);
+    }
+
+    const cardC = scene.add.container(W / 2, y, parts).setSize(cardW, cardH).setInteractive({ useHandCursor: true });
+    cardC.setScale(0.85).setAlpha(0);
+    scene.tweens.add({ targets: cardC, scale: 1, alpha: 1, duration: 180, delay: 60 * i, ease: 'Back.Out' });
+    cardC.on('pointerdown', () => {
+      if (picked || scene.time.now - openedAt < INPUT_DELAY_MS) return;
+      cardC.setScale(0.96);
+    });
+    cardC.on('pointerout', () => cardC.setScale(1));
+    cardC.on('pointerup', () => {
+      if (picked || scene.time.now - openedAt < INPUT_DELAY_MS) return;
+      picked = true;
+      o.onPick(card);
+    });
+    c.add(cardC);
+  });
+
+  return c;
+}

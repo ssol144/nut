@@ -97,3 +97,24 @@ describe('Surge', () => {
     expect(s.phase).toBe('wait');
   });
 });
+
+describe('Surge 강제 돌진 (보스 폭주)', () => {
+  it('지정한 배수·유지 시간으로 한 번 돌진한 뒤 원래 수치로 돌아온다', () => {
+    const s = new Surge(params, () => 0);
+    s.trigger(2, 5, 1);
+    expect(s.phase).toBe('warn');
+    step(s, 1 + 0.3);
+    expect(s.phase).toBe('hold');
+    expect(s.multiplier).toBe(2);
+    step(s, 4.5);
+    expect(s.phase).toBe('hold'); // 5초 유지
+    step(s, 0.6);
+    expect(s.phase).toBe('rampDown');
+    step(s, 0.8);
+    expect(s.phase).toBe('wait');
+    // 다음 일반 돌진은 원래 최고 배수
+    step(s, 4 + 0.5 + 0.3);
+    expect(s.phase).toBe('hold');
+    expect(s.multiplier).toBe(3);
+  });
+});

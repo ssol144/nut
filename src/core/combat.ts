@@ -37,3 +37,49 @@ export function findHit(bullet: Circle, targets: readonly Circle[]): number {
 export function computeDamage(base: number, multiplier = 1): number {
   return Math.max(0, base * multiplier);
 }
+
+/** 치명타 포함 피해. critChance 0~1 */
+export function rollDamage(
+  base: number,
+  damageMul: number,
+  critChance: number,
+  critMultiplier: number,
+  rng: () => number = Math.random,
+): { amount: number; crit: boolean } {
+  const crit = critChance > 0 && rng() < critChance;
+  return { amount: computeDamage(base, damageMul * (crit ? critMultiplier : 1)), crit };
+}
+
+/**
+ * (x, y)에서 range 안에 있는 목표 중 가장 가까운 것 (exclude에 든 index는 제외). 없으면 -1.
+ * 전기 체인 튕김에 쓴다.
+ */
+export function findNearest(
+  x: number,
+  y: number,
+  targets: readonly Circle[],
+  range: number,
+  exclude: ReadonlySet<number> = new Set(),
+): number {
+  let best = -1;
+  let bestDist = range * range;
+  for (let i = 0; i < targets.length; i++) {
+    if (exclude.has(i)) continue;
+    const t = targets[i];
+    const dist = (x - t.x) ** 2 + (y - t.y) ** 2;
+    if (dist <= bestDist) {
+      bestDist = dist;
+      best = i;
+    }
+  }
+  return best;
+}
+
+/** 원이 반지름 r 안에 들어오는 목표 index 목록 (냉각 빔 범위) */
+export function findInRadius(x: number, y: number, r: number, targets: readonly Circle[]): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < targets.length; i++) {
+    if (circlesOverlap({ x, y, r }, targets[i])) out.push(i);
+  }
+  return out;
+}

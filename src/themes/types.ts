@@ -4,6 +4,8 @@
  * 마디·머리 그림은 오른쪽(+x)을 진행 방향으로 그린다 (화면에서 경로 방향으로 회전함).
  */
 import type Phaser from 'phaser';
+import type { Rarity } from '../config/weapons';
+import type { CardEffect, CardId } from '../core/upgrades';
 
 export type G = Phaser.GameObjects.Graphics;
 
@@ -24,6 +26,8 @@ export interface Palette {
     subText: string;
     danger: string;
     good: string;
+    gold: string;
+    rarity: Record<Rarity, string>;
   };
   /** Phaser 색 숫자 */
   hex: {
@@ -36,6 +40,11 @@ export interface Palette {
     buttonEdge: number;
     hitFlash: number;
     overlay: number;
+    xpBar: number;
+    frostTint: number;
+    bolt: number;
+    warning: number;
+    rarity: Record<Rarity, number>;
   };
 }
 
@@ -46,6 +55,11 @@ export interface ThemeText {
   /** 예: "1-3 달 기지 외곽" */
   stageName(stage: number, world: number, indexInWorld: number, isBoss: boolean): string;
   bossNames: string[];
+  rarityNames: Record<Rarity, string>;
+  /** 카드 제목 (예: "회전 드론", "레이저 연발") */
+  cardTitle(card: CardId): string;
+  /** 카드 설명 (예: "드론 2개 → 3개") */
+  cardDesc(card: CardId, effect: CardEffect | null): string;
   ui: {
     tapToStart: string;
     dragHint: string;
@@ -61,6 +75,31 @@ export interface ThemeText {
     progress: string;
     /** 돌진 예고 표시 */
     surgeMark: string;
+    chooseUpgrade: string;
+    levelUp: string;
+    supplyBox: string;
+    newWeapon: string;
+    maxLevel: string;
+    level: string;
+    bossWarning: string;
+    bossRage: string;
+    speed1x: string;
+    speed2x: string;
+    lobby: string;
+    invincible: string;
+  };
+  dev: {
+    title: string;
+    stage: string;
+    start: string;
+    invincible: string;
+    fps: string;
+    levelUp: string;
+    surge: string;
+    killAll: string;
+    close: string;
+    on: string;
+    off: string;
   };
   /** 큰 수를 한국식 단위로 줄임 (12,500 → 1.2만) */
   formatNumber(n: number): string;

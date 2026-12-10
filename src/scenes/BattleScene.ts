@@ -1,31 +1,55 @@
 /**
- * 전투 화면 (1단계 시제품).
+ * 전투 화면.
  * 게임 규칙은 core/, 수치는 config/, 그림·문구는 themes/에서 가져온다.
+ * 무기 처리는 battle/WeaponSystem.ts, 3장 선택 창은 UpgradeOverlay.ts.
  */
 import Phaser from 'phaser';
-import { CHAIN, FX, LASER, PATH, PLAYER, SCREEN, SURGE } from '../config/balance';
+import {
+  BOSS,
+  CHAIN,
+  CRIT_MULTIPLIER,
+  FX,
+  HAPTICS,
+  MAX_FRAME,
+  PATH,
+  PLAYER,
+  PUSH_BACK,
+  SCREEN,
+  SIM_STEP,
+  SPEED_2X,
+  SURGE,
+} from '../config/balance';
 import { buildStage, type StageDef } from '../config/stages';
-import { Chain, type Segment } from '../core/chain';
-import { Surge, surgeParamsForStage } from '../core/surge';
+import { FIRST_WAVE_WEAPONS, type WeaponId } from '../config/weapons';
+import { Chain } from '../core/chain';
 import { buildZigzagPath, type ChainPath } from '../core/chainPath';
-import { computeDamage, findHit, type Circle } from '../core/combat';
+import { findInRadius, rollDamage } from '../core/combat';
+import { Surge, surgeParamsForStage } from '../core/surge';
+import {
+  addXp,
+  applyCard,
+  computeStats,
+  drawCards,
+  newBuild,
+  xpForSegment,
+  xpToNext,
+  type BuildStats,
+  type CardId,
+  type RunBuild,
+  type XpState,
+} from '../core/upgrades';
+import { vibrate } from '../platform/haptics';
 import { theme, TEX } from '../themes';
+import { ensureWorldTextures } from './BootScene';
+import { devState } from './battle/devState';
+import type { SegView, Target, TintKey, WeaponHost } from './battle/types';
+import { WeaponSystem } from './battle/WeaponSystem';
+import { showDevMenu } from './DevMenu';
+import { FONT } from './ui';
+import { showUpgradeOverlay } from './UpgradeOverlay';
 
-type State = 'ready' | 'playing' | 'paused' | 'ended';
-
-interface SegView {
-  seg: Segment;
-  sprite: Phaser.GameObjects.Image;
-  label: Phaser.GameObjects.Text;
-  shownHp: number;
-  flashUntil: number;
-  radius: number;
-}
-
-interface Bullet {
-  img: Phaser.GameObjects.Image;
-  active: boolean;
-}
+type State = 'ready' | 'playing' | 'paused' | 'picking' | 'ended';
+type PickReason = 'levelUp' | 'supply';
 
 interface Popup {
   text: Phaser.GameObjects.Text;
@@ -37,53 +61,83 @@ const W = SCREEN.width;
 const H = SCREEN.height;
 const T = theme.text;
 const P = theme.palette;
-const FONT = '"Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif';
+const HUD_H = 100;
+const BAR_W = 260;
+/** 2단계에서는 1차 무기 6종이 모두 카드로 등장. 3단계에서 해금 조건을 적용한다 */
+const AVAILABLE: readonly WeaponId[] = FIRST_WAVE_WEAPONS;
 
-export class BattleScene extends Phaser.Scene {
+export class BattleScene extends Phaser.Scene implements WeaponHost {
   private stage!: StageDef;
   private path!: ChainPath;
   private chain!: Chain;
   private views: SegView[] = [];
   private player!: Phaser.GameObjects.Image;
-  private bullets: Bullet[] = [];
+  private weapons!: WeaponSystem;
   private popups: Popup[] = [];
   private debris: Phaser.GameObjects.Particles.ParticleEmitter[] = [];
   private state: State = 'ready';
-  private fireAcc = 0;
-  private muzzleSide = 1;
   private dragStartX = 0;
   private playerStartX = 0;
   private dragging = false;
-  private elapsed = 0;
+  private speedMul = 1;
+
+  // 판 안 성장
+  private build: RunBuild = newBuild();
+  stats: BuildStats = computeStats(newBuild());
+  private xp: XpState = { level: 1, xp: 0 };
+  private pickQueue: PickReason[] = [];
+
+  // 돌진·보스
   private surge!: Surge;
   private surgeMark!: Phaser.GameObjects.Text;
-  private surgeVisual: 'none' | 'warn' | 'surge' = 'none';
-  private surgeTinted?: SegView;
+  private prevSurgePhase = 'wait';
+  private rageTriggered = false;
 
+  // WeaponHost
+  readonly targets: Target[] = [];
+  now = 0;
+
+  // HUD
   private progressText!: Phaser.GameObjects.Text;
   private progressBar!: Phaser.GameObjects.Rectangle;
-  private pauseBtn!: Phaser.GameObjects.Container;
+  private xpBar!: Phaser.GameObjects.Rectangle;
+  private levelText!: Phaser.GameObjects.Text;
+  private speedText!: Phaser.GameObjects.Text;
+  private fpsText!: Phaser.GameObjects.Text;
+  private weaponIcons: Phaser.GameObjects.GameObject[] = [];
   private overlay?: Phaser.GameObjects.Container;
-  private targets: (Circle & { view: SegView })[] = [];
+  private overlayTitle?: Phaser.GameObjects.Text;
+  private devMenu?: Phaser.GameObjects.Container;
+  private titleTaps: number[] = [];
 
   constructor() {
     super('Battle');
   }
 
   init(data: { stage?: number }): void {
-    this.stage = buildStage(data.stage ?? 1, { withSupply: false });
+    this.stage = buildStage(data.stage ?? 1, { withSupply: true });
     this.state = 'ready';
     this.views = [];
-    this.bullets = [];
     this.popups = [];
     this.debris = [];
-    this.fireAcc = 0;
-    this.elapsed = 0;
+    this.targets.length = 0;
+    this.now = 0;
     this.dragging = false;
     this.overlay = undefined;
+    this.overlayTitle = undefined;
+    this.devMenu = undefined;
+    this.build = newBuild();
+    this.stats = computeStats(this.build);
+    this.xp = { level: 1, xp: 0 };
+    this.pickQueue = [];
+    this.prevSurgePhase = 'wait';
+    this.rageTriggered = false;
+    this.weaponIcons = [];
+    this.titleTaps = [];
   }
 
   create(): void {
+    ensureWorldTextures(this, this.stage.world);
     this.add.image(0, 0, TEX.background(this.stage.world)).setOrigin(0, 0);
 
     this.path = buildZigzagPath({
@@ -96,7 +150,7 @@ export class BattleScene extends Phaser.Scene {
       endY: PATH.defenseY,
       entryY: PATH.entryY,
     });
-    this.drawTrack();
+    this.drawDefenseLine();
 
     this.chain = new Chain(this.stage.segments, {
       spacing: CHAIN.spacing,
@@ -107,25 +161,24 @@ export class BattleScene extends Phaser.Scene {
     this.createSegments();
 
     this.player = this.add.image(W / 2, PLAYER.y, TEX.player).setDepth(500);
-    this.createBullets();
+    this.weapons = new WeaponSystem(this, this);
     this.createPopups();
     this.createDebris();
     this.createHud();
+
     this.surge = new Surge(surgeParamsForStage(this.stage.id, SURGE));
     this.surgeMark = this.add
       .text(0, 0, T.ui.surgeMark, {
         fontFamily: FONT,
-        fontSize: '44px',
+        fontSize: '52px',
         fontStyle: '900',
         color: P.css.danger,
         stroke: P.css.numberStroke,
-        strokeThickness: 8,
+        strokeThickness: 9,
       })
       .setOrigin(0.5)
       .setDepth(700)
       .setVisible(false);
-    this.surgeVisual = 'none';
-    this.surgeTinted = undefined;
     this.layoutSegments();
 
     this.setupInput();
@@ -133,34 +186,61 @@ export class BattleScene extends Phaser.Scene {
     this.showReadyOverlay();
   }
 
+  // ───────────────────────── WeaponHost ─────────────────────────
+
+  playerX(): number {
+    return this.player.x;
+  }
+
+  has(w: WeaponId): boolean {
+    return this.build.weapons.includes(w);
+  }
+
+  hitTarget(t: Target, baseDamage: number): void {
+    const v = t.view;
+    if (!v.seg.alive || this.state !== 'playing') return;
+    const { amount, crit } = rollDamage(baseDamage, this.stats.damageMul, this.stats.critChance, CRIT_MULTIPLIER);
+    const destroyed = this.chain.damage(v.seg, amount);
+    this.showPopup(t.x + Phaser.Math.Between(-14, 14), t.y - 22, amount, crit);
+    if (destroyed) {
+      this.onDestroyed(v);
+      return;
+    }
+    this.refreshLabel(v);
+    v.flashUntil = this.time.now + FX.hitFlashMs;
+    if (v.seg.type === 'boss' && !this.rageTriggered && v.seg.hp <= v.seg.maxHp * BOSS.rageAt) {
+      this.rageTriggered = true;
+      this.surge.trigger(BOSS.ragePeak, BOSS.rageHold, BOSS.rageWarn);
+      this.showBanner(T.ui.bossRage, P.css.danger);
+      vibrate(HAPTICS.boss);
+    }
+  }
+
+  slowAround(x: number, y: number, radius: number, slow: number, duration: number): void {
+    for (const i of findInRadius(x, y, radius, this.targets)) {
+      const v = this.targets[i].view;
+      this.chain.applySlow(v.seg, slow, duration);
+    }
+  }
+
   // ───────────────────────── 생성 ─────────────────────────
 
-  private drawTrack(): void {
+  /** 방어선만 그린다. 경로는 미리 보여주지 않는다 */
+  private drawDefenseLine(): void {
     const g = this.add.graphics().setDepth(1);
-    g.lineStyle(CHAIN.segmentRadius * 2 + 6, P.hex.track, 0.05);
-    g.strokePoints(this.path.points, false);
-    g.lineStyle(2, P.hex.track, 0.13);
-    g.strokePoints(this.path.points, false);
-
-    // 방어선
-    const y = PATH.defenseY;
     g.lineStyle(3, P.hex.danger, 0.55);
-    for (let x = 0; x < W; x += 28) g.lineBetween(x, y, x + 16, y);
-    const end = this.path.points[this.path.points.length - 1];
-    g.fillStyle(P.hex.danger, 0.18);
-    g.fillCircle(end.x, end.y, 34);
-    g.fillStyle(P.hex.danger, 0.5);
-    g.fillCircle(end.x, end.y, 12);
+    for (let x = 0; x < W; x += 28) g.lineBetween(x, PATH.defenseY, x + 16, PATH.defenseY);
   }
 
   private createSegments(): void {
     const total = this.chain.total;
     for (const seg of this.chain.segments) {
-      const isHead = seg.type === 'head' || seg.type === 'boss';
+      const isBoss = seg.type === 'boss';
+      const isHead = seg.type === 'head' || isBoss;
       const key =
         seg.type === 'head'
           ? TEX.head
-          : seg.type === 'boss'
+          : isBoss
             ? TEX.boss(this.stage.world)
             : seg.type === 'supply'
               ? TEX.supply
@@ -169,7 +249,7 @@ export class BattleScene extends Phaser.Scene {
       const label = this.add
         .text(0, 0, T.formatNumber(seg.hp), {
           fontFamily: FONT,
-          fontSize: isHead ? '28px' : '22px',
+          fontSize: isBoss ? '34px' : isHead ? '28px' : '22px',
           fontStyle: '900',
           color: P.css.numberText,
           stroke: P.css.numberStroke,
@@ -183,7 +263,8 @@ export class BattleScene extends Phaser.Scene {
         label,
         shownHp: seg.hp,
         flashUntil: 0,
-        radius: isHead ? CHAIN.headRadius : CHAIN.segmentRadius,
+        radius: isBoss ? BOSS.radius : isHead ? CHAIN.headRadius : CHAIN.segmentRadius,
+        tint: 'none',
       };
       this.fitLabel(view);
       this.views.push(view);
@@ -197,11 +278,12 @@ export class BattleScene extends Phaser.Scene {
     if (v.label.width > maxW) v.label.setScale(maxW / v.label.width);
   }
 
-  private createBullets(): void {
-    for (let i = 0; i < LASER.poolSize; i++) {
-      const img = this.add.image(-100, -100, TEX.projectile('laser')).setDepth(400).setVisible(false);
-      this.bullets.push({ img, active: false });
-    }
+  private refreshLabel(v: SegView): void {
+    const hp = Math.ceil(v.seg.hp);
+    if (hp === v.shownHp) return;
+    v.shownHp = hp;
+    v.label.setText(T.formatNumber(hp));
+    this.fitLabel(v);
   }
 
   private createPopups(): void {
@@ -240,46 +322,106 @@ export class BattleScene extends Phaser.Scene {
   }
 
   private createHud(): void {
-    const bar = this.add.rectangle(0, 0, W, 100, P.hex.overlay, 0.55).setOrigin(0, 0).setDepth(900);
+    const bar = this.add.rectangle(0, 0, W, HUD_H, P.hex.overlay, 0.55).setOrigin(0, 0).setDepth(900);
     bar.setInteractive(); // 상단 바를 눌러도 드래그가 시작되지 않게
 
     // 일시정지 버튼
     const btnBg = this.add.circle(0, 0, 32, P.hex.button, 1).setStrokeStyle(3, P.hex.buttonEdge, 0.8);
     const icon = this.add.image(0, 0, TEX.icon('pause'));
-    this.pauseBtn = this.add.container(58, 52, [btnBg, icon]).setDepth(910);
-    this.pauseBtn.setSize(76, 76).setInteractive({ useHandCursor: true });
-    this.pauseBtn.on('pointerdown', () => {
+    const pauseBtn = this.add.container(58, 50, [btnBg, icon]).setDepth(910);
+    pauseBtn.setSize(76, 76).setInteractive({ useHandCursor: true });
+    pauseBtn.on('pointerdown', () => {
       if (this.state === 'playing') this.pause(false);
     });
 
+    // 배속 버튼
+    const spBg = this.add.circle(0, 0, 32, P.hex.button, 1).setStrokeStyle(3, P.hex.buttonEdge, 0.8);
+    this.speedText = this.add
+      .text(0, 0, T.ui.speed1x, { fontFamily: FONT, fontSize: '26px', fontStyle: '900', color: P.css.title })
+      .setOrigin(0.5);
+    const speedBtn = this.add.container(W - 58, 50, [spBg, this.speedText]).setDepth(910);
+    speedBtn.setSize(76, 76).setInteractive({ useHandCursor: true });
+    speedBtn.on('pointerdown', () => {
+      this.speedMul = this.speedMul === 1 ? SPEED_2X : 1;
+      this.speedText.setText(this.speedMul === 1 ? T.ui.speed1x : T.ui.speed2x);
+      spBg.setFillStyle(this.speedMul === 1 ? P.hex.button : P.hex.rarity.epic, 1);
+    });
+    this.speedText.setText(this.speedMul === 1 ? T.ui.speed1x : T.ui.speed2x);
+    spBg.setFillStyle(this.speedMul === 1 ? P.hex.button : P.hex.rarity.epic, 1);
+
     const name = T.stageName(this.stage.id, this.stage.world, this.stage.indexInWorld, this.stage.isBoss);
     this.add
-      .text(W / 2, 36, name, { fontFamily: FONT, fontSize: '28px', fontStyle: '800', color: P.css.hudText })
+      .text(W / 2, 32, name, { fontFamily: FONT, fontSize: '28px', fontStyle: '800', color: P.css.hudText })
       .setOrigin(0.5)
       .setDepth(910);
 
-    const barW = 260;
-    this.add.rectangle(W / 2 - barW / 2, 74, barW, 12, 0xffffff, 0.12).setOrigin(0, 0.5).setDepth(910);
-    this.progressBar = this.add
-      .rectangle(W / 2 - barW / 2, 74, 1, 12, P.hex.panelEdge, 1)
-      .setOrigin(0, 0.5)
-      .setDepth(911);
+    const bx = W / 2 - BAR_W / 2 - 20;
+    this.add.rectangle(bx, 70, BAR_W, 12, 0xffffff, 0.12).setOrigin(0, 0.5).setDepth(910);
+    this.progressBar = this.add.rectangle(bx, 70, 1, 12, P.hex.panelEdge, 1).setOrigin(0, 0.5).setDepth(911);
     this.progressText = this.add
-      .text(W / 2 + barW / 2 + 14, 74, '', { fontFamily: FONT, fontSize: '22px', fontStyle: '800', color: P.css.hudText })
+      .text(bx + BAR_W + 12, 70, '', { fontFamily: FONT, fontSize: '22px', fontStyle: '800', color: P.css.hudText })
       .setOrigin(0, 0.5)
       .setDepth(910);
+
+    // 경험치 바 (상단 바 바로 아래)
+    this.add.rectangle(0, HUD_H, W, 8, 0x000000, 0.4).setOrigin(0, 0).setDepth(905);
+    this.xpBar = this.add.rectangle(0, HUD_H, 1, 8, P.hex.xpBar, 1).setOrigin(0, 0).setDepth(906);
+    this.levelText = this.add
+      .text(W - 14, HUD_H + 20, '', {
+        fontFamily: FONT,
+        fontSize: '22px',
+        fontStyle: '900',
+        color: P.css.good,
+        stroke: P.css.numberStroke,
+        strokeThickness: 5,
+      })
+      .setOrigin(1, 0.5)
+      .setDepth(906);
+
+    this.fpsText = this.add
+      .text(W - 14, HUD_H + 48, '', {
+        fontFamily: FONT,
+        fontSize: '20px',
+        fontStyle: '800',
+        color: P.css.gold,
+        stroke: P.css.numberStroke,
+        strokeThickness: 4,
+      })
+      .setOrigin(1, 0.5)
+      .setDepth(906)
+      .setVisible(devState.showFps);
+
     this.updateProgress();
+    this.updateXpBar();
+    this.updateWeaponIcons();
+  }
+
+  /** 화면 아래: 장착한 무기 아이콘 */
+  private updateWeaponIcons(): void {
+    for (const o of this.weaponIcons) o.destroy();
+    this.weaponIcons = [];
+    this.build.weapons.forEach((w, i) => {
+      const x = 44 + i * 64;
+      const y = H - 46;
+      const bg = this.add.circle(x, y, 28, P.hex.panel, 0.85).setStrokeStyle(3, P.hex.rarity.common, 0.6).setDepth(905);
+      const ic = this.add.image(x, y, TEX.icon(w)).setScale(0.72).setDepth(906);
+      this.weaponIcons.push(bg, ic);
+    });
   }
 
   // ───────────────────────── 입력 ─────────────────────────
 
   private setupInput(): void {
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
-      if (over.length > 0 && this.state === 'playing') return; // HUD 버튼 등
+      if (this.devMenu) return;
       if (this.state === 'ready') {
+        if (this.overlayTitle && over.includes(this.overlayTitle)) return;
         this.startBattle();
-      } else if (this.state === 'paused' && over.length === 0) {
-        this.resume();
+      } else if (this.state === 'paused') {
+        if (over.length === 0) this.resume();
+        return;
+      } else if (this.state === 'playing' && over.length > 0) {
+        return; // HUD 버튼 등
       }
       if (this.state === 'playing') {
         this.dragging = true;
@@ -326,6 +468,10 @@ export class BattleScene extends Phaser.Scene {
   private startBattle(): void {
     this.closeOverlay();
     this.state = 'playing';
+    if (this.stage.isBoss) {
+      this.showBanner(`${T.ui.bossWarning}\n${T.bossNames[this.stage.world - 1] ?? ''}`, P.css.danger, BOSS.introTime);
+      vibrate(HAPTICS.boss);
+    }
   }
 
   private pause(auto: boolean): void {
@@ -342,32 +488,52 @@ export class BattleScene extends Phaser.Scene {
   private endBattle(cleared: boolean): void {
     this.state = 'ended';
     this.dragging = false;
-    for (const b of this.bullets) this.killBullet(b);
+    this.weapons.clear();
+    if (!cleared) vibrate(HAPTICS.defeat);
     this.time.delayedCall(cleared ? 500 : 300, () => this.showResultOverlay(cleared));
+  }
+
+  private restart(stage: number): void {
+    this.scene.restart({ stage });
   }
 
   // ───────────────────────── 매 프레임 ─────────────────────────
 
   update(time: number, deltaMs: number): void {
-    // 프레임이 크게 끊겨도 한 번에 너무 멀리 가지 않게 제한
-    const dt = Math.min(deltaMs, 50) / 1000;
-    this.updatePopups(dt);
-    this.updateFlashes(time);
-    if (this.state !== 'playing') return;
+    const realDt = Math.min(deltaMs / 1000, MAX_FRAME);
+    this.updatePopups(realDt);
+    this.weapons.updateFx(realDt);
+    if (devState.showFps) this.fpsText.setText(`FPS ${Math.round(this.game.loop.actualFps)}`);
 
-    this.elapsed += dt;
+    if (this.state === 'playing') {
+      // 배속을 반영한 게임 시간을 잘게 나눠 진행 (탄이 마디를 뚫고 지나가지 않게)
+      const total = realDt * this.speedMul;
+      const n = Math.max(1, Math.ceil(total / SIM_STEP));
+      const dt = total / n;
+      for (let i = 0; i < n && this.state === 'playing'; i++) this.step(dt);
+      if (this.state === 'playing' && this.pickQueue.length > 0) this.openPick();
+    }
+    this.updateSurgeVisual();
+    this.updateTints(time);
+  }
+
+  private step(dt: number): void {
+    this.now += dt;
     const inSafeZone = this.chain.frontRatio(this.path.length) >= SURGE.safeZoneRatio;
     this.surge.update(dt, inSafeZone);
     this.chain.update(dt, this.stage.speed * this.surge.multiplier);
     this.layoutSegments();
-    this.updateSurgeVisual(time);
-    this.fire(dt);
-    this.moveBullets(dt, time);
+    this.weapons.update(dt);
 
     if (this.chain.isCleared()) {
       this.endBattle(true);
     } else if (this.chain.hasBreached(this.path.length)) {
-      this.endBattle(false);
+      if (devState.invincible) {
+        this.chain.pushBack(PUSH_BACK);
+        this.showBanner(T.ui.invincible, P.css.gold, 0.8);
+      } else {
+        this.endBattle(false);
+      }
     }
   }
 
@@ -383,116 +549,103 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
-  /** 돌진 예고: 맨 앞 마디 위 "!" + 빨간 깜빡임. 돌진 중: 맨 앞 마디 붉게 */
-  private updateSurgeVisual(time: number): void {
-    const front = this.views.find((v) => v.seg.alive);
-    const phase = this.surge.phase;
-    const next = this.surge.warning ? 'warn' : phase === 'rampUp' || phase === 'hold' ? 'surge' : 'none';
-    if (next === 'surge' && this.surgeVisual !== 'surge') this.cameras.main.shake(120, 0.004);
-    this.surgeVisual = next;
-
-    const t = this.surgeTinted;
-    if (t && (t !== front || next === 'none')) {
-      if (t.flashUntil === 0) t.sprite.clearTint();
-      this.surgeTinted = undefined;
-    }
-    if (!front || next === 'none') {
-      this.surgeMark.setVisible(false);
-      return;
-    }
-    this.surgeMark.setVisible(next === 'warn');
-    this.surgeMark.setPosition(front.sprite.x, front.sprite.y - front.radius - 30);
-    if (front.flashUntil === 0) {
-      const blinkOn = next === 'surge' || Math.floor(time / 100) % 2 === 0;
-      if (blinkOn) front.sprite.setTint(P.hex.danger);
-      else front.sprite.clearTint();
-      this.surgeTinted = front;
-    }
-  }
-
-  private fire(dt: number): void {
-    this.fireAcc += dt;
-    const interval = 1 / LASER.fireRate;
-    while (this.fireAcc >= interval) {
-      this.fireAcc -= interval;
-      const b = this.bullets.find((x) => !x.active);
-      if (!b) break;
-      this.muzzleSide *= -1;
-      b.active = true;
-      b.img
-        .setPosition(this.player.x + LASER.muzzleOffsetX * this.muzzleSide, this.player.y + LASER.muzzleOffsetY)
-        .setVisible(true);
-    }
-  }
-
-  private moveBullets(dt: number, time: number): void {
-    const circle: Circle = { x: 0, y: 0, r: LASER.bulletRadius };
-    for (const b of this.bullets) {
-      if (!b.active) continue;
-      b.img.y -= LASER.bulletSpeed * dt;
-      if (b.img.y < -40) {
-        this.killBullet(b);
-        continue;
-      }
-      circle.x = b.img.x;
-      circle.y = b.img.y;
-      const hit = findHit(circle, this.targets);
-      if (hit < 0) continue;
-      this.killBullet(b);
-      const view = this.targets[hit].view;
-      this.hitSegment(view, computeDamage(LASER.damage), time);
-      if (!view.seg.alive) this.targets.splice(hit, 1);
-    }
-  }
-
-  private hitSegment(v: SegView, dmg: number, time: number): void {
-    const destroyed = this.chain.damage(v.seg, dmg);
-    this.showPopup(v.sprite.x + Phaser.Math.Between(-14, 14), v.sprite.y - 22, dmg);
-    if (destroyed) {
-      this.breakSegment(v);
-      this.updateProgress();
-      return;
-    }
-    if (v.seg.hp !== v.shownHp) {
-      v.shownHp = v.seg.hp;
-      v.label.setText(T.formatNumber(v.seg.hp));
-      this.fitLabel(v);
-    }
-    v.sprite.setTintFill(P.hex.hitFlash);
-    v.flashUntil = time + FX.hitFlashMs;
-  }
-
-  private breakSegment(v: SegView): void {
+  private onDestroyed(v: SegView): void {
     const { x, y } = v.sprite;
     v.sprite.setVisible(false);
     v.label.setVisible(false);
     const isHead = v.seg.type === 'head' || v.seg.type === 'boss';
     const count = isHead ? FX.headDebrisPerBreak : FX.debrisPerBreak;
-    for (let i = 0; i < count; i++) {
-      this.debris[i % this.debris.length].explode(1, x, y);
-    }
+    for (let i = 0; i < count; i++) this.debris[i % this.debris.length].explode(1, x, y);
     if (isHead) this.cameras.main.shake(180, 0.006);
+    this.updateProgress();
+
+    const r = addXp(this.xp, xpForSegment(v.seg.type));
+    this.xp = r.state;
+    for (let i = 0; i < r.levelsGained; i++) this.pickQueue.push('levelUp');
+    if (v.seg.type === 'supply') {
+      this.pickQueue.unshift('supply');
+      vibrate(HAPTICS.supply);
+    }
+    this.updateXpBar();
   }
 
-  private updateFlashes(time: number): void {
+  // ───────────────────────── 3장 선택 ─────────────────────────
+
+  private openPick(): void {
+    const reason = this.pickQueue.shift();
+    if (!reason) return;
+    const cards = drawCards(this.build, AVAILABLE);
+    if (cards.length === 0) {
+      this.pickQueue.length = 0; // 더 강화할 것이 없음
+      return;
+    }
+    this.state = 'picking';
+    this.dragging = false;
+    const c = showUpgradeOverlay(this, {
+      title: reason === 'supply' ? T.ui.supplyBox : T.ui.levelUp,
+      cards,
+      build: this.build,
+      onPick: (card: CardId) => {
+        this.build = applyCard(this.build, card);
+        this.stats = computeStats(this.build);
+        this.updateWeaponIcons();
+        c.destroy(true);
+        this.state = 'playing';
+        if (this.pickQueue.length > 0) this.openPick();
+      },
+    });
+  }
+
+  // ───────────────────────── 연출 ─────────────────────────
+
+  /** 돌진 예고 "!" 위치와 돌진 시작 흔들림 */
+  private updateSurgeVisual(): void {
+    const phase = this.surge.phase;
+    if (phase === 'rampUp' && this.prevSurgePhase !== 'rampUp') this.cameras.main.shake(120, 0.004);
+    this.prevSurgePhase = phase;
+    const front = this.views.find((v) => v.seg.alive);
+    if (!front || !this.surge.warning || this.state === 'ended') {
+      this.surgeMark.setVisible(false);
+      return;
+    }
+    this.surgeMark.setVisible(true).setPosition(front.sprite.x, front.sprite.y - front.radius - 34);
+  }
+
+  /** 마디 색: 맞음(흰색) > 돌진(빨강, 예고 중엔 깜빡임) > 감속(하늘색) > 기본 */
+  private updateTints(time: number): void {
+    const front = this.views.find((v) => v.seg.alive);
+    const phase = this.surge.phase;
+    const surging = phase === 'rampUp' || phase === 'hold' || (this.surge.warning && Math.floor(time / 100) % 2 === 0);
     for (const v of this.views) {
-      if (v.flashUntil !== 0 && time >= v.flashUntil) {
-        v.flashUntil = 0;
-        v.sprite.clearTint();
-      }
+      if (!v.seg.alive) continue;
+      let key: TintKey = 'none';
+      if (time < v.flashUntil) key = 'flash';
+      else if (v === front && surging) key = 'danger';
+      else if (v.seg.slowLeft > 0) key = 'frost';
+      if (key === v.tint) continue;
+      v.tint = key;
+      if (key === 'flash') v.sprite.setTintFill(P.hex.hitFlash);
+      else if (key === 'danger') v.sprite.setTint(P.hex.danger);
+      else if (key === 'frost') v.sprite.setTint(P.hex.frostTint);
+      else v.sprite.clearTint();
     }
   }
 
-  private killBullet(b: Bullet): void {
-    b.active = false;
-    b.img.setVisible(false);
-  }
-
-  private showPopup(x: number, y: number, dmg: number): void {
-    const p = this.popups.find((q) => !q.active) ?? this.popups[0];
+  private showPopup(x: number, y: number, dmg: number, crit: boolean): void {
+    let p = this.popups.find((q) => !q.active);
+    if (!p) {
+      // 가장 오래된 것을 재사용
+      p = this.popups.reduce((a, b) => (a.life < b.life ? a : b));
+    }
     p.active = true;
     p.life = FX.damagePopupMs / 1000;
-    p.text.setText(T.formatNumber(dmg)).setPosition(x, y).setAlpha(1).setVisible(true);
+    p.text
+      .setText(T.formatNumber(Math.max(1, Math.round(dmg))))
+      .setColor(crit ? P.css.critText : P.css.damageText)
+      .setScale(crit ? 1.4 : 1)
+      .setPosition(x, y)
+      .setAlpha(1)
+      .setVisible(true);
   }
 
   private updatePopups(dt: number): void {
@@ -510,10 +663,32 @@ export class BattleScene extends Phaser.Scene {
     }
   }
 
+  private showBanner(text: string, color: string, seconds = 1.6): void {
+    const t = this.add
+      .text(W / 2, H * 0.42, text, {
+        fontFamily: FONT,
+        fontSize: '56px',
+        fontStyle: '900',
+        color,
+        align: 'center',
+        stroke: P.css.numberStroke,
+        strokeThickness: 10,
+      })
+      .setOrigin(0.5)
+      .setDepth(950)
+      .setScale(0.7);
+    this.tweens.add({ targets: t, scale: 1, duration: 180, ease: 'Back.Out' });
+    this.tweens.add({ targets: t, alpha: 0, delay: seconds * 1000, duration: 300, onComplete: () => t.destroy() });
+  }
+
   private updateProgress(): void {
-    const pct = this.chain.progressPercent();
-    this.progressText.setText(`${pct}%`);
-    this.progressBar.width = Math.max(1, (260 * this.chain.destroyedCount) / this.chain.total);
+    this.progressText.setText(`${this.chain.progressPercent()}%`);
+    this.progressBar.width = Math.max(1, (BAR_W * this.chain.destroyedCount) / this.chain.total);
+  }
+
+  private updateXpBar(): void {
+    this.xpBar.width = Math.max(1, (W * this.xp.xp) / xpToNext(this.xp.level));
+    this.levelText.setText(`${T.ui.level} ${this.xp.level}`);
   }
 
   // ───────────────────────── 오버레이 ─────────────────────────
@@ -521,6 +696,7 @@ export class BattleScene extends Phaser.Scene {
   private closeOverlay(): void {
     this.overlay?.destroy(true);
     this.overlay = undefined;
+    this.overlayTitle = undefined;
   }
 
   private makeOverlay(panelH: number): Phaser.GameObjects.Container {
@@ -572,10 +748,66 @@ export class BattleScene extends Phaser.Scene {
     c.add(btn);
   }
 
+  /** 제목을 5번 빠르게 누르면 개발자 메뉴 */
+  private makeDevTrigger(title: Phaser.GameObjects.Text, inBattle: boolean): void {
+    this.overlayTitle = title;
+    title.setInteractive();
+    title.on('pointerdown', () => {
+      const t = this.time.now;
+      this.titleTaps = this.titleTaps.filter((x) => t - x < 2000);
+      this.titleTaps.push(t);
+      if (this.titleTaps.length >= 5) {
+        this.titleTaps = [];
+        this.openDevMenu(inBattle);
+      }
+    });
+  }
+
+  private openDevMenu(inBattle: boolean): void {
+    if (this.devMenu) return;
+    const close = () => {
+      this.devMenu?.destroy(true);
+      this.devMenu = undefined;
+    };
+    this.devMenu = showDevMenu(this, {
+      stage: this.stage.id,
+      inBattle,
+      onStart: (stage) => {
+        try {
+          window.location.hash = `stage${stage}`;
+        } catch {
+          // 주소를 바꿀 수 없는 환경이면 무시
+        }
+        this.restart(stage);
+      },
+      onLevelUp: () => {
+        this.pickQueue.push('levelUp');
+        close();
+      },
+      onSurge: () => {
+        this.surge.trigger(this.surge.p.peak, this.surge.p.holdTime, this.surge.p.warnTime);
+        close();
+      },
+      onKillAll: () => {
+        for (const v of this.views) {
+          if (!v.seg.alive) continue;
+          this.chain.damage(v.seg, Number.MAX_SAFE_INTEGER);
+          v.sprite.setVisible(false);
+          v.label.setVisible(false);
+        }
+        this.updateProgress();
+        close();
+      },
+      onClose: close,
+      onToggle: () => this.fpsText.setVisible(devState.showFps),
+    });
+  }
+
   private showReadyOverlay(): void {
     const c = this.makeOverlay(440);
     const top = H / 2 - 220;
-    this.addText(c, top + 80, T.gameTitle, 64, P.css.title, '900');
+    const title = this.addText(c, top + 80, T.gameTitle, 64, P.css.title, '900');
+    this.makeDevTrigger(title, false);
     this.addText(
       c,
       top + 165,
@@ -591,26 +823,34 @@ export class BattleScene extends Phaser.Scene {
   private showPauseOverlay(auto: boolean): void {
     const c = this.makeOverlay(420);
     const top = H / 2 - 210;
-    this.addText(c, top + 80, auto ? T.ui.autoPaused : T.ui.paused, 48, P.css.title, '900');
+    const title = this.addText(c, top + 80, auto ? T.ui.autoPaused : T.ui.paused, 48, P.css.title, '900');
+    this.makeDevTrigger(title, true);
     this.addText(c, top + 160, T.ui.tapToResume, 28, P.css.subText, '700');
     this.addButton(c, W / 2 - 125, top + 300, T.ui.resume, () => this.resume());
-    this.addButton(c, W / 2 + 125, top + 300, T.ui.retry, () => this.scene.restart({ stage: this.stage.id }));
+    this.addButton(c, W / 2 + 125, top + 300, T.ui.retry, () => this.restart(this.stage.id));
   }
 
   private showResultOverlay(cleared: boolean): void {
-    const c = this.makeOverlay(460);
-    const top = H / 2 - 230;
+    const c = this.makeOverlay(560);
+    const top = H / 2 - 280;
     this.addText(c, top + 85, cleared ? T.ui.cleared : T.ui.defeated, 56, cleared ? P.css.good : P.css.danger, '900');
     if (!cleared) this.addText(c, top + 150, T.ui.defeatedSub, 26, P.css.subText, '700');
     this.addText(c, top + 220, `${T.ui.survival} ${this.chain.progressPercent()}%`, 40, P.css.title, '900');
     this.addText(
       c,
       top + 275,
-      `${this.chain.destroyedCount} / ${this.chain.total} · ${Math.round(this.elapsed)}초`,
+      `${this.chain.destroyedCount} / ${this.chain.total} · ${Math.round(this.now)}초 · ${T.ui.level} ${this.xp.level}`,
       26,
       P.css.subText,
       '700',
     );
-    this.addButton(c, W / 2, top + 375, T.ui.retry, () => this.scene.restart({ stage: this.stage.id }));
+    // 이번 판 빌드
+    const n = this.build.weapons.length;
+    this.build.weapons.forEach((w, i) => {
+      const x = W / 2 + (i - (n - 1) / 2) * 92;
+      c.add(this.add.circle(x, top + 360, 38, P.hex.button, 1).setStrokeStyle(3, P.hex.buttonEdge, 0.6));
+      c.add(this.add.image(x, top + 360, TEX.icon(w)).setScale(0.9));
+    });
+    this.addButton(c, W / 2, top + 470, T.ui.retry, () => this.restart(this.stage.id));
   }
 }

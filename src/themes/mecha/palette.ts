@@ -31,6 +31,23 @@ export const COLORS = {
   moon: 0x3a4566,
   moonLight: 0x4d5a80,
   crater: 0x2c3552,
+  drone: 0xff9a3c,
+  droneLight: 0xffd29a,
+  rail: 0xc28bff,
+  railCore: 0xf5ecff,
+  bolt: 0xffe45c,
+  boltCore: 0xffffff,
+  frost: 0x8fe3ff,
+  frostCore: 0xe8fbff,
+  roller: 0x6fe3a0,
+  rollerDark: 0x2f8f5a,
+  drill: 0xc9a04a,
+  drillDark: 0x7a5d22,
+  hazard: 0xffcc33,
+  rarityCommon: 0x4fd67a,
+  rarityRare: 0xa86bff,
+  rarityEpic: 0xff9a3c,
+  rarityLegendary: 0xff4d5e,
 } as const;
 
 export const palette: Palette = {
@@ -44,6 +61,8 @@ export const palette: Palette = {
     subText: '#AFC0E8',
     danger: '#FF5A6A',
     good: '#5CF2A6',
+    gold: '#FFD15C',
+    rarity: { common: '#4FD67A', rare: '#B98BFF', epic: '#FFA54F', legendary: '#FF6A78' },
   },
   hex: {
     bg: COLORS.bgBottom,
@@ -55,5 +74,15 @@ export const palette: Palette = {
     buttonEdge: 0x7fe9ff,
     hitFlash: 0xffffff,
     overlay: 0x080b16,
+    xpBar: 0x5cf2a6,
+    frostTint: 0x9fe8ff,
+    bolt: COLORS.bolt,
+    warning: 0xff4d5e,
+    rarity: {
+      common: COLORS.rarityCommon,
+      rare: COLORS.rarityRare,
+      epic: COLORS.rarityEpic,
+      legendary: COLORS.rarityLegendary,
+    },
   },
 };

@@ -16,6 +16,9 @@ export interface Segment {
   /** 경로 위 누적 거리 */
   d: number;
   alive: boolean;
+  /** 감속 비율 (0.3 = 30% 느림), 남은 시간 (초) */
+  slow: number;
+  slowLeft: number;
 }
 
 export interface ChainOptions {
@@ -43,6 +46,8 @@ export class Chain {
       maxHp: s.hp,
       d: o.startDistance - i * o.spacing,
       alive: true,
+      slow: 0,
+      slowLeft: 0,
     }));
   }
 
@@ -64,16 +69,35 @@ export class Chain {
     let prev: Segment | undefined;
     for (const s of this.segments) {
       if (!s.alive) continue;
+      const slowed = s.slowLeft > 0;
+      const own = slowed ? speed * (1 - s.slow) : speed;
+      if (slowed) {
+        s.slowLeft = Math.max(0, s.slowLeft - dt);
+        if (s.slowLeft === 0) s.slow = 0;
+      }
       if (!prev) {
-        s.d += speed * dt;
+        s.d += own * dt;
       } else {
         const target = prev.d - this.spacing;
         const excess = prev.d - s.d - this.spacing;
-        const v = excess > 0.01 ? speed + this.catchUpPull * excess + this.catchUpMinExtra : speed;
+        // 느려진 마디는 따라잡지 않는다 (맞은 구간 뒤쪽 전체가 늦어짐)
+        const v = !slowed && excess > 0.01 ? own + this.catchUpPull * excess + this.catchUpMinExtra : own;
         s.d = Math.min(s.d + v * dt, target);
       }
       prev = s;
     }
+  }
+
+  /** 감속 적용. 이미 더 센 감속이 걸려 있으면 센 쪽을 유지 */
+  applySlow(seg: Segment, slow: number, duration: number): void {
+    if (!seg.alive) return;
+    seg.slow = Math.max(seg.slowLeft > 0 ? seg.slow : 0, slow);
+    seg.slowLeft = Math.max(seg.slowLeft, duration);
+  }
+
+  /** 살아있는 마디 전체를 경로 뒤로 밀어낸다 (무적, 부활) */
+  pushBack(distance: number): void {
+    for (const s of this.segments) if (s.alive) s.d -= distance;
   }
 
   /** 피해를 주고, 이번 피해로 파괴되었으면 true */

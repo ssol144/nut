@@ -58,6 +58,8 @@ export class Surge {
   phase: SurgePhase = 'wait';
   /** 현재 단계에서 지난 시간 */
   private t = 0;
+  /** 강제 돌진(보스 폭주) 중이면 그 수치, 아니면 null */
+  private burst: { peak: number; hold: number; warn: number } | null = null;
   /** 이번 대기 시간 */
   private waitTime: number;
   /** 감속을 시작할 때의 배수 (돌진 중 안전 구간 진입 시 중간에서 감속하기 위함) */
@@ -75,14 +77,27 @@ export class Surge {
     return this.p.waitMin + (this.p.waitMax - this.p.waitMin) * this.rng();
   }
 
+  private get peak(): number {
+    return this.burst?.peak ?? this.p.peak;
+  }
+
+  /**
+   * 강제 돌진 (보스 폭주): 지금 하던 돌진을 멈추고 예고부터 다시 시작.
+   * 이번 한 번만 peak, hold, warn을 덮어쓴다.
+   */
+  trigger(peak: number, hold: number, warn: number): void {
+    this.burst = { peak, hold, warn };
+    this.enter('warn');
+  }
+
   /** 현재 속도 배수 */
   get multiplier(): number {
     const p = this.p;
     switch (this.phase) {
       case 'rampUp':
-        return 1 + (p.peak - 1) * smooth(this.t / p.rampUpTime);
+        return 1 + (this.peak - 1) * smooth(this.t / p.rampUpTime);
       case 'hold':
-        return p.peak;
+        return this.peak;
       case 'rampDown':
         return this.rampDownFrom + (1 - this.rampDownFrom) * smooth(this.t / p.rampDownTime);
       default:
@@ -118,13 +133,13 @@ export class Surge {
           break;
         }
         this.enter('warn', this.t - this.waitTime);
-      } else if (this.phase === 'warn' && this.t >= p.warnTime) {
-        this.enter('rampUp', this.t - p.warnTime);
+      } else if (this.phase === 'warn' && this.t >= (this.burst?.warn ?? p.warnTime)) {
+        this.enter('rampUp', this.t - (this.burst?.warn ?? p.warnTime));
       } else if (this.phase === 'rampUp' && this.t >= p.rampUpTime) {
         this.enter('hold', this.t - p.rampUpTime);
-      } else if (this.phase === 'hold' && this.t >= p.holdTime) {
-        this.rampDownFrom = p.peak;
-        this.enter('rampDown', this.t - p.holdTime);
+      } else if (this.phase === 'hold' && this.t >= (this.burst?.hold ?? p.holdTime)) {
+        this.rampDownFrom = this.peak;
+        this.enter('rampDown', this.t - (this.burst?.hold ?? p.holdTime));
       } else if (this.phase === 'rampDown' && this.t >= p.rampDownTime) {
         this.enter('wait', this.t - p.rampDownTime);
       } else {
@@ -136,6 +151,9 @@ export class Surge {
   private enter(phase: SurgePhase, carry = 0): void {
     this.phase = phase;
     this.t = carry;
-    if (phase === 'wait') this.waitTime = this.randomWait();
+    if (phase === 'wait') {
+      this.waitTime = this.randomWait();
+      this.burst = null;
+    }
   }
 }

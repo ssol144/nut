@@ -212,8 +212,9 @@ export function drawHead(g: G): Size {
   return { w, h };
 }
 
-/** 보스 (2단계에서 월드별로 다듬음). 지금은 머리를 키운 형태 */
+/** 보스. 1 = 굴착 드릴 지네 (월드 1). 나머지 월드는 3단계에서 다듬음 */
 export function drawBoss(g: G, bossId: number): Size {
+  if (bossId === 1) return drawDrillBoss(g);
   const w = 128;
   const h = 128;
   const tint = [0x5a4b6e, 0x6e4b4b, 0x4b5f6e, 0x5f6e4b, 0x3e3a5c][(bossId - 1) % 5] ?? C.headBody;
@@ -228,8 +229,116 @@ export function drawBoss(g: G, bossId: number): Size {
   return { w, h };
 }
 
+/** 굴착 드릴 지네: 앞(+x)에 금색 드릴, 노랑·검정 경고 줄무늬 몸체, 빨간 눈 2개 */
+function drawDrillBoss(g: G): Size {
+  const w = 132;
+  const h = 116;
+  const cy = h / 2;
+
+  // 다리
+  g.fillStyle(C.outline, 1);
+  for (const lx of [24, 44, 64]) {
+    g.fillRoundedRect(lx - 6, 2, 12, 18, 4);
+    g.fillRoundedRect(lx - 6, h - 20, 12, 18, 4);
+  }
+
+  // 드릴 (앞쪽 원뿔)
+  g.fillStyle(C.outline, 1);
+  g.fillTriangle(82, cy - 34, 82, cy + 34, 132, cy);
+  g.fillStyle(C.drill, 1);
+  g.fillTriangle(86, cy - 28, 86, cy + 28, 126, cy);
+  g.lineStyle(4, C.drillDark, 1);
+  for (let k = 0; k < 4; k++) {
+    const x = 92 + k * 9;
+    const half = 28 * (1 - (x - 86) / 40);
+    g.lineBetween(x, cy - half, x + 6, cy + half * 0.6);
+  }
+
+  // 몸체
+  g.fillStyle(C.outline, 1);
+  g.fillRoundedRect(6, 14, 84, 88, 28);
+  g.fillStyle(C.headBody, 1);
+  g.fillRoundedRect(11, 19, 74, 78, 24);
+  // 경고 줄무늬 띠
+  g.fillStyle(C.hazard, 1);
+  g.fillRect(16, 74, 64, 14);
+  g.fillStyle(C.outline, 1);
+  for (let x = 18; x < 78; x += 14) g.fillTriangle(x, 88, x + 7, 74, x + 13, 74);
+  g.fillStyle(C.headLight, 1);
+  g.fillRoundedRect(18, 24, 54, 10, 5);
+
+  // 눈 2개
+  for (const ey of [cy - 14, cy + 4]) {
+    g.fillStyle(C.outline, 1);
+    g.fillCircle(66, ey, 11);
+    g.fillStyle(C.visor, 1);
+    g.fillCircle(66, ey, 8);
+    g.fillStyle(0xffffff, 0.95);
+    g.fillCircle(69, ey - 3, 2.5);
+  }
+  return { w, h };
+}
+
 export function drawProjectile(g: G, weaponId: string): Size {
   switch (weaponId) {
+    case 'drone': {
+      // 주황 삼각형
+      g.fillStyle(C.outline, 1);
+      g.fillTriangle(20, 0, 40, 36, 0, 36);
+      g.fillStyle(C.drone, 1);
+      g.fillTriangle(20, 6, 34, 32, 6, 32);
+      g.fillStyle(C.droneLight, 1);
+      g.fillCircle(20, 23, 4);
+      return { w: 40, h: 38 };
+    }
+    case 'railgun': {
+      const w = 26;
+      const h = 74;
+      g.fillStyle(C.rail, 0.3);
+      g.fillRoundedRect(0, 0, w, h, 13);
+      g.fillStyle(C.rail, 1);
+      g.fillRoundedRect(6, 4, 14, 66, 7);
+      g.fillStyle(C.railCore, 1);
+      g.fillRoundedRect(10, 8, 6, 58, 3);
+      return { w, h };
+    }
+    case 'chain': {
+      g.fillStyle(C.bolt, 0.35);
+      g.fillCircle(14, 14, 14);
+      g.fillStyle(C.bolt, 1);
+      g.fillCircle(14, 14, 8);
+      g.fillStyle(C.boltCore, 1);
+      g.fillCircle(14, 14, 4);
+      return { w: 28, h: 28 };
+    }
+    case 'frost': {
+      g.fillStyle(C.frost, 0.35);
+      g.fillCircle(16, 16, 16);
+      g.fillStyle(C.frost, 1);
+      g.fillPoints(hexagon(16, 16, 10, Math.PI / 6), true);
+      g.fillStyle(C.frostCore, 1);
+      g.fillCircle(16, 16, 4);
+      return { w: 32, h: 32 };
+    }
+    case 'roller': {
+      // 톱니 바퀴 모양 롤러
+      const r = 26;
+      const c = 28;
+      g.fillStyle(C.outline, 1);
+      g.fillCircle(c, c, r + 2);
+      g.fillStyle(C.rollerDark, 1);
+      for (let k = 0; k < 8; k++) {
+        const a = (Math.PI / 4) * k;
+        g.fillCircle(c + Math.cos(a) * (r - 4), c + Math.sin(a) * (r - 4), 6);
+      }
+      g.fillStyle(C.roller, 1);
+      g.fillCircle(c, c, r - 6);
+      g.fillStyle(C.outline, 1);
+      g.fillCircle(c, c, 6);
+      g.fillStyle(0xffffff, 0.5);
+      g.fillCircle(c - 7, c - 7, 4);
+      return { w: c * 2, h: c * 2 };
+    }
     case 'laser':
     default: {
       const w = 18;
@@ -245,7 +354,10 @@ export function drawProjectile(g: G, weaponId: string): Size {
   }
 }
 
+/** 카드·HUD 아이콘 (64×64 기준) */
 export function drawIcon(g: G, iconId: string): Size {
+  const S = 64;
+  const c = S / 2;
   switch (iconId) {
     case 'pause': {
       g.fillStyle(0xffffff, 1);
@@ -261,6 +373,104 @@ export function drawIcon(g: G, iconId: string): Size {
       g.fillStyle(C.goldDark, 1);
       g.fillCircle(24, 22, 8);
       return { w: 48, h: 48 };
+    }
+    case 'laser': {
+      for (const x of [20, 32, 44]) {
+        g.fillStyle(C.laser, 0.35);
+        g.fillRoundedRect(x - 6, 8, 12, 48, 6);
+        g.fillStyle(C.laser, 1);
+        g.fillRoundedRect(x - 3, 10, 6, 44, 3);
+      }
+      return { w: S, h: S };
+    }
+    case 'drone': {
+      g.lineStyle(3, C.drone, 0.5);
+      g.strokeCircle(c, c, 22);
+      for (const a of [0, (Math.PI * 2) / 3, (Math.PI * 4) / 3]) {
+        const x = c + Math.cos(a - Math.PI / 2) * 22;
+        const y = c + Math.sin(a - Math.PI / 2) * 22;
+        g.fillStyle(C.drone, 1);
+        g.fillTriangle(x, y - 9, x + 9, y + 7, x - 9, y + 7);
+      }
+      return { w: S, h: S };
+    }
+    case 'railgun': {
+      g.fillStyle(C.rail, 0.35);
+      g.fillRoundedRect(22, 2, 20, 60, 10);
+      g.fillStyle(C.rail, 1);
+      g.fillRoundedRect(27, 4, 10, 56, 5);
+      g.fillStyle(C.railCore, 1);
+      g.fillRoundedRect(30, 6, 4, 52, 2);
+      g.lineStyle(3, C.metalLight, 1);
+      for (const y of [18, 32, 46]) g.lineBetween(14, y, 50, y);
+      return { w: S, h: S };
+    }
+    case 'chain': {
+      g.fillStyle(C.bolt, 1);
+      g.fillPoints(
+        [
+          { x: 36, y: 4 },
+          { x: 16, y: 36 },
+          { x: 30, y: 36 },
+          { x: 24, y: 60 },
+          { x: 48, y: 26 },
+          { x: 34, y: 26 },
+        ],
+        true,
+      );
+      return { w: S, h: S };
+    }
+    case 'frost': {
+      g.lineStyle(5, C.frost, 1);
+      for (let k = 0; k < 3; k++) {
+        const a = (Math.PI / 3) * k;
+        g.lineBetween(c - Math.cos(a) * 24, c - Math.sin(a) * 24, c + Math.cos(a) * 24, c + Math.sin(a) * 24);
+      }
+      g.fillStyle(C.frostCore, 1);
+      g.fillCircle(c, c, 6);
+      return { w: S, h: S };
+    }
+    case 'roller': {
+      const r = 22;
+      g.fillStyle(C.rollerDark, 1);
+      for (let k = 0; k < 8; k++) {
+        const a = (Math.PI / 4) * k;
+        g.fillCircle(c + Math.cos(a) * (r - 2), c + Math.sin(a) * (r - 2), 6);
+      }
+      g.fillStyle(C.roller, 1);
+      g.fillCircle(c, c, r - 4);
+      g.fillStyle(C.outline, 1);
+      g.fillCircle(c, c, 5);
+      return { w: S, h: S };
+    }
+    case 'common.attack': {
+      // 위로 솟는 빨간 화살표 두 개
+      g.fillStyle(C.visor, 1);
+      g.fillTriangle(c, 6, c + 20, 30, c - 20, 30);
+      g.fillRect(c - 7, 28, 14, 28);
+      return { w: S, h: S };
+    }
+    case 'common.rate': {
+      g.fillStyle(C.laser, 1);
+      for (const y of [10, 28]) {
+        g.fillTriangle(c, y, c + 22, y + 22, c + 12, y + 22);
+        g.fillTriangle(c, y, c - 22, y + 22, c - 12, y + 22);
+        g.fillTriangle(c, y, c + 12, y + 22, c - 12, y + 22);
+      }
+      return { w: S, h: S };
+    }
+    case 'common.crit': {
+      const pts = [];
+      for (let k = 0; k < 16; k++) {
+        const a = (Math.PI / 8) * k - Math.PI / 2;
+        const r = k % 2 === 0 ? 28 : 12;
+        pts.push({ x: c + Math.cos(a) * r, y: c + Math.sin(a) * r });
+      }
+      g.fillStyle(C.gold, 1);
+      g.fillPoints(pts, true);
+      g.fillStyle(0xffffff, 0.8);
+      g.fillCircle(c, c, 6);
+      return { w: S, h: S };
     }
     default:
       g.fillStyle(0xffffff, 1);

@@ -1,19 +1,32 @@
 /**
  * 무기 정의: id와 규칙만 둔다. 이름·그림은 테마에 있다.
  * 수치는 balance.ts에서 가져온다.
- * (1단계 시제품: 레이저만 사용. 나머지는 2단계에서 추가)
  */
-export type WeaponId = 'laser' | 'drone' | 'railgun' | 'chain' | 'frost' | 'roller';
+export const FIRST_WAVE_WEAPONS = ['laser', 'drone', 'railgun', 'chain', 'frost', 'roller'] as const;
+export type WeaponId = (typeof FIRST_WAVE_WEAPONS)[number];
 
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
+
+/** 해금 조건 (3단계 판 밖 성장에서 사용) */
+export type UnlockRule =
+  | { kind: 'default' }
+  | { kind: 'world'; world: number }
+  | { kind: 'stage'; stage: number }
+  | { kind: 'endless' };
 
 export interface WeaponDef {
   id: WeaponId;
   rarity: Rarity;
   /** 항상 장착되는 기본 무기인지 */
   always: boolean;
+  unlock: UnlockRule;
 }
 
-export const WEAPONS: Record<'laser', WeaponDef> = {
-  laser: { id: 'laser', rarity: 'common', always: true },
+export const WEAPONS: Record<WeaponId, WeaponDef> = {
+  laser: { id: 'laser', rarity: 'common', always: true, unlock: { kind: 'default' } },
+  drone: { id: 'drone', rarity: 'rare', always: false, unlock: { kind: 'default' } },
+  railgun: { id: 'railgun', rarity: 'rare', always: false, unlock: { kind: 'default' } },
+  chain: { id: 'chain', rarity: 'rare', always: false, unlock: { kind: 'world', world: 1 } },
+  frost: { id: 'frost', rarity: 'epic', always: false, unlock: { kind: 'world', world: 2 } },
+  roller: { id: 'roller', rarity: 'epic', always: false, unlock: { kind: 'world', world: 3 } },
 };

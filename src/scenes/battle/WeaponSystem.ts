@@ -1,0 +1,433 @@
+/**
+ * 1차 무기 6종의 발사·이동·충돌.
+ * 수치는 balance.ts, 강화 반영 수치는 core/upgrades.computeStats에서 온다.
+ */
+import Phaser from 'phaser';
+import {
+  CHAIN_LIGHTNING,
+  DRONE,
+  FROST,
+  LASER,
+  PLAYER,
+  RAILGUN,
+  ROLLER,
+  SCREEN,
+} from '../../config/balance';
+import { circlesOverlap, findNearest } from '../../core/combat';
+import { theme, TEX } from '../../themes';
+import type { Target, WeaponHost } from './types';
+
+const W = SCREEN.width;
+const H = SCREEN.height;
+const MUZZLE_Y = PLAYER.y + LASER.muzzleOffsetY;
+
+interface Shot {
+  img: Phaser.GameObjects.Image;
+  active: boolean;
+  vx: number;
+  vy: number;
+  /** 레일건: 남은 관통 수, 롤러: 남은 위아래 반사 수 */
+  left: number;
+  /** 레일건: 이미 맞힌 마디 index */
+  hitSet: Set<number>;
+  /** 롤러: 마디별 다음 타격 가능 시각 */
+  cooldown: Map<number, number>;
+}
+
+class ShotPool {
+  readonly shots: Shot[] = [];
+
+  constructor(scene: Phaser.Scene, key: string, size: number, depth: number) {
+    for (let i = 0; i < size; i++) {
+      const img = scene.add.image(-200, -200, key).setDepth(depth).setVisible(false);
+      this.shots.push({ img, active: false, vx: 0, vy: 0, left: 0, hitSet: new Set(), cooldown: new Map() });
+    }
+  }
+
+  spawn(x: number, y: number, vx: number, vy: number, left = 0): Shot | undefined {
+    const s = this.shots.find((q) => !q.active);
+    if (!s) return undefined;
+    s.active = true;
+    s.vx = vx;
+    s.vy = vy;
+    s.left = left;
+    s.hitSet.clear();
+    s.cooldown.clear();
+    s.img.setPosition(x, y).setVisible(true).setRotation(0);
+    return s;
+  }
+
+  kill(s: Shot): void {
+    s.active = false;
+    s.img.setVisible(false);
+  }
+
+  killAll(): void {
+    for (const s of this.shots) this.kill(s);
+  }
+}
+
+interface Fx {
+  kind: 'bolt' | 'ring';
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  life: number;
+  total: number;
+}
+
+export class WeaponSystem {
+  private lasers: ShotPool;
+  private rails: ShotPool;
+  private bolts: ShotPool;
+  private frosts: ShotPool;
+  private rollers: ShotPool;
+  private drones: Phaser.GameObjects.Image[] = [];
+  private droneCooldown: Map<number, number>[] = [];
+  private droneAngle = 0;
+  private fx: Fx[] = [];
+  private fxG: Phaser.GameObjects.Graphics;
+
+  private laserAcc = 0;
+  private muzzleSide = 1;
+  private railAcc = 0;
+  private chainAcc = 0;
+  private frostAcc = 0;
+  private rollerAcc = 0;
+
+  private circle = { x: 0, y: 0, r: 0 };
+
+  constructor(
+    scene: Phaser.Scene,
+    private readonly host: WeaponHost,
+  ) {
+    this.lasers = new ShotPool(scene, TEX.projectile('laser'), LASER.poolSize, 400);
+    this.rails = new ShotPool(scene, TEX.projectile('railgun'), RAILGUN.poolSize, 401);
+    this.bolts = new ShotPool(scene, TEX.projectile('chain'), CHAIN_LIGHTNING.poolSize, 402);
+    this.frosts = new ShotPool(scene, TEX.projectile('frost'), FROST.poolSize, 402);
+    this.rollers = new ShotPool(scene, TEX.projectile('roller'), ROLLER.poolSize, 403);
+    this.fxG = scene.add.graphics().setDepth(450);
+    // 드론은 최대 개수만큼 미리 만든다
+    for (let i = 0; i < 12; i++) {
+      this.drones.push(scene.add.image(-200, -200, TEX.projectile('drone')).setDepth(420).setVisible(false));
+      this.droneCooldown.push(new Map());
+    }
+  }
+
+  /** 판이 끝나면 화면의 탄을 모두 치움 */
+  clear(): void {
+    for (const p of [this.lasers, this.rails, this.bolts, this.frosts, this.rollers]) p.killAll();
+    for (const d of this.drones) d.setVisible(false);
+    this.fx.length = 0;
+    this.fxG.clear();
+  }
+
+  /** 게임 시간 dt초 진행 */
+  update(dt: number): void {
+    this.updateLaser(dt);
+    if (this.host.has('drone')) this.updateDrones(dt);
+    if (this.host.has('railgun')) this.fireRail(dt);
+    if (this.host.has('chain')) this.fireChain(dt);
+    if (this.host.has('frost')) this.fireFrost(dt);
+    if (this.host.has('roller')) this.fireRoller(dt);
+    this.moveRails(dt);
+    this.moveBolts(dt);
+    this.moveFrosts(dt);
+    this.moveRollers(dt);
+  }
+
+  /** 실제 시간 기준 연출 (번개 선, 냉각 고리) */
+  updateFx(realDt: number): void {
+    const g = this.fxG;
+    g.clear();
+    for (let i = this.fx.length - 1; i >= 0; i--) {
+      const f = this.fx[i];
+      f.life -= realDt;
+      if (f.life <= 0) {
+        this.fx.splice(i, 1);
+        continue;
+      }
+      const a = f.life / f.total;
+      if (f.kind === 'bolt') {
+        drawBolt(g, f.x1, f.y1, f.x2, f.y2, a);
+      } else {
+        g.lineStyle(4, theme.palette.hex.frostTint, a);
+        g.strokeCircle(f.x1, f.y1, f.x2 * (1.2 - a * 0.4));
+      }
+    }
+  }
+
+  // ───────────────────────── 공통 ─────────────────────────
+
+  /** 원과 겹치는 살아있는 목표 중 가장 가까운 것 */
+  private firstHit(x: number, y: number, r: number, skip?: (t: Target) => boolean): Target | undefined {
+    const c = this.circle;
+    c.x = x;
+    c.y = y;
+    c.r = r;
+    let best: Target | undefined;
+    let bestDist = Infinity;
+    for (const t of this.host.targets) {
+      if (!t.view.seg.alive || (skip && skip(t))) continue;
+      if (!circlesOverlap(c, t)) continue;
+      const d = (t.x - x) ** 2 + (t.y - y) ** 2;
+      if (d < bestDist) {
+        bestDist = d;
+        best = t;
+      }
+    }
+    return best;
+  }
+
+  private offscreen(s: Shot, margin = 60): boolean {
+    const { x, y } = s.img;
+    return y < -margin || y > H + margin || x < -margin || x > W + margin;
+  }
+
+  // ───────────────────────── 레이저 ─────────────────────────
+
+  private updateLaser(dt: number): void {
+    const st = this.host.stats.laser;
+    this.laserAcc += dt;
+    const interval = 1 / st.fireRate;
+    while (this.laserAcc >= interval) {
+      this.laserAcc -= interval;
+      this.muzzleSide *= -1;
+      const baseX = this.host.playerX() + LASER.muzzleOffsetX * this.muzzleSide;
+      for (let i = 0; i < st.streams; i++) {
+        const off = (i - (st.streams - 1) / 2) * LASER.streamGap;
+        this.lasers.spawn(baseX + off, MUZZLE_Y, 0, -LASER.bulletSpeed);
+      }
+    }
+    for (const s of this.lasers.shots) {
+      if (!s.active) continue;
+      s.img.y += s.vy * dt;
+      if (s.img.y < -40) {
+        this.lasers.kill(s);
+        continue;
+      }
+      const t = this.firstHit(s.img.x, s.img.y, LASER.bulletRadius);
+      if (t) {
+        this.lasers.kill(s);
+        this.host.hitTarget(t, LASER.damage);
+      }
+    }
+  }
+
+  // ───────────────────────── 드론 ─────────────────────────
+
+  private updateDrones(dt: number): void {
+    const st = this.host.stats.drone;
+    const n = Math.min(st.count, this.drones.length);
+    this.droneAngle = (this.droneAngle + st.angularSpeed * dt) % (Math.PI * 2);
+    const cx = this.host.playerX();
+    const cy = PLAYER.y + DRONE.centerOffsetY;
+    for (let i = 0; i < this.drones.length; i++) {
+      const img = this.drones[i];
+      if (i >= n) {
+        img.setVisible(false);
+        continue;
+      }
+      const a = this.droneAngle + (Math.PI * 2 * i) / n;
+      const x = cx + Math.cos(a) * DRONE.orbitRadius;
+      const y = cy + Math.sin(a) * DRONE.orbitRadius;
+      img.setPosition(x, y).setRotation(a + Math.PI).setVisible(true);
+
+      const cd = this.droneCooldown[i];
+      const now = this.host.now;
+      const t = this.firstHit(x, y, DRONE.radius, (q) => (cd.get(q.view.seg.index) ?? 0) > now);
+      if (t) {
+        cd.set(t.view.seg.index, now + DRONE.hitCooldown);
+        this.host.hitTarget(t, DRONE.damage);
+      }
+    }
+  }
+
+  // ───────────────────────── 레일건 ─────────────────────────
+
+  private fireRail(dt: number): void {
+    const st = this.host.stats.railgun;
+    this.railAcc += dt;
+    if (this.railAcc >= st.interval) {
+      this.railAcc -= st.interval;
+      this.rails.spawn(this.host.playerX(), MUZZLE_Y - 20, 0, -RAILGUN.speed, st.pierce);
+    }
+  }
+
+  private moveRails(dt: number): void {
+    for (const s of this.rails.shots) {
+      if (!s.active) continue;
+      s.img.y += s.vy * dt;
+      if (this.offscreen(s)) {
+        this.rails.kill(s);
+        continue;
+      }
+      const t = this.firstHit(s.img.x, s.img.y, RAILGUN.radius, (q) => s.hitSet.has(q.view.seg.index));
+      if (t) {
+        s.hitSet.add(t.view.seg.index);
+        this.host.hitTarget(t, RAILGUN.damage);
+        s.left--;
+        if (s.left <= 0) this.rails.kill(s);
+      }
+    }
+  }
+
+  // ───────────────────────── 전기 체인 ─────────────────────────
+
+  private fireChain(dt: number): void {
+    const st = this.host.stats.chain;
+    this.chainAcc += dt;
+    if (this.chainAcc >= st.interval) {
+      this.chainAcc -= st.interval;
+      this.bolts.spawn(this.host.playerX(), MUZZLE_Y, 0, -CHAIN_LIGHTNING.speed);
+    }
+  }
+
+  private moveBolts(dt: number): void {
+    for (const s of this.bolts.shots) {
+      if (!s.active) continue;
+      s.img.y += s.vy * dt;
+      if (this.offscreen(s)) {
+        this.bolts.kill(s);
+        continue;
+      }
+      const t = this.firstHit(s.img.x, s.img.y, CHAIN_LIGHTNING.radius);
+      if (!t) continue;
+      this.bolts.kill(s);
+      this.chainFrom(t);
+    }
+  }
+
+  /** 맞은 마디에서 가까운 마디로 차례로 튕김 */
+  private chainFrom(first: Target): void {
+    const targets = this.host.targets;
+    const hitIdx = new Set<number>();
+    let cur = first;
+    hitIdx.add(targets.indexOf(first));
+    this.host.hitTarget(cur, CHAIN_LIGHTNING.damage);
+    for (let b = 0; b < this.host.stats.chain.bounces; b++) {
+      // 이미 죽은 마디도 후보에서 빼기
+      targets.forEach((q, i) => {
+        if (!q.view.seg.alive) hitIdx.add(i);
+      });
+      const ni = findNearest(cur.x, cur.y, targets, CHAIN_LIGHTNING.bounceRange, hitIdx);
+      if (ni < 0) break;
+      const next = targets[ni];
+      this.fx.push({
+        kind: 'bolt',
+        x1: cur.x,
+        y1: cur.y,
+        x2: next.x,
+        y2: next.y,
+        life: CHAIN_LIGHTNING.boltShowTime,
+        total: CHAIN_LIGHTNING.boltShowTime,
+      });
+      hitIdx.add(ni);
+      this.host.hitTarget(next, CHAIN_LIGHTNING.damage);
+      cur = next;
+    }
+  }
+
+  // ───────────────────────── 냉각 빔 ─────────────────────────
+
+  private fireFrost(dt: number): void {
+    const st = this.host.stats.frost;
+    this.frostAcc += dt;
+    if (this.frostAcc >= st.interval) {
+      this.frostAcc -= st.interval;
+      this.frosts.spawn(this.host.playerX(), MUZZLE_Y, 0, -FROST.speed);
+    }
+  }
+
+  private moveFrosts(dt: number): void {
+    for (const s of this.frosts.shots) {
+      if (!s.active) continue;
+      s.img.y += s.vy * dt;
+      s.img.rotation += 6 * dt;
+      if (this.offscreen(s)) {
+        this.frosts.kill(s);
+        continue;
+      }
+      const t = this.firstHit(s.img.x, s.img.y, FROST.radius);
+      if (!t) continue;
+      this.frosts.kill(s);
+      this.host.hitTarget(t, FROST.damage);
+      this.host.slowAround(t.x, t.y, FROST.areaRadius, this.host.stats.frost.slow, FROST.duration);
+      this.fx.push({ kind: 'ring', x1: t.x, y1: t.y, x2: FROST.areaRadius, y2: 0, life: 0.35, total: 0.35 });
+    }
+  }
+
+  // ───────────────────────── 롤러 폭탄 ─────────────────────────
+
+  private fireRoller(dt: number): void {
+    const st = this.host.stats.roller;
+    this.rollerAcc += dt;
+    if (this.rollerAcc >= st.interval) {
+      this.rollerAcc -= st.interval;
+      const a = -Math.PI / 2 + (Math.random() * 2 - 1) * ROLLER.spread;
+      this.rollers.spawn(
+        this.host.playerX(),
+        MUZZLE_Y,
+        Math.cos(a) * ROLLER.speed,
+        Math.sin(a) * ROLLER.speed,
+        st.bounces,
+      );
+    }
+  }
+
+  private moveRollers(dt: number): void {
+    const r = ROLLER.radius;
+    for (const s of this.rollers.shots) {
+      if (!s.active) continue;
+      const img = s.img;
+      img.x += s.vx * dt;
+      img.y += s.vy * dt;
+      img.rotation += (s.vx >= 0 ? 1 : -1) * 8 * dt;
+
+      // 좌우 벽은 항상 반사
+      if (img.x < r && s.vx < 0) s.vx = -s.vx;
+      if (img.x > W - r && s.vx > 0) s.vx = -s.vx;
+      // 위·아래 끝은 반사 횟수만큼
+      if (img.y < ROLLER.topY && s.vy < 0 && s.left > 0) {
+        s.vy = -s.vy;
+        s.left--;
+      } else if (img.y > PLAYER.y && s.vy > 0 && s.left > 0) {
+        s.vy = -s.vy;
+        s.left--;
+      }
+      if (img.y < -r * 2 || img.y > H + r * 2) {
+        this.rollers.kill(s);
+        continue;
+      }
+
+      const now = this.host.now;
+      const t = this.firstHit(img.x, img.y, r, (q) => (s.cooldown.get(q.view.seg.index) ?? 0) > now);
+      if (t) {
+        s.cooldown.set(t.view.seg.index, now + ROLLER.hitCooldown);
+        this.host.hitTarget(t, ROLLER.damage);
+      }
+    }
+  }
+}
+
+/** 지그재그 번개 선 */
+function drawBolt(g: Phaser.GameObjects.Graphics, x1: number, y1: number, x2: number, y2: number, alpha: number): void {
+  const steps = 6;
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const len = Math.hypot(dx, dy) || 1;
+  const nx = -dy / len;
+  const ny = dx / len;
+  const pts: { x: number; y: number }[] = [{ x: x1, y: y1 }];
+  for (let i = 1; i < steps; i++) {
+    const t = i / steps;
+    const j = (Math.random() * 2 - 1) * 12;
+    pts.push({ x: x1 + dx * t + nx * j, y: y1 + dy * t + ny * j });
+  }
+  pts.push({ x: x2, y: y2 });
+  g.lineStyle(8, theme.palette.hex.bolt, 0.35 * alpha);
+  g.strokePoints(pts, false);
+  g.lineStyle(3, theme.palette.hex.hitFlash, alpha);
+  g.strokePoints(pts, false);
+}

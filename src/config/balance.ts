@@ -99,7 +99,15 @@ export const PLAYER = {
   dragRatio: 1.15,
 } as const;
 
-/** 무기 수치 (1단계: 레이저만) */
+/** 시뮬레이션 한 번에 진행할 최대 시간 (초). 2배속·프레임 저하에도 탄이 마디를 뚫고 지나가지 않게 잘게 나눔 */
+export const SIM_STEP = 1 / 60;
+/** 한 프레임 최대 시간 (초). 이보다 길게 멈췄다 돌아오면 잘라냄 */
+export const MAX_FRAME = 0.1;
+
+/** 배속 버튼 */
+export const SPEED_2X = 2;
+
+/** 무기 수치 (6장). 강화 단계별 증가량은 UPGRADES */
 export const LASER = {
   damage: 1,
   /** 초당 발사 수 */
@@ -109,8 +117,125 @@ export const LASER = {
   /** 양팔 포구 간격의 절반 (번갈아 발사) */
   muzzleOffsetX: 40,
   muzzleOffsetY: -38,
+  /** 연발 줄 사이 가로 간격 */
+  streamGap: 16,
   /** 화면에 동시에 있을 수 있는 최대 탄 수 (오브젝트 풀 크기) */
-  poolSize: 60,
+  poolSize: 160,
+} as const;
+
+export const DRONE = {
+  count: 2,
+  damage: 2,
+  /** 같은 마디를 다시 때리기까지 (초) */
+  hitCooldown: 0.3,
+  /** 회전 중심: 주인공 위쪽으로 이만큼 (마디가 있는 높이까지 닿도록) */
+  centerOffsetY: -250,
+  orbitRadius: 150,
+  /** 회전 속도 (라디안/초) */
+  angularSpeed: 2.6,
+  radius: 18,
+} as const;
+
+export const RAILGUN = {
+  /** 발사 간격 (초) */
+  interval: 1.4,
+  damage: 6,
+  pierce: 3,
+  speed: 1900,
+  radius: 12,
+  poolSize: 12,
+} as const;
+
+export const CHAIN_LIGHTNING = {
+  interval: 1.1,
+  damage: 3,
+  bounces: 2,
+  /** 튕길 수 있는 최대 거리 */
+  bounceRange: 210,
+  speed: 1300,
+  radius: 10,
+  poolSize: 12,
+  /** 번개 선이 보이는 시간 (초) */
+  boltShowTime: 0.16,
+} as const;
+
+export const FROST = {
+  interval: 1.6,
+  damage: 2,
+  /** 감속 비율 (0.3 = 30% 느려짐) */
+  slow: 0.3,
+  duration: 2.5,
+  /** 맞은 지점에서 이 반경 안 마디가 느려짐 */
+  areaRadius: 100,
+  speed: 1200,
+  radius: 12,
+  poolSize: 12,
+} as const;
+
+export const ROLLER = {
+  interval: 2.6,
+  damage: 2,
+  hitCooldown: 0.25,
+  speed: 520,
+  /** 발사 각도 범위 (수직에서 ± 라디안) */
+  spread: 0.45,
+  /** 위/아래 끝 반사 횟수 (좌우 벽은 항상 반사) */
+  bounces: 1,
+  radius: 26,
+  poolSize: 10,
+  /** 위쪽 반사 위치 (상단 HUD 아래) */
+  topY: 120,
+} as const;
+
+/** 판 안 강화 카드 (7장). perLevel은 단계당 증가량, max는 최대 단계 */
+export const UPGRADES = {
+  'laser.streams': { perLevel: 1, max: 4 },
+  'drone.count': { perLevel: 1, max: 4 },
+  'railgun.pierce': { perLevel: 1, max: 4 },
+  'chain.bounce': { perLevel: 1, max: 4 },
+  'frost.slow': { perLevel: 0.1, max: 4 },
+  'roller.bounce': { perLevel: 1, max: 4 },
+  'common.attack': { perLevel: 0.2, max: 5 },
+  'common.rate': { perLevel: 0.15, max: 5 },
+  'common.crit': { perLevel: 0.1, max: 5 },
+} as const;
+
+export const CRIT_MULTIPLIER = 2;
+/** 한 판에 장착 가능한 무기 수 (레이저 포함) */
+export const MAX_WEAPONS = 4;
+/** 카드 선택지 수 */
+export const CARD_CHOICES = 3;
+
+/** 판 안 경험치 (5-4장). 레벨 n → n+1 필요량 = base + perLevel × (n − 1) */
+export const XP = {
+  base: 4,
+  perLevel: 3,
+  normal: 1,
+  supply: 1,
+  head: 5,
+  boss: 20,
+} as const;
+
+/** 보스 (10장) */
+export const BOSS = {
+  /** 이 체력 비율 이하가 되면 폭주 */
+  rageAt: 0.5,
+  ragePeak: 2,
+  rageHold: 5,
+  rageWarn: 1.0,
+  /** 등장 경고 표시 시간 (초) */
+  introTime: 2.2,
+  radius: 50,
+} as const;
+
+/** 무적(개발자 메뉴) 또는 부활 시 행렬을 경로 뒤로 미는 거리 */
+export const PUSH_BACK = 700;
+
+/** 진동 (ms) */
+export const HAPTICS = {
+  boss: 120,
+  supply: 40,
+  defeat: 250,
 } as const;
 
 /** 연출 */
