@@ -84,17 +84,34 @@ describe('Chain', () => {
 });
 
 describe('Chain 감속·밀어내기', () => {
-  it('감속된 마디는 느리게 가고 따라잡지 않아서 뒤쪽 전체가 늦어진다', () => {
+  it('한 마디만 얼어도 행렬 전체가 느려지고, 끊어지지 않는다', () => {
     const c = make();
     c.applySlow(c.segments[2], 0.5, 1);
+    expect(c.currentSlow()).toBe(0.5);
     run(c, 1, 40);
-    expect(c.segments[0].d).toBeCloseTo(1040);
-    expect(c.segments[1].d).toBeCloseTo(990);
-    expect(c.segments[2].d).toBeCloseTo(920, 0); // 20만 전진
-    expect(c.segments[3].d).toBeCloseTo(870, 0); // 바로 뒤라 같이 늦어짐
-    expect(c.segments[2].slowLeft).toBe(0);
-    run(c, 0.5, 40); // 감속이 풀리면 스프링으로 다시 붙음
-    expect(c.segments[1].d - c.segments[2].d).toBeCloseTo(50, 3);
+    expect(c.segments[0].d).toBeCloseTo(1020, 0); // 절반 속도
+    for (let i = 1; i < 5; i++) expect(c.segments[i - 1].d - c.segments[i].d).toBeCloseTo(50, 3);
+    expect(c.currentSlow()).toBe(0);
+  });
+
+  it('얼어붙은 구간 안에서 부서진 빈자리도 메워진다 (버그 재현)', () => {
+    const c = new Chain(
+      Array.from({ length: 8 }, (_, i) => ({ type: i === 0 ? ('head' as const) : ('normal' as const), hp: 10 })),
+      { spacing: 50, catchUpPull: 10, catchUpMinExtra: 60, startDistance: 1000 },
+    );
+    c.damage(c.segments[3], 999);
+    for (let t = 0; t < 180; t++) {
+      if (t % 60 === 0) for (const i of [4, 5, 6]) c.applySlow(c.segments[i], 0.3, 2.5);
+      c.update(1 / 60, 40);
+    }
+    expect(c.segments[2].d - c.segments[4].d).toBeCloseTo(50, 3);
+  });
+
+  it('얼어붙은 마디가 부서지면 감속도 풀린다', () => {
+    const c = make();
+    c.applySlow(c.segments[2], 0.5, 5);
+    c.damage(c.segments[2], 999);
+    expect(c.currentSlow()).toBe(0);
   });
 
   it('더 약한 감속이 와도 센 감속을 유지', () => {

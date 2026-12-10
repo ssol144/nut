@@ -1,6 +1,7 @@
 /**
  * 행렬(지네)의 마디 이동.
  * - 맨 앞 살아있는 마디는 기본 속도로 전진한다.
+ * - 얼어붙은(감속) 마디가 있으면 행렬 전체가 느려진다.
  * - 뒤 마디는 앞 마디와 간격이 기본 간격보다 벌어져 있으면 스프링처럼 따라잡는다:
  *   속도 = 현재 속도 + pull × (벌어진 거리 − 간격) + minExtra.
  *   기본 간격보다 가까워지지는 않는다.
@@ -66,26 +67,32 @@ export class Chain {
 
   /** 현재 속도 speed(px/초, 돌진 배수 포함)로 dt초만큼 전진 */
   update(dt: number, speed: number): void {
+    // 얼어붙은 마디가 하나라도 있으면 행렬 전체가 그중 가장 센 감속만큼 느려진다 (끊어지지 않게)
+    const v0 = speed * (1 - this.currentSlow());
     let prev: Segment | undefined;
     for (const s of this.segments) {
       if (!s.alive) continue;
-      const slowed = s.slowLeft > 0;
-      const own = slowed ? speed * (1 - s.slow) : speed;
-      if (slowed) {
+      if (s.slowLeft > 0) {
         s.slowLeft = Math.max(0, s.slowLeft - dt);
         if (s.slowLeft === 0) s.slow = 0;
       }
       if (!prev) {
-        s.d += own * dt;
+        s.d += v0 * dt;
       } else {
         const target = prev.d - this.spacing;
         const excess = prev.d - s.d - this.spacing;
-        // 느려진 마디는 따라잡지 않는다 (맞은 구간 뒤쪽 전체가 늦어짐)
-        const v = !slowed && excess > 0.01 ? own + this.catchUpPull * excess + this.catchUpMinExtra : own;
+        const v = excess > 0.01 ? v0 + this.catchUpPull * excess + this.catchUpMinExtra : v0;
         s.d = Math.min(s.d + v * dt, target);
       }
       prev = s;
     }
+  }
+
+  /** 지금 행렬 전체에 걸린 감속 비율 (살아있는 마디 중 가장 센 감속) */
+  currentSlow(): number {
+    let m = 0;
+    for (const s of this.segments) if (s.alive && s.slowLeft > 0 && s.slow > m) m = s.slow;
+    return m;
   }
 
   /** 감속 적용. 이미 더 센 감속이 걸려 있으면 센 쪽을 유지 */

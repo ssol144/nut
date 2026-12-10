@@ -15,7 +15,7 @@ const WEAPON_DESCS: Record<string, string> = {
   drone: '앞쪽을 돌며 닿는 마디에 피해',
   railgun: '느리지만 여러 마디를 관통',
   chain: '맞은 마디에서 가까운 마디로 번개가 튕김',
-  frost: '맞은 구간의 행렬을 느리게 함',
+  frost: '마디를 얼려 지네 전체를 느리게 함',
   roller: '위로 굴러가 피해, 끝에 닿으면 되돌아옴',
 };
 
