@@ -2,15 +2,18 @@ import type { Theme } from '../types';
 import * as art from './art';
 import { palette } from './palette';
 import { text } from './text';
+import * as trains from './trains';
 
 export const mechaTheme: Theme = {
   id: 'mecha',
   palette,
   text,
   drawPlayer: art.drawPlayer,
-  drawSegment: art.drawSegment,
-  drawHead: art.drawHead,
-  drawBoss: art.drawBoss,
+  stageLook: trains.stageLook,
+  drawSegment: trains.drawCar,
+  drawSupply: trains.drawSupplyCar,
+  drawHead: trains.drawHead,
+  drawBoss: trains.drawBoss,
   drawProjectile: art.drawProjectile,
   drawIcon: art.drawIcon,
   debrisKinds: art.debrisKinds,

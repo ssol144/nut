@@ -43,6 +43,8 @@ export interface Palette {
     xpBar: number;
     frostTint: number;
     bolt: number;
+    pulse: number;
+    blast: number;
     warning: number;
     rarity: Record<Rarity, number>;
   };
@@ -77,6 +79,10 @@ export interface ThemeText {
     progress: string;
     /** 돌진 예고 표시 */
     surgeMark: string;
+    /** 준비 화면 이야기 한 줄 */
+    story: string;
+    /** 방어선 이름 */
+    defenseName: string;
     speedUp: string;
     chooseUpgrade: string;
     levelUp: string;
@@ -137,7 +143,14 @@ export interface ThemeText {
   formatNumber(n: number): string;
 }
 
-export type SegmentArtType = 'normal' | 'supply';
+/** 스테이지별 적 열차 모양. 내용은 테마가 정한다 (key는 텍스처 이름에 쓰임) */
+export interface StageLook {
+  key: string;
+  /** 화물칸 그림 종류 수 */
+  carKinds: number;
+  /** 머리 뒤 칸들이 쓰는 그림 번호 순서 (반복) */
+  pattern: number[];
+}
 
 export interface Theme {
   id: string;
@@ -145,9 +158,16 @@ export interface Theme {
   text: ThemeText;
   drawPlayer(g: G): Size;
   /** variant: 0/1 회색 두 톤 번갈아 */
-  drawSegment(g: G, type: SegmentArtType, variant: number): Size;
-  drawHead(g: G): Size;
-  drawBoss(g: G, bossId: number): Size;
+  /** 스테이지마다 다른 열차 모양 */
+  stageLook(stage: number, world: number, indexInWorld: number): StageLook;
+  /** 화물칸 (kind: 0 ~ carKinds−1) */
+  drawSegment(g: G, look: StageLook, kind: number): Size;
+  /** 보급 상자 칸 */
+  drawSupply(g: G): Size;
+  /** 머리 (기관차) */
+  drawHead(g: G, look: StageLook): Size;
+  /** 월드 보스 (1~5) */
+  drawBoss(g: G, world: number): Size;
   drawProjectile(g: G, weaponId: string): Size;
   drawIcon(g: G, iconId: string): Size;
   /** 파괴 파편 (나사, 너트, 금속 조각 등) */

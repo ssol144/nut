@@ -5,7 +5,9 @@
  */
 import Phaser from 'phaser';
 import {
+  AIM,
   BOSS,
+  CARD_WEIGHT,
   CHAIN,
   CRIT_MULTIPLIER,
   FX,
@@ -29,6 +31,7 @@ import { Surge, surgeParamsForStage } from '../core/surge';
 import {
   addXp,
   applyCard,
+  cardWeapon,
   computeStats,
   drawCards,
   newBuild,
@@ -44,7 +47,8 @@ import { unlockedWeapons } from '../core/save';
 import { vibrate } from '../platform/haptics';
 import { getSave, updateSave } from '../platform/storage';
 import { theme, TEX } from '../themes';
-import { ensureWorldTextures } from './BootScene';
+import type { StageLook } from '../themes/types';
+import { ensureStageTextures, ensureWorldTextures } from './BootScene';
 import { devState } from './battle/devState';
 import type { SegView, Target, TintKey, WeaponHost } from './battle/types';
 import { WeaponSystem } from './battle/WeaponSystem';
@@ -75,6 +79,17 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   private chain!: Chain;
   private views: SegView[] = [];
   private layout!: Layout;
+  /** 이번 스테이지 열차 모양 */
+  private look!: StageLook;
+  /** 중앙형 직접 조준: 손가락으로 돌린 각도. null이면 자동 조준 */
+  private manualAim: number | null = null;
+  private aimDragStartX = 0;
+  private aimStartAngle = 0;
+  private aimDragging = false;
+  /** 손을 뗀 뒤 자동 조준으로 돌아가는 실제 시각 (ms) */
+  private manualAimUntil = 0;
+  private aimArrows: Phaser.GameObjects.Image[] = [];
+  private smoke?: Phaser.GameObjects.Particles.ParticleEmitter;
   /** 로봇들. [0]이 조종하는 로봇 */
   private robots: Phaser.GameObjects.Image[] = [];
   private player!: Phaser.GameObjects.Image;
@@ -143,6 +158,11 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.titleTaps = [];
     this.robots = [];
     this.weapons = [];
+    this.manualAim = null;
+    this.aimDragging = false;
+    this.manualAimUntil = 0;
+    this.aimArrows = [];
+    this.smoke = undefined;
     const save = getSave();
     this.available = unlockedWeapons(save);
     this.speedMul = save.settings.speed2x ? SPEED_2X : 1;
@@ -152,6 +172,8 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     ensureWorldTextures(this, this.stage.world);
     this.add.image(0, 0, TEX.background(this.stage.world)).setOrigin(0, 0);
 
+    this.look = theme.stageLook(this.stage.id, this.stage.world, this.stage.indexInWorld);
+    ensureStageTextures(this, this.look);
     this.layout = buildLayout(this.stage);
     this.path = this.layout.path;
     this.drawDefense();
@@ -173,6 +195,19 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       );
     });
     this.player = this.robots[0];
+    if (this.layout.kind === 'center') {
+      this.aimArrows = this.robots.map((r) => this.add.image(r.x, r.y, TEX.icon('aimArrow')).setDepth(505));
+    }
+    this.smoke = this.add.particles(0, 0, TEX.icon('smoke'), {
+      speed: { min: 20, max: 60 },
+      angle: { min: 0, max: 360 },
+      lifespan: 700,
+      frequency: 70,
+      scale: { start: 0.6, end: 1.6 },
+      alpha: { start: 0.8, end: 0 },
+      emitting: false,
+    });
+    this.smoke.setDepth(300);
     this.createPopups();
     this.createDebris();
     this.createHud();
@@ -181,7 +216,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.surgeMark = this.add
       .text(0, 0, T.ui.surgeMark, {
         fontFamily: FONT,
-        fontSize: '52px',
+        fontSize: '40px',
         fontStyle: '900',
         color: P.css.danger,
         stroke: P.css.numberStroke,
@@ -216,12 +251,17 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   }
 
   get rollerBottom(): number {
-    return this.layout.kind === 'bottom' ? PLAYER.y : H - ROLLER.radius;
+    return this.layout.kind === 'bottom' ? PLAYER.y : H - ROLLER.centerBottomMargin;
   }
 
-  /** 하단형: 항상 위. 중앙형: 화면에 보이는 마디 중 가장 앞선(방어선에 가장 가까운) 마디 */
+  /**
+   * 하단형: 항상 위.
+   * 중앙형: 손가락으로 돌리는 중이거나 뗀 지 잠깐 동안은 직접 조준한 방향,
+   * 그 밖에는 화면에 보이는 칸 중 가장 앞선(방어선에 가장 가까운) 칸.
+   */
   aimAngle(x: number, y: number): number {
     if (this.layout.aim === 'up') return -Math.PI / 2;
+    if (this.manualAim !== null) return this.manualAim;
     const t = this.targets.find((q) => q.view.seg.alive);
     return t ? Math.atan2(t.y - y, t.x - x) : -Math.PI / 2;
   }
@@ -264,10 +304,18 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     const g = this.add.graphics().setDepth(1);
     g.lineStyle(3, P.hex.danger, 0.55);
     const d = this.layout.defense;
+    const label = (x: number, y: number, ox: number) =>
+      this.add
+        .text(x, y, T.ui.defenseName, { fontFamily: FONT, fontSize: '20px', fontStyle: '800', color: P.css.danger })
+        .setOrigin(ox, 0.5)
+        .setAlpha(0.7)
+        .setDepth(1);
     if (d.kind === 'line') {
       for (let x = 0; x < W; x += 28) g.lineBetween(x, d.y, x + 16, d.y);
+      label(W - 12, d.y + 16, 1);
       return;
     }
+    label(d.x, d.y + d.r + 18, 0.5);
     const n = 40;
     for (let i = 0; i < n; i += 2) {
       const a0 = (Math.PI * 2 * i) / n;
@@ -285,14 +333,15 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     for (const seg of this.chain.segments) {
       const isBoss = seg.type === 'boss';
       const isHead = seg.type === 'head' || isBoss;
+      const pat = this.look.pattern;
       const key =
         seg.type === 'head'
-          ? TEX.head
+          ? TEX.head(this.look.key)
           : isBoss
             ? TEX.boss(this.stage.world)
             : seg.type === 'supply'
               ? TEX.supply
-              : TEX.segment(seg.index % 2);
+              : TEX.segment(this.look.key, pat[(seg.index - 1) % pat.length]);
       const sprite = this.add.image(0, 0, key).setDepth(10 + (total - seg.index));
       const label = this.add
         .text(0, 0, T.formatNumber(seg.hp), {
@@ -477,9 +526,18 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
         this.dragging = true;
         this.dragStartX = p.x;
         this.playerStartX = this.player.x;
+      } else if (this.state === 'playing') {
+        // 중앙형: 좌우로 끌어 조준 방향을 돌린다
+        this.aimDragging = true;
+        this.aimDragStartX = p.x;
+        this.aimStartAngle = this.manualAim ?? this.aimAngle(this.player.x, this.player.y);
       }
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      if (this.aimDragging && p.isDown && this.state === 'playing') {
+        this.manualAim = this.aimStartAngle + (p.x - this.aimDragStartX) * AIM.radPerPx;
+        return;
+      }
       if (!this.dragging || !p.isDown || this.state !== 'playing') return;
       const x = this.playerStartX + (p.x - this.dragStartX) * PLAYER.dragRatio;
       this.player.x = Phaser.Math.Clamp(x, PLAYER.edgeMargin, W - PLAYER.edgeMargin);
@@ -487,6 +545,10 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     });
     const stop = () => {
       this.dragging = false;
+      if (this.aimDragging) {
+        this.aimDragging = false;
+        this.manualAimUntil = this.time.now + AIM.autoResumeDelay * 1000;
+      }
     };
     this.input.on('pointerup', stop);
     this.input.on('pointerupoutside', stop);
@@ -594,6 +656,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       if (this.state === 'playing' && this.pickQueue.length > 0) this.openPick();
     }
     this.updateSurgeVisual();
+    this.updateAim();
     this.updateTints(time);
   }
 
@@ -656,7 +719,12 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   private openPick(): void {
     const reason = this.pickQueue.shift();
     if (!reason) return;
-    const cards = drawCards(this.build, this.available);
+    const favored = CARD_WEIGHT.centerFavored as readonly string[];
+    const center = this.layout.kind === 'center';
+    const cards = drawCards(this.build, this.available, Math.random, undefined, (card) => {
+      const w = cardWeapon(card);
+      return center && w && favored.includes(w) ? CARD_WEIGHT.centerBonus : 1;
+    });
     if (cards.length === 0) {
       this.pickQueue.length = 0; // 더 강화할 것이 없음
       return;
@@ -690,11 +758,34 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.surgeBadge.setVisible(showBadge && this.state !== 'ended');
     if (showBadge) this.surgeBadge.setText(`${T.ui.speedUp} ×${mult.toFixed(1)}`);
     const front = this.views.find((v) => v.seg.alive);
+    // 예고·가속 중에는 기관차 굴뚝에서 연기
+    if (this.smoke) {
+      const puff = !!front && this.state === 'playing' && (this.surge.warning || phase === 'rampUp');
+      if (puff && front) this.smoke.setPosition(front.sprite.x, front.sprite.y);
+      this.smoke.emitting = puff;
+    }
     if (!front || !this.surge.warning || this.state === 'ended') {
       this.surgeMark.setVisible(false);
       return;
     }
     this.surgeMark.setVisible(true).setPosition(front.sprite.x, front.sprite.y - front.radius - 34);
+  }
+
+  /** 중앙형 조준 화살표. 손을 떼고 잠시 뒤 자동 조준으로 돌아간다 */
+  private updateAim(): void {
+    if (this.layout.kind !== 'center') return;
+    if (!this.aimDragging && this.manualAim !== null && this.time.now >= this.manualAimUntil) this.manualAim = null;
+    const manual = this.manualAim !== null;
+    this.robots.forEach((r, i) => {
+      const arrow = this.aimArrows[i];
+      if (!arrow) return;
+      const a = this.aimAngle(r.x, r.y);
+      arrow
+        .setPosition(r.x + Math.cos(a) * AIM.arrowRadius, r.y + Math.sin(a) * AIM.arrowRadius)
+        .setRotation(a)
+        .setVisible(this.state !== 'ended')
+        .setAlpha((manual ? 1 : 0.55) * (i === 0 ? 1 : 0.6));
+    });
   }
 
   /** 마디 색: 맞음(흰색) > 돌진(빨강, 예고 중엔 깜빡임) > 감속(하늘색) > 기본 */
@@ -887,12 +978,13 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.makeDevTrigger(title, false);
     this.addText(
       c,
-      top + 165,
+      top + 155,
       T.stageName(this.stage.id, this.stage.world, this.stage.indexInWorld, this.stage.isBoss),
       32,
       P.css.hudText,
     );
-    this.addText(c, top + 240, this.layout.kind === 'bottom' ? T.ui.dragHint : T.ui.autoAimHint, 28, P.css.subText, '700');
+    this.addText(c, top + 210, T.ui.story, 26, P.css.gold, '800');
+    this.addText(c, top + 262, this.layout.kind === 'bottom' ? T.ui.dragHint : T.ui.autoAimHint, 24, P.css.subText, '700');
     const tap = this.addText(c, top + 330, T.ui.tapToStart, 32, P.css.good, '800');
     this.addButton(c, W / 2, top + 460, T.ui.lobby, () => this.goToLobby());
     this.tweens.add({ targets: tap, alpha: 0.35, duration: 700, yoyo: true, repeat: -1 });

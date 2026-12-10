@@ -1,7 +1,7 @@
 /**
  * 우주 메카 테마 그림. 전부 Phaser Graphics로 그린다 (외부 이미지 없음).
  */
-import type { G, Size, SegmentArtType } from '../types';
+import type { G, Size } from '../types';
 import { COLORS as C } from './palette';
 
 
@@ -118,167 +118,6 @@ export function drawPlayer(g: G): Size {
   return { w, h };
 }
 
-/** 몸통 마디: 둥근 사각형 금속 + 위아래 짧은 다리. 오른쪽이 진행 방향 */
-export function drawSegment(g: G, type: SegmentArtType, variant: number): Size {
-  const w = 64;
-  const h = 64;
-  const body = type === 'supply' ? C.supply : variant % 2 === 0 ? C.metalA : C.metalB;
-  const light = type === 'supply' ? C.supplyLight : C.metalLight;
-
-  // 다리
-  g.fillStyle(C.outline, 1);
-  for (const lx of [17, 31, 45]) {
-    g.fillRoundedRect(lx - 4, 2, 8, 16, 3);
-    g.fillRoundedRect(lx - 4, 46, 8, 16, 3);
-  }
-  g.fillStyle(C.metalDark, 1);
-  for (const lx of [17, 31, 45]) {
-    g.fillRect(lx - 2, 4, 4, 8);
-    g.fillRect(lx - 2, 52, 4, 8);
-  }
-
-  // 몸체
-  g.fillStyle(C.outline, 1);
-  g.fillRoundedRect(5, 9, 54, 46, 15);
-  g.fillStyle(body, 1);
-  g.fillRoundedRect(9, 13, 46, 38, 12);
-  g.fillStyle(light, 0.55);
-  g.fillRoundedRect(13, 15, 38, 9, 5);
-  // 볼트
-  g.fillStyle(C.outline, 0.55);
-  for (const [bx, by] of [
-    [15, 45],
-    [49, 45],
-  ]) {
-    g.fillCircle(bx, by, 2.5);
-  }
-
-  if (type === 'supply') {
-    // 흰 화살표 (진행 방향)
-    g.fillStyle(0xffffff, 0.95);
-    g.fillTriangle(50, 32, 38, 22, 38, 42);
-    g.fillRect(20, 28, 20, 8);
-  }
-
-  return { w, h };
-}
-
-/** 머리: 큰 진회색 몸체 + 빨간 바이저 눈 + 안테나 2개 */
-export function drawHead(g: G): Size {
-  const w = 92;
-  const h = 92;
-  const cy = h / 2;
-
-  // 안테나 (뒤쪽으로)
-  g.lineStyle(5, C.outline, 1);
-  g.lineBetween(30, cy - 24, 12, 8);
-  g.lineBetween(30, cy + 24, 12, h - 8);
-  g.lineStyle(2.5, C.metalLight, 1);
-  g.lineBetween(30, cy - 24, 12, 8);
-  g.lineBetween(30, cy + 24, 12, h - 8);
-  g.fillStyle(C.outline, 1);
-  g.fillCircle(12, 8, 7);
-  g.fillCircle(12, h - 8, 7);
-  g.fillStyle(C.antennaTip, 1);
-  g.fillCircle(12, 8, 4.5);
-  g.fillCircle(12, h - 8, 4.5);
-
-  // 다리
-  g.fillStyle(C.outline, 1);
-  for (const lx of [36, 54]) {
-    g.fillRoundedRect(lx - 5, 8, 10, 14, 3);
-    g.fillRoundedRect(lx - 5, h - 22, 10, 14, 3);
-  }
-
-  // 몸체
-  g.fillStyle(C.outline, 1);
-  g.fillRoundedRect(16, 14, 66, 64, 24);
-  g.fillStyle(C.headBody, 1);
-  g.fillRoundedRect(20, 18, 58, 56, 21);
-  g.fillStyle(C.headLight, 1);
-  g.fillRoundedRect(25, 21, 44, 10, 5);
-
-  // 바이저 (앞쪽)
-  g.fillStyle(C.outline, 1);
-  g.fillRoundedRect(52, cy - 19, 30, 38, 15);
-  g.fillStyle(C.visor, 1);
-  g.fillRoundedRect(55, cy - 16, 24, 32, 12);
-  g.fillStyle(C.visorLight, 0.9);
-  g.fillCircle(64, cy - 7, 4);
-  g.fillStyle(0xffffff, 0.95);
-  g.fillCircle(70, cy - 9, 2.5);
-  g.fillCircle(70, cy + 7, 2.5);
-
-  return { w, h };
-}
-
-/** 보스. 1 = 굴착 드릴 지네 (월드 1). 나머지 월드는 3단계에서 다듬음 */
-export function drawBoss(g: G, bossId: number): Size {
-  if (bossId === 1) return drawDrillBoss(g);
-  const w = 128;
-  const h = 128;
-  const tint = [0x5a4b6e, 0x6e4b4b, 0x4b5f6e, 0x5f6e4b, 0x3e3a5c][(bossId - 1) % 5] ?? C.headBody;
-  g.fillStyle(C.outline, 1);
-  g.fillRoundedRect(10, 14, 108, 100, 36);
-  g.fillStyle(tint, 1);
-  g.fillRoundedRect(16, 20, 96, 88, 32);
-  g.fillStyle(C.visor, 1);
-  g.fillRoundedRect(76, 40, 34, 48, 16);
-  g.fillStyle(0xffffff, 0.9);
-  g.fillCircle(98, 52, 4);
-  return { w, h };
-}
-
-/** 굴착 드릴 지네: 앞(+x)에 금색 드릴, 노랑·검정 경고 줄무늬 몸체, 빨간 눈 2개 */
-function drawDrillBoss(g: G): Size {
-  const w = 132;
-  const h = 116;
-  const cy = h / 2;
-
-  // 다리
-  g.fillStyle(C.outline, 1);
-  for (const lx of [24, 44, 64]) {
-    g.fillRoundedRect(lx - 6, 2, 12, 18, 4);
-    g.fillRoundedRect(lx - 6, h - 20, 12, 18, 4);
-  }
-
-  // 드릴 (앞쪽 원뿔)
-  g.fillStyle(C.outline, 1);
-  g.fillTriangle(82, cy - 34, 82, cy + 34, 132, cy);
-  g.fillStyle(C.drill, 1);
-  g.fillTriangle(86, cy - 28, 86, cy + 28, 126, cy);
-  g.lineStyle(4, C.drillDark, 1);
-  for (let k = 0; k < 4; k++) {
-    const x = 92 + k * 9;
-    const half = 28 * (1 - (x - 86) / 40);
-    g.lineBetween(x, cy - half, x + 6, cy + half * 0.6);
-  }
-
-  // 몸체
-  g.fillStyle(C.outline, 1);
-  g.fillRoundedRect(6, 14, 84, 88, 28);
-  g.fillStyle(C.headBody, 1);
-  g.fillRoundedRect(11, 19, 74, 78, 24);
-  // 경고 줄무늬 띠
-  g.fillStyle(C.hazard, 1);
-  g.fillRect(16, 74, 64, 14);
-  g.fillStyle(C.outline, 1);
-  for (let x = 18; x < 78; x += 14) g.fillTriangle(x, 88, x + 7, 74, x + 13, 74);
-  g.fillStyle(C.headLight, 1);
-  g.fillRoundedRect(18, 24, 54, 10, 5);
-
-  // 눈 2개
-  for (const ey of [cy - 14, cy + 4]) {
-    g.fillStyle(C.outline, 1);
-    g.fillCircle(66, ey, 11);
-    g.fillStyle(C.visor, 1);
-    g.fillCircle(66, ey, 8);
-    g.fillStyle(0xffffff, 0.95);
-    g.fillCircle(69, ey - 3, 2.5);
-  }
-  return { w, h };
-}
-
 export function drawProjectile(g: G, weaponId: string): Size {
   switch (weaponId) {
     case 'drone': {
@@ -338,6 +177,23 @@ export function drawProjectile(g: G, weaponId: string): Size {
       g.fillStyle(0xffffff, 0.5);
       g.fillCircle(c - 7, c - 7, 4);
       return { w: c * 2, h: c * 2 };
+    }
+    case 'missile': {
+      // 위쪽이 앞인 작은 로켓
+      const w = 22;
+      const h = 44;
+      g.fillStyle(C.missileFlame, 0.8);
+      g.fillTriangle(5, 34, 17, 34, 11, 44);
+      g.fillStyle(C.outline, 1);
+      g.fillRoundedRect(4, 6, 14, 30, 6);
+      g.fillTriangle(11, 0, 4, 12, 18, 12);
+      g.fillTriangle(0, 36, 4, 24, 4, 36);
+      g.fillTriangle(22, 36, 18, 24, 18, 36);
+      g.fillStyle(0xf4f7fb, 1);
+      g.fillRoundedRect(6, 9, 10, 25, 4);
+      g.fillStyle(C.visor, 1);
+      g.fillTriangle(11, 3, 7, 11, 15, 11);
+      return { w, h };
     }
     case 'laser':
     default: {
@@ -514,6 +370,49 @@ export function drawIcon(g: G, iconId: string): Size {
       g.fillStyle(C.outline, 1);
       g.fillCircle(c, c, 5);
       return { w: S, h: S };
+    }
+    case 'missile': {
+      for (const [x, y, rot] of [
+        [24, 34, -0.5],
+        [42, 28, 0.35],
+      ] as const) {
+        const cos = Math.cos(rot);
+        const sin = Math.sin(rot);
+        const pt = (dx: number, dy: number) => ({ x: x + dx * cos - dy * sin, y: y + dx * sin + dy * cos });
+        g.fillStyle(C.missileFlame, 0.9);
+        g.fillPoints([pt(-5, 14), pt(5, 14), pt(0, 26)], true);
+        g.fillStyle(0xf4f7fb, 1);
+        g.fillPoints([pt(-6, 14), pt(-6, -8), pt(0, -20), pt(6, -8), pt(6, 14)], true);
+        g.fillStyle(C.visor, 1);
+        g.fillPoints([pt(-4, -10), pt(0, -18), pt(4, -10)], true);
+      }
+      return { w: S, h: S };
+    }
+    case 'pulse': {
+      g.fillStyle(C.pulse, 1);
+      g.fillCircle(c, c, 8);
+      g.lineStyle(5, C.pulse, 0.9);
+      g.strokeCircle(c, c, 17);
+      g.lineStyle(4, C.pulse, 0.5);
+      g.strokeCircle(c, c, 26);
+      return { w: S, h: S };
+    }
+    case 'smoke': {
+      g.fillStyle(0xdfe5f0, 0.85);
+      g.fillCircle(16, 18, 12);
+      g.fillCircle(28, 14, 10);
+      g.fillCircle(26, 24, 9);
+      return { w: 40, h: 36 };
+    }
+    case 'aimArrow': {
+      // 오른쪽을 가리키는 화살표 (회전해서 씀)
+      g.fillStyle(C.outline, 0.8);
+      g.fillTriangle(40, 16, 16, 0, 16, 32);
+      g.fillStyle(C.laser, 1);
+      g.fillTriangle(36, 16, 19, 5, 19, 27);
+      g.fillStyle(C.laser, 0.6);
+      g.fillRoundedRect(0, 12, 18, 8, 4);
+      return { w: 42, h: 32 };
     }
     case 'common.attack': {
       // 위로 솟는 빨간 화살표 두 개

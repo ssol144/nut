@@ -1,9 +1,9 @@
 /**
- * 1차 무기 6종의 발사·이동·충돌.
+ * 무기 8종의 발사·이동·충돌.
  * 수치는 balance.ts, 강화 반영 수치는 core/upgrades.computeStats에서 온다.
  */
 import Phaser from 'phaser';
-import { CHAIN_LIGHTNING, DRONE, FROST, LASER, RAILGUN, ROLLER, SCREEN } from '../../config/balance';
+import { CHAIN_LIGHTNING, DRONE, FROST, LASER, MISSILE, PULSE, RAILGUN, ROLLER, SCREEN } from '../../config/balance';
 import { circlesOverlap, findNearest } from '../../core/combat';
 import { theme, TEX } from '../../themes';
 import type { RobotRef, Target, WeaponHost } from './types';
@@ -60,8 +60,16 @@ class ShotPool {
   }
 }
 
+interface Pulse {
+  x: number;
+  y: number;
+  r: number;
+  max: number;
+  hit: Set<number>;
+}
+
 interface Fx {
-  kind: 'bolt' | 'ring';
+  kind: 'bolt' | 'ring' | 'blast';
   x1: number;
   y1: number;
   x2: number;
@@ -76,6 +84,8 @@ export class WeaponSystem {
   private bolts: ShotPool;
   private frosts: ShotPool;
   private rollers: ShotPool;
+  private missiles: ShotPool;
+  private pulses: Pulse[] = [];
   private drones: Phaser.GameObjects.Image[] = [];
   private droneCooldown: Map<number, number>[] = [];
   private droneAngle = 0;
@@ -88,6 +98,8 @@ export class WeaponSystem {
   private chainAcc = 0;
   private frostAcc = 0;
   private rollerAcc = 0;
+  private missileAcc = 0;
+  private pulseAcc = 0;
 
   private circle = { x: 0, y: 0, r: 0 };
 
@@ -101,6 +113,7 @@ export class WeaponSystem {
     this.bolts = new ShotPool(scene, TEX.projectile('chain'), CHAIN_LIGHTNING.poolSize, 402);
     this.frosts = new ShotPool(scene, TEX.projectile('frost'), FROST.poolSize, 402);
     this.rollers = new ShotPool(scene, TEX.projectile('roller'), ROLLER.poolSize, 403);
+    this.missiles = new ShotPool(scene, TEX.projectile('missile'), MISSILE.poolSize, 404);
     this.fxG = scene.add.graphics().setDepth(450);
     // 드론은 1번 로봇만. 최대 개수만큼 미리 만든다
     if (robot.index === 0) {
@@ -127,7 +140,8 @@ export class WeaponSystem {
 
   /** 판이 끝나면 화면의 탄을 모두 치움 */
   clear(): void {
-    for (const p of [this.lasers, this.rails, this.bolts, this.frosts, this.rollers]) p.killAll();
+    for (const p of [this.lasers, this.rails, this.bolts, this.frosts, this.rollers, this.missiles]) p.killAll();
+    this.pulses.length = 0;
     for (const d of this.drones) d.setVisible(false);
     this.fx.length = 0;
     this.fxG.clear();
@@ -141,10 +155,14 @@ export class WeaponSystem {
     if (this.host.has('chain')) this.fireChain(dt);
     if (this.host.has('frost')) this.fireFrost(dt);
     if (this.host.has('roller')) this.fireRoller(dt);
+    if (this.host.has('missile')) this.fireMissiles(dt);
+    if (this.host.has('pulse')) this.firePulse(dt);
     this.moveRails(dt);
     this.moveBolts(dt);
     this.moveFrosts(dt);
     this.moveRollers(dt);
+    this.moveMissiles(dt);
+    this.updatePulses(dt);
   }
 
   /** 실제 시간 기준 연출 (번개 선, 냉각 고리) */
@@ -161,10 +179,23 @@ export class WeaponSystem {
       const a = f.life / f.total;
       if (f.kind === 'bolt') {
         drawBolt(g, f.x1, f.y1, f.x2, f.y2, a);
+      } else if (f.kind === 'blast') {
+        g.fillStyle(theme.palette.hex.blast, 0.35 * a);
+        g.fillCircle(f.x1, f.y1, f.x2 * (1.1 - a * 0.4));
+        g.lineStyle(3, theme.palette.hex.blast, a);
+        g.strokeCircle(f.x1, f.y1, f.x2 * (1.1 - a * 0.4));
       } else {
         g.lineStyle(4, theme.palette.hex.frostTint, a);
         g.strokeCircle(f.x1, f.y1, f.x2 * (1.2 - a * 0.4));
       }
+    }
+    // 충격파 고리
+    for (const p of this.pulses) {
+      const a = 1 - p.r / p.max;
+      g.lineStyle(PULSE.thickness * 0.6, theme.palette.hex.pulse, 0.25 * a + 0.05);
+      g.strokeCircle(p.x, p.y, p.r);
+      g.lineStyle(3, theme.palette.hex.pulse, 0.5 + 0.5 * a);
+      g.strokeCircle(p.x, p.y, p.r);
     }
   }
 
@@ -387,7 +418,9 @@ export class WeaponSystem {
       this.rollerAcc -= st.interval;
       const m = this.muzzle();
       const a = m.angle + (Math.random() * 2 - 1) * ROLLER.spread;
-      this.rollers.spawn(m.x, m.y, Math.cos(a) * ROLLER.speed, Math.sin(a) * ROLLER.speed, st.bounces);
+      // 중앙형은 사방 벽에서 튕기며 오래 돈다
+      const bounces = st.bounces + (this.host.layoutKind === 'center' ? ROLLER.centerExtraBounces : 0);
+      this.rollers.spawn(m.x, m.y, Math.cos(a) * ROLLER.speed, Math.sin(a) * ROLLER.speed, bounces);
     }
   }
 
@@ -422,6 +455,101 @@ export class WeaponSystem {
         s.cooldown.set(t.view.seg.index, now + ROLLER.hitCooldown);
         this.hit(t, ROLLER.damage);
       }
+    }
+  }
+  // ───────────────────────── 유도 미사일 ─────────────────────────
+
+  private fireMissiles(dt: number): void {
+    const st = this.host.stats.missile;
+    this.missileAcc += dt;
+    if (this.missileAcc < st.interval) return;
+    this.missileAcc -= st.interval;
+    const m = this.muzzle();
+    for (let i = 0; i < st.count; i++) {
+      // 부채꼴로 퍼져 나간 뒤 목표를 향해 꺾인다
+      const k = st.count === 1 ? 0 : i / (st.count - 1) - 0.5;
+      const a = m.angle + k * MISSILE.spread * 2;
+      this.missiles.spawn(m.x, m.y, Math.cos(a) * MISSILE.speed, Math.sin(a) * MISSILE.speed, MISSILE.lifetime, true);
+    }
+  }
+
+  private moveMissiles(dt: number): void {
+    const targets = this.host.targets;
+    for (const s of this.missiles.shots) {
+      if (!s.active) continue;
+      s.left -= dt;
+      if (s.left <= 0) {
+        this.missiles.kill(s);
+        continue;
+      }
+      const img = s.img;
+      // 가장 가까운 칸 쪽으로 방향을 튼다
+      let best: Target | undefined;
+      let bestD = Infinity;
+      for (const t of targets) {
+        if (!t.view.seg.alive) continue;
+        const d = (t.x - img.x) ** 2 + (t.y - img.y) ** 2;
+        if (d < bestD) {
+          bestD = d;
+          best = t;
+        }
+      }
+      if (best) {
+        const cur = Math.atan2(s.vy, s.vx);
+        const want = Math.atan2(best.y - img.y, best.x - img.x);
+        let diff = want - cur;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        const turn = Math.max(-MISSILE.turnRate * dt, Math.min(MISSILE.turnRate * dt, diff));
+        const na = cur + turn;
+        s.vx = Math.cos(na) * MISSILE.speed;
+        s.vy = Math.sin(na) * MISSILE.speed;
+        img.setRotation(na + Math.PI / 2);
+      }
+      img.x += s.vx * dt;
+      img.y += s.vy * dt;
+      if (this.offscreen(s, 120)) {
+        this.missiles.kill(s);
+        continue;
+      }
+      const t = this.firstHit(img.x, img.y, MISSILE.radius);
+      if (!t) continue;
+      this.missiles.kill(s);
+      this.hit(t, MISSILE.damage);
+      // 주변 폭발
+      const r2 = MISSILE.blastRadius;
+      for (const q of targets) {
+        if (q === t || !q.view.seg.alive) continue;
+        if ((q.x - t.x) ** 2 + (q.y - t.y) ** 2 <= (r2 + q.r) ** 2) this.hit(q, MISSILE.blastDamage);
+      }
+      this.fx.push({ kind: 'blast', x1: t.x, y1: t.y, x2: r2, y2: 0, life: 0.3, total: 0.3 });
+    }
+  }
+
+  // ───────────────────────── 충격파 ─────────────────────────
+
+  private firePulse(dt: number): void {
+    const st = this.host.stats.pulse;
+    this.pulseAcc += dt;
+    if (this.pulseAcc < st.interval) return;
+    this.pulseAcc -= st.interval;
+    const p = this.robot.pos();
+    this.pulses.push({ x: p.x, y: p.y, r: 0, max: st.radius, hit: new Set() });
+  }
+
+  private updatePulses(dt: number): void {
+    for (let i = this.pulses.length - 1; i >= 0; i--) {
+      const p = this.pulses[i];
+      p.r += PULSE.speed * dt;
+      for (const t of this.host.targets) {
+        if (!t.view.seg.alive || p.hit.has(t.view.seg.index)) continue;
+        const d = Math.hypot(t.x - p.x, t.y - p.y);
+        if (Math.abs(d - p.r) <= PULSE.thickness / 2 + t.r) {
+          p.hit.add(t.view.seg.index);
+          this.hit(t, PULSE.damage);
+        }
+      }
+      if (p.r >= p.max) this.pulses.splice(i, 1);
     }
   }
 }

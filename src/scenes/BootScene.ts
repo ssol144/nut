@@ -7,7 +7,7 @@ import { FIRST_WAVE_WEAPONS } from '../config/weapons';
 import { maxPlayableStage } from '../core/save';
 import { getSave } from '../platform/storage';
 import { theme, TEX } from '../themes';
-import type { G, Size } from '../themes/types';
+import type { G, Size, StageLook } from '../themes/types';
 
 /** 주소 끝에 #stage5 처럼 붙이면 로비를 건너뛰고 그 스테이지로 바로 시작 (테스트용). 없으면 0 */
 export function stageFromHash(): number {
@@ -32,6 +32,19 @@ export function ensureWorldTextures(scene: Phaser.Scene, world: number): void {
   }
 }
 
+/** 스테이지별 열차(머리·화물칸) 텍스처를 없을 때만 만든다 */
+export function ensureStageTextures(scene: Phaser.Scene, look: StageLook): void {
+  const make = (key: string, draw: (g: G) => Size) => {
+    if (scene.textures.exists(key)) return;
+    const g = scene.add.graphics();
+    const size = draw(g);
+    g.generateTexture(key, Math.ceil(size.w), Math.ceil(size.h));
+    g.destroy();
+  };
+  make(TEX.head(look.key), (g) => theme.drawHead(g, look));
+  for (let k = 0; k < look.carKinds; k++) make(TEX.segment(look.key, k), (g) => theme.drawSegment(g, look, k));
+}
+
 export class BootScene extends Phaser.Scene {
   constructor() {
     super('Boot');
@@ -50,15 +63,12 @@ export class BootScene extends Phaser.Scene {
     };
 
     make(TEX.player, (g) => theme.drawPlayer(g));
-    make(TEX.segment(0), (g) => theme.drawSegment(g, 'normal', 0));
-    make(TEX.segment(1), (g) => theme.drawSegment(g, 'normal', 1));
-    make(TEX.supply, (g) => theme.drawSegment(g, 'supply', 0));
-    make(TEX.head, (g) => theme.drawHead(g));
+    make(TEX.supply, (g) => theme.drawSupply(g));
     for (const w of FIRST_WAVE_WEAPONS) {
       make(TEX.projectile(w), (g) => theme.drawProjectile(g, w));
       make(TEX.icon(w), (g) => theme.drawIcon(g, w));
     }
-    const icons = ['pause', 'common.attack', 'common.rate', 'common.crit', 'goldNut', 'coin', 'chest', 'chestOpen', 'lock'];
+    const icons = ['pause', 'common.attack', 'common.rate', 'common.crit', 'goldNut', 'coin', 'chest', 'chestOpen', 'lock', 'smoke', 'aimArrow'];
     for (const tab of ['shop', 'cards', 'battle', 'quest', 'ranking']) icons.push(`tab.${tab}`);
     for (const id of icons) {
       make(TEX.icon(id), (g) => theme.drawIcon(g, id));
@@ -67,7 +77,8 @@ export class BootScene extends Phaser.Scene {
 
     ensureWorldTextures(this, world);
 
-    if (hashStage) this.scene.start('Battle', { stage });
+    if (window.location.hash === '#gallery') this.scene.start('Gallery', { world: 1 });
+    else if (hashStage) this.scene.start('Battle', { stage });
     else this.scene.start('Lobby', { stage });
   }
 }

@@ -17,14 +17,14 @@ import {
 const ALL = FIRST_WAVE_WEAPONS;
 
 describe('카드 풀', () => {
-  it('처음에는 새 무기 5종 + 레이저 강화 + 공통 강화 3종', () => {
+  it('처음에는 새 무기 7종 + 레이저 강화 + 공통 강화 3종', () => {
     const pool = cardPool(newBuild(), ALL);
     expect(pool).toContain('new:drone');
     expect(pool).not.toContain('new:laser');
     expect(pool).toContain('laser.streams');
     expect(pool).not.toContain('drone.count'); // 드론이 없으면 드론 강화는 안 나옴
     expect(pool).toContain('common.attack');
-    expect(pool).toHaveLength(5 + 1 + 3);
+    expect(pool).toHaveLength(7 + 1 + 3);
   });
 
   it('해금된 무기만 새 무기 카드로 나온다', () => {
@@ -112,5 +112,29 @@ describe('경험치', () => {
     expect(r.levelsGained).toBe(2);
     expect(r.state).toEqual({ level: 3, xp: 1 });
     expect(addXp({ level: 1, xp: 0 }, XP.base - 1).levelsGained).toBe(0);
+  });
+});
+
+describe('가중치 뽑기', () => {
+  it('가중치 0인 카드는 다른 카드가 남아 있으면 뽑히지 않음', () => {
+    for (let k = 0; k < 30; k++) {
+      const cards = drawCards(newBuild(), ALL, Math.random, 3, (c) => (c.startsWith('common') ? 0 : 1));
+      expect(cards.some((c) => c.startsWith('common'))).toBe(false);
+      expect(new Set(cards).size).toBe(3);
+    }
+  });
+
+  it('가중치가 높은 카드가 더 자주 나옴', () => {
+    let seed = 1;
+    const rng = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+    let hits = 0;
+    const N = 2000;
+    for (let k = 0; k < N; k++) {
+      const [c] = drawCards(newBuild(), ALL, rng, 1, (c) => (c === 'new:pulse' ? 5 : 1));
+      if (c === 'new:pulse') hits++;
+    }
+    // 풀 11장 중 가중치 5 → 확률 5/15 ≈ 33%
+    expect(hits / N).toBeGreaterThan(0.28);
+    expect(hits / N).toBeLessThan(0.39);
   });
 });

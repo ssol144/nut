@@ -44,6 +44,8 @@ export const COLORS = {
   drill: 0xc9a04a,
   drillDark: 0x7a5d22,
   hazard: 0xffcc33,
+  missileFlame: 0xff9a3c,
+  pulse: 0x7cf7ff,
   rarityCommon: 0x4fd67a,
   rarityRare: 0xa86bff,
   rarityEpic: 0xff9a3c,
@@ -77,6 +79,8 @@ export const palette: Palette = {
     xpBar: 0x5cf2a6,
     frostTint: 0x9fe8ff,
     bolt: COLORS.bolt,
+    pulse: COLORS.pulse,
+    blast: COLORS.missileFlame,
     warning: 0xff4d5e,
     rarity: {
       common: COLORS.rarityCommon,

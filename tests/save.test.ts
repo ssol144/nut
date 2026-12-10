@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { createDefaultSave, maxPlayableStage, parseSave, serializeSave, unlockedWeapons } from '../src/core/save';
 
 describe('저장 데이터', () => {
-  it('기본값: 기본 무기 3종만 해금, 1스테이지만 도전 가능', () => {
+  it('기본값: 기본 무기 5종만 해금, 1스테이지만 도전 가능', () => {
     const s = createDefaultSave();
     expect(s.version).toBe(1);
-    expect(unlockedWeapons(s)).toEqual(['laser', 'drone', 'railgun']);
+    expect(unlockedWeapons(s)).toEqual(['laser', 'drone', 'railgun', 'missile', 'pulse']);
     expect(maxPlayableStage(s)).toBe(1);
   });
 

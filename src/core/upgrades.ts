@@ -9,6 +9,8 @@ import {
   FROST,
   LASER,
   MAX_WEAPONS,
+  MISSILE,
+  PULSE,
   RAILGUN,
   ROLLER,
   UPGRADES,
@@ -72,19 +74,39 @@ export function cardPool(build: RunBuild, available: readonly WeaponId[]): CardI
   return pool;
 }
 
-/** 서로 다른 카드 최대 n장 (풀이 모자라면 있는 만큼) */
+/**
+ * 서로 다른 카드 최대 n장 (풀이 모자라면 있는 만큼).
+ * weight를 주면 가중치만큼 더 잘 뽑힌다 (기본 1).
+ */
 export function drawCards(
   build: RunBuild,
   available: readonly WeaponId[],
   rng: () => number = Math.random,
   n: number = CARD_CHOICES,
+  weight: (card: CardId) => number = () => 1,
 ): CardId[] {
   const pool = cardPool(build, available);
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    [pool[i], pool[j]] = [pool[j], pool[i]];
+  const out: CardId[] = [];
+  while (out.length < n && pool.length > 0) {
+    const ws = pool.map((c) => Math.max(0, weight(c)));
+    const sum = ws.reduce((a, b) => a + b, 0);
+    let pick = pool.length - 1;
+    if (sum > 0) {
+      let r = rng() * sum;
+      for (let i = 0; i < pool.length; i++) {
+        r -= ws[i];
+        if (r < 0) {
+          pick = i;
+          break;
+        }
+      }
+    } else {
+      pick = Math.floor(rng() * pool.length);
+    }
+    out.push(pool[pick]);
+    pool.splice(pick, 1);
   }
-  return pool.slice(0, n);
+  return out;
 }
 
 /** 카드를 적용한 새 빌드 (원본은 바꾸지 않음) */
@@ -109,6 +131,8 @@ export interface BuildStats {
   chain: { bounces: number; interval: number };
   frost: { slow: number; interval: number };
   roller: { bounces: number; interval: number };
+  missile: { count: number; interval: number };
+  pulse: { radius: number; interval: number };
 }
 
 export function computeStats(build: RunBuild): BuildStats {
@@ -124,6 +148,8 @@ export function computeStats(build: RunBuild): BuildStats {
     chain: { bounces: CHAIN_LIGHTNING.bounces + lv('chain.bounce'), interval: CHAIN_LIGHTNING.interval / rateMul },
     frost: { slow: Math.min(0.9, FROST.slow + lv('frost.slow')), interval: FROST.interval / rateMul },
     roller: { bounces: ROLLER.bounces + lv('roller.bounce'), interval: ROLLER.interval / rateMul },
+    missile: { count: MISSILE.count + lv('missile.count'), interval: MISSILE.interval / rateMul },
+    pulse: { radius: PULSE.radius + lv('pulse.radius'), interval: PULSE.interval / rateMul },
   };
 }
 
@@ -157,6 +183,10 @@ export function cardEffect(build: RunBuild, card: CardId): CardEffect | null {
       return { from: pct(before.frost.slow), to: pct(after.frost.slow), unit: 'percent', level, max };
     case 'roller.bounce':
       return { from: before.roller.bounces, to: after.roller.bounces, unit: 'count', level, max };
+    case 'missile.count':
+      return { from: before.missile.count, to: after.missile.count, unit: 'count', level, max };
+    case 'pulse.radius':
+      return { from: before.pulse.radius, to: after.pulse.radius, unit: 'count', level, max };
     case 'common.attack':
       return { from: pct(before.damageMul - 1), to: pct(after.damageMul - 1), unit: 'percent', level, max };
     case 'common.rate':

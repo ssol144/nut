@@ -2,7 +2,8 @@
  * 무기 정의: id와 규칙만 둔다. 이름·그림은 테마에 있다.
  * 수치는 balance.ts에서 가져온다.
  */
-export const FIRST_WAVE_WEAPONS = ['laser', 'drone', 'railgun', 'chain', 'frost', 'roller'] as const;
+/** 지금 게임에 있는 무기 (6장 1차 무기 + 2.6단계에서 더한 충격파·유도 미사일) */
+export const FIRST_WAVE_WEAPONS = ['laser', 'drone', 'railgun', 'missile', 'pulse', 'chain', 'frost', 'roller'] as const;
 export type WeaponId = (typeof FIRST_WAVE_WEAPONS)[number];
 
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
@@ -26,6 +27,8 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
   laser: { id: 'laser', rarity: 'common', always: true, unlock: { kind: 'default' } },
   drone: { id: 'drone', rarity: 'rare', always: false, unlock: { kind: 'default' } },
   railgun: { id: 'railgun', rarity: 'rare', always: false, unlock: { kind: 'default' } },
+  missile: { id: 'missile', rarity: 'rare', always: false, unlock: { kind: 'default' } },
+  pulse: { id: 'pulse', rarity: 'epic', always: false, unlock: { kind: 'default' } },
   chain: { id: 'chain', rarity: 'rare', always: false, unlock: { kind: 'world', world: 1 } },
   frost: { id: 'frost', rarity: 'epic', always: false, unlock: { kind: 'world', world: 2 } },
   roller: { id: 'roller', rarity: 'epic', always: false, unlock: { kind: 'world', world: 3 } },

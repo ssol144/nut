@@ -3,6 +3,7 @@ import { SCREEN } from './config/balance';
 import { theme } from './themes';
 import { BootScene } from './scenes/BootScene';
 import { BattleScene } from './scenes/BattleScene';
+import { GalleryScene } from './scenes/GalleryScene';
 import { LobbyScene } from './scenes/LobbyScene';
 import { ResultScene } from './scenes/ResultScene';
 
@@ -20,5 +21,5 @@ new Phaser.Game({
   },
   input: { activePointers: 2 },
   render: { antialias: true, powerPreference: 'high-performance' },
-  scene: [BootScene, LobbyScene, BattleScene, ResultScene],
+  scene: [BootScene, LobbyScene, BattleScene, ResultScene, GalleryScene],
 });

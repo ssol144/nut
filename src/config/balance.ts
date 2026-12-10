@@ -229,6 +229,57 @@ export const ROLLER = {
   poolSize: 10,
   /** 위쪽 반사 위치 (상단 HUD 아래) */
   topY: 120,
+  /** 중앙형: 아래쪽 반사 위치 (화면 아래 − 이 값) */
+  centerBottomMargin: 90,
+  /** 중앙형: 사방 벽에서 튕기도록 위아래 반사 횟수 추가 */
+  centerExtraBounces: 2,
+} as const;
+
+/** 유도 미사일: 가까운 칸을 쫓아가 폭발 */
+export const MISSILE = {
+  interval: 1.8,
+  /** 한 번에 쏘는 수 */
+  count: 2,
+  damage: 3,
+  /** 폭발 범위 피해 (맞은 칸 주변) */
+  blastRadius: 60,
+  blastDamage: 1.5,
+  speed: 560,
+  /** 방향 전환 속도 (라디안/초) */
+  turnRate: 6,
+  /** 발사 각도 퍼짐 (라디안) */
+  spread: 0.7,
+  radius: 12,
+  /** 이 시간이 지나면 사라짐 (초) */
+  lifetime: 3,
+  poolSize: 24,
+} as const;
+
+/** 충격파: 로봇 중심에서 퍼지는 고리. 지나가는 모든 칸에 한 번씩 피해 */
+export const PULSE = {
+  interval: 2.4,
+  damage: 4,
+  radius: 230,
+  /** 고리가 퍼지는 속도 (px/초) */
+  speed: 700,
+  /** 고리 두께 (판정) */
+  thickness: 26,
+} as const;
+
+/** 중앙형 조준 조작 (5-7장) */
+export const AIM = {
+  /** 좌우로 1px 끌 때 도는 각도 (라디안). 0.009 ≈ 700px에 한 바퀴 */
+  radPerPx: 0.009,
+  /** 손을 뗀 뒤 자동 조준으로 돌아가기까지 (초) */
+  autoResumeDelay: 1.0,
+  /** 조준 화살표가 로봇 중심에서 떨어진 거리 */
+  arrowRadius: 82,
+} as const;
+
+/** 카드 뽑기 가중치. 중앙형에서는 사방을 공격하는 무기 카드가 더 자주 나온다 */
+export const CARD_WEIGHT = {
+  centerFavored: ['drone', 'pulse', 'missile'],
+  centerBonus: 2,
 } as const;
 
 /** 판 안 강화 카드 (7장). perLevel은 단계당 증가량, max는 최대 단계 */
@@ -239,6 +290,8 @@ export const UPGRADES = {
   'chain.bounce': { perLevel: 1, max: 4 },
   'frost.slow': { perLevel: 0.1, max: 4 },
   'roller.bounce': { perLevel: 1, max: 4 },
+  'missile.count': { perLevel: 1, max: 4 },
+  'pulse.radius': { perLevel: 40, max: 4 },
   'common.attack': { perLevel: 0.2, max: 5 },
   'common.rate': { perLevel: 0.15, max: 5 },
   'common.crit': { perLevel: 0.1, max: 5 },
