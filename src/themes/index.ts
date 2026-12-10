@@ -1,0 +1,22 @@
+/**
+ * 현재 테마 선택. 스킨을 추가하면 여기서 바꾼다.
+ */
+import { mechaTheme } from './mecha';
+import type { Theme } from './types';
+
+export type { Theme } from './types';
+
+export const theme: Theme = mechaTheme;
+
+/** 테마가 만든 텍스처 이름 (BootScene에서 생성) */
+export const TEX = {
+  player: 'tex-player',
+  segment: (variant: number) => `tex-seg-${variant}`,
+  supply: 'tex-seg-supply',
+  head: 'tex-head',
+  boss: (id: number) => `tex-boss-${id}`,
+  projectile: (weaponId: string) => `tex-proj-${weaponId}`,
+  icon: (id: string) => `tex-icon-${id}`,
+  debris: (kind: number) => `tex-debris-${kind}`,
+  background: (world: number) => `tex-bg-${world}`,
+} as const;

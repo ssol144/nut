@@ -1,0 +1,10 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+keystore.properties
+android/app/google-services.json
+.DS_Store
