@@ -156,15 +156,24 @@ export class BattleScene extends Phaser.Scene {
         })
         .setOrigin(0.5)
         .setDepth(200 + (total - seg.index));
-      this.views.push({
+      const view: SegView = {
         seg,
         sprite,
         label,
         shownHp: seg.hp,
         flashUntil: 0,
         radius: isHead ? CHAIN.headRadius : CHAIN.segmentRadius,
-      });
+      };
+      this.fitLabel(view);
+      this.views.push(view);
     }
+  }
+
+  /** 숫자가 마디보다 넓으면 글씨를 줄여 옆 마디 숫자와 겹치지 않게 한다 */
+  private fitLabel(v: SegView): void {
+    v.label.setScale(1);
+    const maxW = v.radius * 2 + 2;
+    if (v.label.width > maxW) v.label.setScale(maxW / v.label.width);
   }
 
   private createBullets(): void {
@@ -396,6 +405,7 @@ export class BattleScene extends Phaser.Scene {
     if (v.seg.hp !== v.shownHp) {
       v.shownHp = v.seg.hp;
       v.label.setText(T.formatNumber(v.seg.hp));
+      this.fitLabel(v);
     }
     v.sprite.setTintFill(P.hex.hitFlash);
     v.flashUntil = time + FX.hitFlashMs;
