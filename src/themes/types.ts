@@ -59,6 +59,8 @@ export interface ThemeText {
     defeatedSub: string;
     survival: string;
     progress: string;
+    /** 돌진 예고 표시 */
+    surgeMark: string;
   };
   /** 큰 수를 한국식 단위로 줄임 (12,500 → 1.2만) */
   formatNumber(n: number): string;

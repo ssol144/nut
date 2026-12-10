@@ -52,6 +52,7 @@ export const text: ThemeText = {
     defeatedSub: '지네가 방어선에 닿았습니다',
     survival: '생존 기록',
     progress: '진행',
+    surgeMark: '!',
   },
   formatNumber,
 };

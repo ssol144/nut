@@ -3,9 +3,10 @@
  * 게임 규칙은 core/, 수치는 config/, 그림·문구는 themes/에서 가져온다.
  */
 import Phaser from 'phaser';
-import { CHAIN, FX, LASER, PATH, PLAYER, SCREEN } from '../config/balance';
+import { CHAIN, FX, LASER, PATH, PLAYER, SCREEN, SURGE } from '../config/balance';
 import { buildStage, type StageDef } from '../config/stages';
 import { Chain, type Segment } from '../core/chain';
+import { Surge, surgeParamsForStage } from '../core/surge';
 import { buildZigzagPath, type ChainPath } from '../core/chainPath';
 import { computeDamage, findHit, type Circle } from '../core/combat';
 import { theme, TEX } from '../themes';
@@ -54,6 +55,10 @@ export class BattleScene extends Phaser.Scene {
   private playerStartX = 0;
   private dragging = false;
   private elapsed = 0;
+  private surge!: Surge;
+  private surgeMark!: Phaser.GameObjects.Text;
+  private surgeVisual: 'none' | 'warn' | 'surge' = 'none';
+  private surgeTinted?: SegView;
 
   private progressText!: Phaser.GameObjects.Text;
   private progressBar!: Phaser.GameObjects.Rectangle;
@@ -95,7 +100,8 @@ export class BattleScene extends Phaser.Scene {
 
     this.chain = new Chain(this.stage.segments, {
       spacing: CHAIN.spacing,
-      catchUpMultiplier: CHAIN.catchUpMultiplier,
+      catchUpPull: CHAIN.catchUpPull,
+      catchUpMinExtra: CHAIN.catchUpMinExtra,
       startDistance: CHAIN.startDistance,
     });
     this.createSegments();
@@ -105,6 +111,21 @@ export class BattleScene extends Phaser.Scene {
     this.createPopups();
     this.createDebris();
     this.createHud();
+    this.surge = new Surge(surgeParamsForStage(this.stage.id, SURGE));
+    this.surgeMark = this.add
+      .text(0, 0, T.ui.surgeMark, {
+        fontFamily: FONT,
+        fontSize: '44px',
+        fontStyle: '900',
+        color: P.css.danger,
+        stroke: P.css.numberStroke,
+        strokeThickness: 8,
+      })
+      .setOrigin(0.5)
+      .setDepth(700)
+      .setVisible(false);
+    this.surgeVisual = 'none';
+    this.surgeTinted = undefined;
     this.layoutSegments();
 
     this.setupInput();
@@ -335,8 +356,11 @@ export class BattleScene extends Phaser.Scene {
     if (this.state !== 'playing') return;
 
     this.elapsed += dt;
-    this.chain.update(dt, this.stage.speed);
+    const inSafeZone = this.chain.frontRatio(this.path.length) >= SURGE.safeZoneRatio;
+    this.surge.update(dt, inSafeZone);
+    this.chain.update(dt, this.stage.speed * this.surge.multiplier);
     this.layoutSegments();
+    this.updateSurgeVisual(time);
     this.fire(dt);
     this.moveBullets(dt, time);
 
@@ -356,6 +380,33 @@ export class BattleScene extends Phaser.Scene {
       v.label.setPosition(pose.x, pose.y);
       // 화면에 들어온 마디만 맞을 수 있다
       if (pose.y > -v.radius) this.targets.push({ x: pose.x, y: pose.y, r: v.radius, view: v });
+    }
+  }
+
+  /** 돌진 예고: 맨 앞 마디 위 "!" + 빨간 깜빡임. 돌진 중: 맨 앞 마디 붉게 */
+  private updateSurgeVisual(time: number): void {
+    const front = this.views.find((v) => v.seg.alive);
+    const phase = this.surge.phase;
+    const next = this.surge.warning ? 'warn' : phase === 'rampUp' || phase === 'hold' ? 'surge' : 'none';
+    if (next === 'surge' && this.surgeVisual !== 'surge') this.cameras.main.shake(120, 0.004);
+    this.surgeVisual = next;
+
+    const t = this.surgeTinted;
+    if (t && (t !== front || next === 'none')) {
+      if (t.flashUntil === 0) t.sprite.clearTint();
+      this.surgeTinted = undefined;
+    }
+    if (!front || next === 'none') {
+      this.surgeMark.setVisible(false);
+      return;
+    }
+    this.surgeMark.setVisible(next === 'warn');
+    this.surgeMark.setPosition(front.sprite.x, front.sprite.y - front.radius - 30);
+    if (front.flashUntil === 0) {
+      const blinkOn = next === 'surge' || Math.floor(time / 100) % 2 === 0;
+      if (blinkOn) front.sprite.setTint(P.hex.danger);
+      else front.sprite.clearTint();
+      this.surgeTinted = front;
     }
   }
 

@@ -5,7 +5,13 @@ import type { SegmentSpec } from '../src/config/stages';
 const specs = (n: number): SegmentSpec[] =>
   Array.from({ length: n }, (_, i) => ({ type: i === 0 ? 'head' : 'normal', hp: 10 }));
 
-const make = (n = 5) => new Chain(specs(n), { spacing: 50, catchUpMultiplier: 3, startDistance: 1000 });
+const make = (n = 5) =>
+  new Chain(specs(n), { spacing: 50, catchUpPull: 10, catchUpMinExtra: 60, startDistance: 1000 });
+
+/** 작은 시간 단위로 t초 진행 */
+const run = (c: Chain, t: number, speed: number, dt = 1 / 60) => {
+  for (let x = 0; x < t - 1e-9; x += dt) c.update(dt, speed);
+};
 
 describe('Chain', () => {
   it('시작 위치는 간격만큼 뒤로 늘어선다', () => {
@@ -20,15 +26,25 @@ describe('Chain', () => {
     for (let i = 1; i < 5; i++) expect(c.segments[i - 1].d - c.segments[i].d).toBeCloseTo(50);
   });
 
-  it('중간 마디가 파괴되면 뒤 마디가 3배 속도로 따라잡는다', () => {
+  it('중간 마디가 파괴되면 뒤 마디가 스프링처럼 빠르게 따라잡는다', () => {
     const c = make();
     c.damage(c.segments[2], 999);
-    expect(c.segments[2].alive).toBe(false);
-    // 빈자리: 1번(950)과 3번(850) 사이 100
-    c.update(1, 10); // 앞: +10, 뒤: +30
-    expect(c.segments[1].d).toBeCloseTo(960);
-    expect(c.segments[3].d).toBeCloseTo(880);
-    expect(c.segments[4].d).toBeCloseTo(830); // 3번 바로 뒤라 간격 유지
+    // 빈자리: 1번(950)과 3번(850) 사이 100 → 초과 50
+    c.update(1 / 60, 40);
+    // 앞 마디가 먼저 40/60 전진 → 초과 거리 50 + 40/60
+    // 첫 프레임 속도 = 40 + 10 × (50 + 40/60) + 60
+    expect(c.segments[3].d - 850).toBeCloseTo((40 + 10 * (50 + 40 / 60) + 60) / 60, 5);
+    run(c, 0.3, 40);
+    expect(c.segments[1].d - c.segments[3].d).toBeCloseTo(50, 5);
+  });
+
+  it('1칸 빈자리는 0.25초 안에 메워진다 (돌진 중에도)', () => {
+    for (const speed of [40, 40 * 3.7]) {
+      const c = make();
+      c.damage(c.segments[2], 999);
+      run(c, 0.25, speed);
+      expect(c.segments[1].d - c.segments[3].d).toBeCloseTo(50, 3);
+    }
   });
 
   it('따라잡을 때 기본 간격보다 가까워지지 않는다', () => {

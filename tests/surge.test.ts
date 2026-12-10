@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest';
+import { SURGE } from '../src/config/balance';
+import { Surge, surgeParamsForStage, type SurgeParams } from '../src/core/surge';
+
+const params: SurgeParams = {
+  peak: 3,
+  waitMin: 4,
+  waitMax: 4,
+  warnTime: 0.5,
+  rampUpTime: 0.25,
+  holdTime: 1,
+  rampDownTime: 0.75,
+  firstDelay: 1,
+};
+
+const step = (s: Surge, t: number, safe = false, dt = 1 / 60) => {
+  for (let x = 0; x < t - 1e-9; x += dt) s.update(dt, safe);
+};
+
+describe('surgeParamsForStage', () => {
+  it('뒤 스테이지일수록 세고 자주 온다', () => {
+    const a = surgeParamsForStage(1, SURGE);
+    const b = surgeParamsForStage(50, SURGE);
+    expect(a.peak).toBeCloseTo(2.5);
+    expect(b.peak).toBeCloseTo(3.725);
+    expect(a.waitMin).toBeCloseTo(7);
+    expect(a.waitMax).toBeCloseTo(10);
+    expect(b.waitMin).toBeLessThan(a.waitMin);
+    expect(b.waitMax).toBeLessThan(a.waitMax);
+    expect(b.waitMin).toBeGreaterThanOrEqual(SURGE.waitFloor);
+    expect(b.waitMax).toBeGreaterThanOrEqual(b.waitMin);
+  });
+});
+
+describe('Surge', () => {
+  it('대기 → 예고 → 가속 → 유지 → 감속 → 대기 순서와 배수', () => {
+    const s = new Surge(params, () => 0);
+    expect(s.multiplier).toBe(1);
+    step(s, 4.9); // 첫 대기 = firstDelay 1 + 4
+    expect(s.phase).toBe('wait');
+    step(s, 0.2);
+    expect(s.phase).toBe('warn');
+    expect(s.warning).toBe(true);
+    expect(s.multiplier).toBe(1);
+    step(s, 0.5);
+    expect(s.phase).toBe('rampUp');
+    step(s, 0.3);
+    expect(s.phase).toBe('hold');
+    expect(s.multiplier).toBe(3);
+    step(s, 1);
+    expect(s.phase).toBe('rampDown');
+    expect(s.multiplier).toBeLessThan(3);
+    expect(s.multiplier).toBeGreaterThan(1);
+    step(s, 0.8);
+    expect(s.phase).toBe('wait');
+    expect(s.multiplier).toBe(1);
+  });
+
+  it('가속 중 배수는 1에서 최고값으로 점점 커진다', () => {
+    const s = new Surge(params, () => 0);
+    step(s, 5.5 + 0.01);
+    let prev = 1;
+    for (let i = 0; i < 14; i++) {
+      step(s, 1 / 60);
+      expect(s.multiplier).toBeGreaterThanOrEqual(prev);
+      prev = s.multiplier;
+    }
+  });
+
+  it('안전 구간(방어선 근처)에서는 돌진이 시작되지 않는다', () => {
+    const s = new Surge(params, () => 0);
+    step(s, 20, true);
+    expect(s.phase).toBe('wait');
+    expect(s.multiplier).toBe(1);
+    // 안전 구간을 벗어나면 바로 예고 시작
+    step(s, 1 / 60, false);
+    expect(s.phase).toBe('warn');
+  });
+
+  it('돌진 중 안전 구간에 들어가면 현재 배수에서 바로 감속', () => {
+    const s = new Surge(params, () => 0);
+    step(s, 5 + 0.5 + 0.25 + 0.5); // 유지 중간
+    expect(s.phase).toBe('hold');
+    s.update(1 / 60, true);
+    expect(s.phase).toBe('rampDown');
+    expect(s.multiplier).toBeGreaterThan(2.9);
+    step(s, 0.8, true);
+    expect(s.phase).toBe('wait');
+    expect(s.multiplier).toBe(1);
+  });
+
+  it('예고 중 안전 구간에 들어가면 취소', () => {
+    const s = new Surge(params, () => 0);
+    step(s, 5.2);
+    expect(s.phase).toBe('warn');
+    s.update(1 / 60, true);
+    expect(s.phase).toBe('wait');
+  });
+});

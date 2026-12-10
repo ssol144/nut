@@ -33,13 +33,41 @@ export const PATH = {
 export const CHAIN = {
   /** 마디 사이 기본 간격 (경로 거리, px) */
   spacing: 54,
-  /** 빈자리를 따라잡을 때 속도 배수 */
-  catchUpMultiplier: 3,
+  /**
+   * 스프링 따라잡기: 따라잡기 속도 = 현재 속도 + pull × (벌어진 거리 − 간격) + minExtra
+   * pull 10, minExtra 60 → 1칸(54px) 빈자리가 약 0.23초에 메워짐
+   */
+  catchUpPull: 10,
+  catchUpMinExtra: 60,
   /** 시작할 때 머리가 경로 위 어디에 있을지 (px). 0이면 경로 시작점 */
   startDistance: 60,
   /** 충돌 반지름 */
   segmentRadius: 25,
   headRadius: 33,
+} as const;
+
+/**
+ * 돌진 (5-2-1장). 스테이지 n의 값 = 시작값 + 스테이지당 변화 × (n − 1)
+ * 스테이지 1: 최고 ×2.5, 대기 7~10초 / 스테이지 50: 최고 ×3.7, 대기 약 4.5~7초
+ */
+export const SURGE = {
+  peakBase: 2.5,
+  peakPerStage: 0.025,
+  waitMinBase: 7,
+  waitMinPerStage: -0.05,
+  waitMaxBase: 10,
+  waitMaxPerStage: -0.06,
+  /** 대기 시간이 이보다 짧아지지는 않음 */
+  waitFloor: 3,
+  /** 단계별 시간 (초) */
+  warnTime: 0.6,
+  rampUpTime: 0.25,
+  holdTime: 1.0,
+  rampDownTime: 0.8,
+  /** 맨 앞 마디가 경로의 이 비율을 넘으면 돌진 금지 (0.9 = 마지막 10%) */
+  safeZoneRatio: 0.9,
+  /** 첫 돌진은 전투 시작 후 최소 이만큼 지나서 */
+  firstDelay: 5,
 } as const;
 
 /** 스테이지 생성 공식 (10장) */

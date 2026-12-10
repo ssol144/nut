@@ -1,7 +1,8 @@
 /**
  * 행렬(지네)의 마디 이동.
  * - 맨 앞 살아있는 마디는 기본 속도로 전진한다.
- * - 뒤 마디는 앞 마디와 간격이 기본 간격보다 벌어져 있으면 기본 속도 × 배수로 따라잡고,
+ * - 뒤 마디는 앞 마디와 간격이 기본 간격보다 벌어져 있으면 스프링처럼 따라잡는다:
+ *   속도 = 현재 속도 + pull × (벌어진 거리 − 간격) + minExtra.
  *   기본 간격보다 가까워지지는 않는다.
  */
 import type { SegmentSpec, SegmentType } from '../config/stages';
@@ -19,19 +20,22 @@ export interface Segment {
 
 export interface ChainOptions {
   spacing: number;
-  catchUpMultiplier: number;
+  catchUpPull: number;
+  catchUpMinExtra: number;
   startDistance: number;
 }
 
 export class Chain {
   readonly segments: Segment[];
   readonly spacing: number;
-  readonly catchUpMultiplier: number;
+  readonly catchUpPull: number;
+  readonly catchUpMinExtra: number;
   destroyedCount = 0;
 
   constructor(specs: SegmentSpec[], o: ChainOptions) {
     this.spacing = o.spacing;
-    this.catchUpMultiplier = o.catchUpMultiplier;
+    this.catchUpPull = o.catchUpPull;
+    this.catchUpMinExtra = o.catchUpMinExtra;
     this.segments = specs.map((s, i) => ({
       index: i,
       type: s.type,
@@ -55,7 +59,7 @@ export class Chain {
     return this.segments.find((s) => s.alive);
   }
 
-  /** 기본 속도 speed(px/초)로 dt초만큼 전진 */
+  /** 현재 속도 speed(px/초, 돌진 배수 포함)로 dt초만큼 전진 */
   update(dt: number, speed: number): void {
     let prev: Segment | undefined;
     for (const s of this.segments) {
@@ -64,8 +68,8 @@ export class Chain {
         s.d += speed * dt;
       } else {
         const target = prev.d - this.spacing;
-        const gap = prev.d - s.d;
-        const v = gap > this.spacing + 0.01 ? speed * this.catchUpMultiplier : speed;
+        const excess = prev.d - s.d - this.spacing;
+        const v = excess > 0.01 ? speed + this.catchUpPull * excess + this.catchUpMinExtra : speed;
         s.d = Math.min(s.d + v * dt, target);
       }
       prev = s;
@@ -92,6 +96,12 @@ export class Chain {
 
   isCleared(): boolean {
     return this.destroyedCount >= this.total;
+  }
+
+  /** 맨 앞 마디의 경로 진행 비율 (0~1 이상) */
+  frontRatio(pathLength: number): number {
+    const f = this.front();
+    return f ? f.d / pathLength : 0;
   }
 
   /** 맨 앞 마디가 경로 끝(방어선)에 닿았는지 */
