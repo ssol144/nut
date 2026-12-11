@@ -41,6 +41,24 @@ export interface RunRewards {
   totalNuts: number;
 }
 
+/** 보상 없음 (무한 모드 결과 화면용) */
+export function emptyRunRewards(): RunRewards {
+  return {
+    percent: 0,
+    newBest: false,
+    prevBest: 0,
+    clearCoins: 0,
+    firstClearNuts: 0,
+    chestsOpened: [],
+    chestCoins: 0,
+    shards: [],
+    unlocked: [],
+    newStageUnlocked: 0,
+    totalCoins: 0,
+    totalNuts: 0,
+  };
+}
+
 export function survivalPercent(destroyed: number, total: number): number {
   if (total <= 0) return 0;
   return Math.max(0, Math.min(100, Math.floor((destroyed / total) * 100)));

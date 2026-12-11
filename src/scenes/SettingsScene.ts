@@ -10,6 +10,7 @@ import type { SaveData } from '../core/save';
 import { currentAccount, setGuest, signOutAccount } from '../online/auth';
 import { flush, stopCloudSave } from '../online/cloudSave';
 import { isOnlineConfigured } from '../online/firebase';
+import { clearRankingCache } from '../online/leaderboard';
 import { cachedGroupInfo, cachedProfile, clearProfileCache, loadGroup } from '../online/groups';
 import { getSave, setSave, updateSave } from '../platform/storage';
 import { theme, TEX } from '../themes';
@@ -122,6 +123,7 @@ export class SettingsScene extends Phaser.Scene {
         stopCloudSave();
         await signOutAccount();
         clearProfileCache();
+        clearRankingCache();
         setGuest(true);
         toast(this, T.settings.loggedOut);
       } finally {

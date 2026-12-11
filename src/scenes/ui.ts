@@ -167,7 +167,7 @@ export function createTabBar(scene: Phaser.Scene, active: TabId): void {
     { id: 'cards', scene: 'Cards' },
     { id: 'battle', scene: 'Lobby' },
     { id: 'quest', scene: 'Quest' },
-    { id: 'ranking' },
+    { id: 'ranking', scene: 'Ranking' },
   ];
   const tw = W / tabs.length;
   tabs.forEach((t, i) => {

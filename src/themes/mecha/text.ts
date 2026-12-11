@@ -94,6 +94,8 @@ export const text: ThemeText = {
     return `${world}-${indexInWorld} ${tail}`.trim() || String(stage);
   },
   ui: {
+    endlessName: '무한 모드',
+    endlessScore: (v) => `점수 ${v}`,
     tapToStart: '화면을 눌러 전투 개시',
     dragHint: '드래그로 이동 · 공격은 자동',
     tutorialDrag: '화면을 좌우로 끌어 이동하세요\n공격은 자동이에요',
@@ -310,6 +312,29 @@ export const text: ThemeText = {
     notPlayed: '-',
     tabs: { shop: '상점', cards: '스킬 카드', battle: '전투', quest: '퀘스트', ranking: '랭킹' },
     comingSoon: '준비 중입니다',
+    endless: '무한 모드',
+    endlessLocked: '무한 모드 · 5-10 클리어 시 열림',
+    endlessBest: (v) => `최고 ${v}`,
+    weeklyReward: (rank, nuts) => `지난주 무한 모드 ${rank}위! 황금 너트 +${nuts}`,
+  },
+  ranking: {
+    title: '랭킹',
+    tabStage: '스테이지 진행',
+    tabEndless: '주간 무한 모드',
+    needLogin: '로그인하면 친구들과\n랭킹을 겨룰 수 있어요',
+    needGroup: '친구 그룹에 들어가면\n랭킹이 보여요',
+    login: '로그인',
+    group: '그룹 만들기·참가',
+    loading: '불러오는 중...',
+    failed: '불러오지 못했어요\n인터넷 연결을 확인해 주세요',
+    empty: '아직 기록이 없어요',
+    stageRow: (stage, percent) => (percent === null ? `${stage} 클리어` : `${stage} 클리어 · 다음 ${percent}%`),
+    me: '나',
+    offline: '온라인 기능이 꺼져 있어요',
+    noStage: '아직 클리어 없음',
+    endsIn: (d, h, m) => `이번 주 남은 시간 ${d}일 ${h}시간 ${m}분`,
+    rewardInfo: (r, p) => `주간 보상(황금 너트): ${r.map((n, i) => `${i + 1}위 ${n}`).join(' · ')} · 참가 ${p}`,
+    refresh: '새로고침',
   },
   result: {
     newBest: '최고 기록!',
@@ -324,8 +349,17 @@ export const text: ThemeText = {
     build: '이번 빌드',
     copy: '기록 복사',
     copied: '기록을 복사했습니다',
-    shareText: (stage, cleared, percent, weapons) =>
-      `너트 크래커 ${stage} ${cleared ? '클리어!' : '도전!'} 생존 ${percent}% / 빌드: ${weapons.join('·')}`,
+    shareText: (stage, cleared, percent, weapons, rank) =>
+      `너트 크래커 ${stage} ${cleared ? '클리어!' : '도전!'} 생존 ${percent}% / 빌드: ${weapons.join('·')}${rank ? ` / 그룹 ${rank}위` : ''}`,
+    shareEndless: (score, weapons, rank) =>
+      `너트 크래커 무한 모드 ${score}점! / 빌드: ${weapons.join('·')}${rank ? ` / 이번 주 그룹 ${rank}위` : ''}`,
+    endlessTitle: '무한 모드 종료',
+    endlessBest: (v) => `역대 최고 ${v}`,
+    endlessWeekBest: (v) => `이번 주 최고 ${v}`,
+    rankChange: (before, after) =>
+      before === 0 ? `그룹 내 순위 ${after}위` : before === after ? `그룹 내 순위 ${after}위 (유지)` : `그룹 내 순위 ${before}위 → ${after}위`,
+    rankLoading: '그룹 순위 확인 중...',
+    endlessStats: (n, sec, lv) => `${n}칸 · ${sec}초 · Lv ${lv}`,
   },
   dev: {
     title: '개발자 메뉴',

@@ -30,8 +30,12 @@ export interface ChainOptions {
 }
 
 export class Chain {
-  readonly segments: Segment[];
+  segments: Segment[];
   readonly spacing: number;
+  private readonly startDistance: number;
+  /** 정리(prune)로 배열에서 뺀 부서진 칸 수 */
+  private prunedCount = 0;
+  private nextIndex: number;
   readonly catchUpPull: number;
   readonly catchUpMinExtra: number;
   destroyedCount = 0;
@@ -40,6 +44,8 @@ export class Chain {
     this.spacing = o.spacing;
     this.catchUpPull = o.catchUpPull;
     this.catchUpMinExtra = o.catchUpMinExtra;
+    this.startDistance = o.startDistance;
+    this.nextIndex = specs.length;
     this.segments = specs.map((s, i) => ({
       index: i,
       type: s.type,
@@ -52,12 +58,54 @@ export class Chain {
     }));
   }
 
+  /** 다음에 붙일 칸 번호 */
+  get nextSegmentIndex(): number {
+    return this.nextIndex;
+  }
+
   get total(): number {
     return this.segments.length;
   }
 
   get aliveCount(): number {
-    return this.total - this.destroyedCount;
+    return this.segments.length - (this.destroyedCount - this.prunedCount);
+  }
+
+  /**
+   * 무한 모드: 꼬리 뒤에 칸을 이어 붙이고 새 칸들을 돌려준다.
+   * 살아있는 마지막 칸 뒤(아직 경로 밖이면 시작 위치 뒤)에 간격대로 놓는다.
+   */
+  append(specs: SegmentSpec[]): Segment[] {
+    let tail = this.startDistance + this.spacing;
+    for (let i = this.segments.length - 1; i >= 0; i--) {
+      if (this.segments[i].alive) {
+        tail = this.segments[i].d;
+        break;
+      }
+    }
+    tail = Math.min(tail, this.startDistance + this.spacing);
+    const added = specs.map((sp, k) => ({
+      index: this.nextIndex + k,
+      type: sp.type,
+      hp: sp.hp,
+      maxHp: sp.hp,
+      d: tail - (k + 1) * this.spacing,
+      alive: true,
+      slow: 0,
+      slowLeft: 0,
+    }));
+    this.nextIndex += specs.length;
+    this.segments.push(...added);
+    return added;
+  }
+
+  /** 무한 모드: 부서진 칸을 배열에서 뺀다 (뺀 칸들을 돌려줌) */
+  prune(): Segment[] {
+    const dead = this.segments.filter((s) => !s.alive);
+    if (dead.length === 0) return dead;
+    this.segments = this.segments.filter((s) => s.alive);
+    this.prunedCount += dead.length;
+    return dead;
   }
 
   /** 가장 앞(경로 끝에 가장 가까운) 살아있는 마디 */

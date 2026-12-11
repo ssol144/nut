@@ -131,3 +131,26 @@ describe('Chain 감속·밀어내기', () => {
     expect(c.segments[4].d).toBe(800); // 죽은 마디는 그대로
   });
 });
+
+describe('무한 모드: 이어 붙이기와 정리', () => {
+  const o = { spacing: 50, catchUpPull: 8, catchUpMinExtra: 30, startDistance: -100 };
+  const spec = (n: number) => Array.from({ length: n }, () => ({ type: 'normal' as const, hp: 10 }));
+  it('살아있는 꼬리 뒤에 간격대로 붙고 번호가 이어진다', () => {
+    const c = new Chain(spec(3), o);
+    const added = c.append(spec(2));
+    expect(added.map((s) => s.index)).toEqual([3, 4]);
+    expect(added[0].d).toBe(c.segments[2].d - 50);
+    expect(c.aliveCount).toBe(5);
+  });
+  it('정리해도 살아있는 수와 파괴 수는 맞다', () => {
+    const c = new Chain(spec(4), o);
+    c.damage(c.segments[0], 99);
+    c.damage(c.segments[1], 99);
+    expect(c.prune()).toHaveLength(2);
+    expect(c.segments).toHaveLength(2);
+    expect(c.aliveCount).toBe(2);
+    expect(c.destroyedCount).toBe(2);
+    c.append(spec(1));
+    expect(c.aliveCount).toBe(3);
+  });
+});

@@ -21,6 +21,7 @@ import {
   saveNickname,
   type GroupInfo,
 } from '../online/groups';
+import { clearRankingCache, syncMyBoardEntries } from '../online/leaderboard';
 import { theme, TEX } from '../themes';
 import { ensureWorldTextures } from './BootScene';
 import { showTextDialog } from './textDialog';
@@ -115,7 +116,7 @@ export class ProfileScene extends Phaser.Scene {
 
   init(data: ProfileData): void {
     this.mode = data.mode ?? 'setup';
-    this.next = data.next ?? 'Lobby';
+    this.next = data.next ?? (this.mode === 'setup' ? 'Lobby' : 'Settings');
     this.nextData = data.nextData;
     this.message = data.message ?? '';
     this.busy = false;
@@ -146,8 +147,7 @@ export class ProfileScene extends Phaser.Scene {
   }
 
   private finish(): void {
-    if (this.mode === 'setup') this.scene.start(this.next, this.nextData);
-    else this.scene.start('Settings', this.nextData);
+    this.scene.start(this.next, this.nextData);
   }
 
   // ── 닉네임 ──
@@ -209,6 +209,7 @@ export class ProfileScene extends Phaser.Scene {
     label.setText(T.working);
     try {
       await saveNickname(this.uid(), this.nick);
+      clearRankingCache();
       err.setText('');
       if (this.mode === 'setup') {
         this.busy = false;
@@ -272,6 +273,8 @@ export class ProfileScene extends Phaser.Scene {
     try {
       const g = await createGroup(this.uid(), cachedProfile()?.nickname ?? this.nick);
       toast(this, T.created);
+      clearRankingCache();
+      void syncMyBoardEntries();
       this.busy = false;
       this.drawGroupInfo(g, true);
       return;
@@ -300,6 +303,8 @@ export class ProfileScene extends Phaser.Scene {
     try {
       const g = await joinGroup(this.uid(), cachedProfile()?.nickname ?? this.nick, code);
       toast(this, T.joined(g.memberUids.length));
+      clearRankingCache();
+      void syncMyBoardEntries();
       this.busy = false;
       this.drawGroupInfo(g, false);
       return;
@@ -391,6 +396,7 @@ export class ProfileScene extends Phaser.Scene {
     try {
       await leaveGroup(this.uid());
       toast(this, T.left);
+      clearRankingCache();
       this.busy = false;
       this.drawGroupStep();
       return;

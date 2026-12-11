@@ -14,7 +14,7 @@ import type { G, Size, StageLook } from '../themes/types';
 
 /** 주소 끝에 #stage5 처럼 붙이면 로비를 건너뛰고 그 스테이지로 바로 시작 (테스트용). 없으면 0 */
 /**
- * 개발용 자동 전투 (난이도 측정): #sim=38,lv=10,spd=8
+ * 개발용 자동 전투 (난이도 측정): #sim=38,lv=10,spd=8  (무한 모드: #sim=endless,lv=16)
  * 화면 없이 돌리는 대신 실제 전투를 자동으로 빠르게 진행하고 결과를 window.__sim 에 남긴다.
  */
 export interface SimOptions {
@@ -23,6 +23,7 @@ export interface SimOptions {
   speed: number;
   hpGrowth?: number;
   perIndexHp?: number;
+  endless?: boolean;
 }
 export function simFromHash(): SimOptions | null {
   const h = window.location.hash;
@@ -32,9 +33,11 @@ export function simFromHash(): SimOptions | null {
     const [k, v] = part.split('=');
     kv[k] = v;
   });
-  const stage = Number(kv.sim);
+  const endless = kv.sim === 'endless';
+  const stage = endless ? STAGE_FORMULA.stagesPerWorld * STAGE_FORMULA.worlds : Number(kv.sim);
   if (!(stage >= 1)) return null;
   return {
+    endless,
     stage,
     cardLevel: Number(kv.lv ?? 1),
     speed: Number(kv.spd ?? 8),
@@ -115,7 +118,7 @@ export class BootScene extends Phaser.Scene {
     const sim = simFromHash();
     if (sim) {
       ensureWorldTextures(this, Math.ceil(sim.stage / STAGE_FORMULA.stagesPerWorld));
-      this.scene.start('Battle', { stage: sim.stage, sim });
+      this.scene.start('Battle', { stage: sim.stage, sim, endless: sim.endless });
     } else if (window.location.hash === '#gallery') this.scene.start('Gallery', { world: 1 });
     else if (hashStage) this.scene.start('Battle', { stage });
     else if (!isOnlineConfigured()) this.scene.start('Lobby', { stage });

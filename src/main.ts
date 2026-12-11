@@ -13,6 +13,7 @@ import { LoginScene } from './scenes/LoginScene';
 import { ProfileScene } from './scenes/ProfileScene';
 import { SyncScene } from './scenes/SyncScene';
 import { LobbyScene } from './scenes/LobbyScene';
+import { RankingScene } from './scenes/RankingScene';
 import { ResultScene } from './scenes/ResultScene';
 
 document.title = theme.text.gameTitle;
@@ -31,5 +32,5 @@ new Phaser.Game({
   },
   input: { activePointers: 2 },
   render: { antialias: true, powerPreference: 'high-performance' },
-  scene: [BootScene, LoginScene, ProfileScene, SyncScene, LobbyScene, BattleScene, ResultScene, CardsScene, ShopScene, QuestScene, SettingsScene, GalleryScene],
+  scene: [BootScene, LoginScene, ProfileScene, SyncScene, LobbyScene, BattleScene, ResultScene, CardsScene, ShopScene, QuestScene, RankingScene, SettingsScene, GalleryScene],
 });

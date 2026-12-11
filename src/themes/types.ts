@@ -64,6 +64,8 @@ export interface ThemeText {
   /** 카드 설명 (예: "드론 2개 → 3개") */
   cardDesc(card: CardId, effect: CardEffect | null): string;
   ui: {
+    endlessName: string;
+    endlessScore: (score: string) => string;
     tapToStart: string;
     dragHint: string;
     /** 첫 판 안내 */
@@ -119,6 +121,29 @@ export interface ThemeText {
     notPlayed: string;
     tabs: { shop: string; cards: string; battle: string; quest: string; ranking: string };
     comingSoon: string;
+    endless: string;
+    endlessLocked: string;
+    endlessBest: (score: string) => string;
+    weeklyReward: (rank: number, nuts: number) => string;
+  };
+  ranking: {
+    title: string;
+    tabStage: string;
+    tabEndless: string;
+    needLogin: string;
+    needGroup: string;
+    login: string;
+    group: string;
+    loading: string;
+    failed: string;
+    empty: string;
+    stageRow: (stage: string, nextPercent: number | null) => string;
+    me: string;
+    offline: string;
+    noStage: string;
+    endsIn: (d: number, h: number, m: number) => string;
+    rewardInfo: (rankNuts: readonly number[], participation: number) => string;
+    refresh: string;
   };
   cards: {
     title: string;
@@ -269,7 +294,14 @@ export interface ThemeText {
     copy: string;
     copied: string;
     /** 기록 복사 문구 (stage 예: "3-7") */
-    shareText: (stage: string, cleared: boolean, percent: number, weapons: string[]) => string;
+    shareText: (stage: string, cleared: boolean, percent: number, weapons: string[], rank?: number) => string;
+    shareEndless: (score: string, weapons: string[], rank?: number) => string;
+    endlessTitle: string;
+    endlessBest: (score: string) => string;
+    endlessWeekBest: (score: string) => string;
+    rankChange: (before: number, after: number) => string;
+    rankLoading: string;
+    endlessStats: (destroyed: number, seconds: number, level: number) => string;
   };
   dev: {
     title: string;

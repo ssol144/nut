@@ -13,6 +13,7 @@ import {
   LOW_SPEC,
   TUTORIAL,
   DEFENSE_FX,
+  ENDLESS,
   FX,
   HAPTICS,
   MAX_FRAME,
@@ -27,7 +28,8 @@ import {
 } from '../config/balance';
 import { buildStage, type StageDef } from '../config/stages';
 import type { WeaponId } from '../config/weapons';
-import { Chain } from '../core/chain';
+import { Chain, type Segment } from '../core/chain';
+import { applyEndlessResult, endlessSegments, endlessSpeedMul, endlessStageDef } from '../core/endless';
 import type { ChainPath } from '../core/chainPath';
 import { buildLayout, type Layout, type LayoutKind } from '../core/layouts';
 import { findInRadius, rollDamage } from '../core/combat';
@@ -48,7 +50,7 @@ import {
   type XpState,
 } from '../core/upgrades';
 import { canRevive, cardDamageMul, refreshPrice, spendNuts } from '../core/economy';
-import { applyRunResult, applyUnlocks } from '../core/progression';
+import { applyRunResult, applyUnlocks, emptyRunRewards } from '../core/progression';
 import { createDefaultSave, unlockedWeapons } from '../core/save';
 import { vibrate } from '../platform/haptics';
 import { now } from '../platform/clock';
@@ -61,6 +63,7 @@ import { devState } from './battle/devState';
 import type { SegView, Target, TintKey, WeaponHost } from './battle/types';
 import { WeaponSystem } from './battle/WeaponSystem';
 import { showDevMenu } from './DevMenu';
+import { submitEndlessRun, submitStageRun } from '../online/leaderboard';
 import type { ResultData } from './ResultScene';
 import { FONT } from './ui';
 import { showUpgradeOverlay } from './UpgradeOverlay';
@@ -110,6 +113,10 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   private refreshCount = 0;
   /** 개발용 자동 전투 (#sim). 있으면 저장하지 않고 결과를 window.__sim 에 남김 */
   private sim: SimOptions | null = null;
+  /** 무한 모드 (5-6장) */
+  private endless = false;
+  private score = 0;
+  private deadSincePrune = 0;
   /** 지키는 대상 그림 (창고·너트 더미). 열차가 가까우면 들썩이고, 지면 너트가 빨려 감 */
   private guarded: (Phaser.GameObjects.Image | Phaser.GameObjects.Text)[] = [];
   private guardedBaseX: number[] = [];
@@ -160,13 +167,18 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     super('Battle');
   }
 
-  init(data: { stage?: number; sim?: SimOptions }): void {
+  init(data: { stage?: number; sim?: SimOptions; endless?: boolean }): void {
     this.sim = data.sim ?? null;
-    this.stage = buildStage(data.stage ?? 1, {
-      withSupply: true,
-      hpGrowth: data.sim?.hpGrowth,
-      perIndexHp: data.sim?.perIndexHp,
-    });
+    this.endless = data.endless === true;
+    this.score = 0;
+    this.deadSincePrune = 0;
+    this.stage = this.endless
+      ? endlessStageDef()
+      : buildStage(data.stage ?? 1, {
+          withSupply: true,
+          hpGrowth: data.sim?.hpGrowth,
+          perIndexHp: data.sim?.perIndexHp,
+        });
     this.state = 'ready';
     this.views = [];
     this.popups = [];
@@ -230,7 +242,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       catchUpMinExtra: CHAIN.catchUpMinExtra,
       startDistance: CHAIN.startDistance,
     });
-    this.createSegments();
+    this.createSegments(this.chain.segments);
 
     this.layout.robots.forEach((slot, i) => {
       const img = this.add.image(slot.x, slot.y, TEX.player).setDepth(500 - i);
@@ -258,7 +270,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.createDebris();
     this.createHud();
 
-    this.surge = new Surge(surgeParamsForStage(this.stage.id, SURGE));
+    this.surge = new Surge(surgeParamsForStage(this.endless ? ENDLESS.startStage : this.stage.id, SURGE));
     this.surgeMark = this.add
       .text(0, 0, T.ui.surgeMark, {
         fontFamily: FONT,
@@ -393,9 +405,14 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     g.fillCircle(d.x, d.y, d.r);
   }
 
-  private createSegments(): void {
-    const total = this.chain.total;
-    for (const seg of this.chain.segments) {
+  /** 칸 그림·숫자의 겹침 순서: 앞 칸이 위. 무한 모드는 칸 번호가 끝없이 커지므로 작은 간격으로 */
+  private segDepth(index: number, label: boolean): number {
+    if (this.endless) return (label ? 299 : 199) - index * 1e-4;
+    return (label ? 200 : 10) + (this.chain.total - index);
+  }
+
+  private createSegments(segs: Segment[]): void {
+    for (const seg of segs) {
       const isBoss = seg.type === 'boss';
       const isHead = seg.type === 'head' || isBoss;
       const pat = this.look.pattern;
@@ -407,7 +424,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
             : seg.type === 'supply'
               ? TEX.supply
               : TEX.segment(this.look.key, pat[(seg.index - 1) % pat.length]);
-      const sprite = this.add.image(0, 0, key).setDepth(10 + (total - seg.index));
+      const sprite = this.add.image(0, 0, key).setDepth(this.segDepth(seg.index, false));
       const label = this.add
         .text(0, 0, T.formatNumber(seg.hp), {
           fontFamily: FONT,
@@ -418,7 +435,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
           strokeThickness: isHead ? 7 : 6,
         })
         .setOrigin(0.5)
-        .setDepth(200 + (total - seg.index));
+        .setDepth(this.segDepth(seg.index, true));
       const view: SegView = {
         seg,
         sprite,
@@ -513,14 +530,14 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.speedText.setText(this.speedMul === 1 ? T.ui.speed1x : T.ui.speed2x);
     spBg.setFillStyle(this.speedMul === 1 ? P.hex.button : P.hex.rarity.epic, 1);
 
-    const name = T.stageName(this.stage.id, this.stage.world, this.stage.indexInWorld, this.stage.isBoss);
+    const name = this.stageTitle();
     this.add
       .text(W / 2, 32, name, { fontFamily: FONT, fontSize: '28px', fontStyle: '800', color: P.css.hudText })
       .setOrigin(0.5)
       .setDepth(910);
 
     const bx = W / 2 - BAR_W / 2 - 20;
-    this.add.rectangle(bx, 70, BAR_W, 12, 0xffffff, 0.12).setOrigin(0, 0.5).setDepth(910);
+    const barBg = this.add.rectangle(bx, 70, BAR_W, 12, 0xffffff, 0.12).setOrigin(0, 0.5).setDepth(910);
     this.progressBar = this.add.rectangle(bx, 70, 1, 12, P.hex.panelEdge, 1).setOrigin(0, 0.5).setDepth(911);
     this.progressText = this.add
       .text(bx + BAR_W + 12, 70, '', { fontFamily: FONT, fontSize: '22px', fontStyle: '800', color: P.css.hudText })
@@ -555,6 +572,12 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       .setDepth(906)
       .setVisible(devState.showFps);
 
+    if (this.endless) {
+      // 진행률 대신 점수
+      barBg.setVisible(false);
+      this.progressBar.setVisible(false);
+      this.progressText.setPosition(W / 2, 70).setOrigin(0.5).setColor(P.css.gold);
+    }
     this.updateProgress();
     this.updateXpBar();
     this.updateWeaponIcons();
@@ -687,7 +710,31 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
         seconds: Math.round(this.now),
         level: this.xp.level,
         weapons: [...this.build.weapons],
+        score: this.score,
+        destroyed,
       };
+      return;
+    }
+    if (this.endless) {
+      let er!: NonNullable<ResultData['endless']>;
+      updateSave((sv) => {
+        const r = applyEndlessResult(sv, { score: this.score, destroyed }, now());
+        er = r.rewards;
+        return r.save;
+      });
+      submitEndlessRun();
+      const data: ResultData = {
+        stage: this.stage.id,
+        cleared: false,
+        destroyed,
+        total: destroyed,
+        seconds: Math.round(this.now),
+        level: this.xp.level,
+        weapons: [...this.build.weapons],
+        rewards: emptyRunRewards(),
+        endless: er,
+      };
+      this.time.delayedCall(DEFENSE_FX.defeatDelayMs, () => this.scene.start('Result', data));
       return;
     }
     let rewards!: ResultData['rewards'];
@@ -701,6 +748,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       rewards = r.rewards;
       return this.firstRun ? { ...r.save, tutorialDone: true } : r.save;
     });
+    submitStageRun([...this.build.weapons]);
     const data: ResultData = {
       stage: this.stage.id,
       cleared,
@@ -721,12 +769,36 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     });
   }
 
-  private restart(stage: number): void {
-    this.scene.restart({ stage });
+  /** stage를 주지 않으면 같은 판 (무한 모드면 무한 모드) */
+  private restart(stage?: number): void {
+    if (stage === undefined) this.scene.restart(this.endless ? { endless: true } : { stage: this.stage.id });
+    else this.scene.restart({ stage });
   }
 
   private goToLobby(): void {
-    this.scene.start('Lobby', { stage: this.stage.id });
+    this.scene.start('Lobby', this.endless ? {} : { stage: this.stage.id });
+  }
+
+  // ───────────────────────── 무한 모드 ─────────────────────────
+
+  /** 살아있는 칸이 줄면 꼬리 뒤에 새 칸 (지금 시간 기준 체력) */
+  private topUpEndless(): void {
+    if (this.chain.aliveCount >= ENDLESS.keepAlive) return;
+    const added = this.chain.append(endlessSegments(this.chain.nextSegmentIndex, ENDLESS.batch, this.now));
+    this.createSegments(added);
+  }
+
+  /** 부서진 칸의 그림을 지워 오래 해도 느려지지 않게 */
+  private pruneEndless(): void {
+    this.deadSincePrune = 0;
+    const dead = new Set(this.chain.prune());
+    if (dead.size === 0) return;
+    this.views = this.views.filter((v) => {
+      if (!dead.has(v.seg)) return true;
+      v.sprite.destroy();
+      v.label.destroy();
+      return false;
+    });
   }
 
   // ───────────────────────── 매 프레임 ─────────────────────────
@@ -755,12 +827,15 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.now += dt;
     const inSafeZone = this.chain.frontRatio(this.path.length) >= SURGE.safeZoneRatio;
     this.surge.update(dt, inSafeZone);
-    this.chain.update(dt, this.stage.speed * this.surge.multiplier);
+    const endlessMul = this.endless ? endlessSpeedMul(this.now) : 1;
+    this.chain.update(dt, this.stage.speed * this.surge.multiplier * endlessMul);
+    if (this.endless) this.topUpEndless();
     this.layoutSegments();
     if (this.sim) this.simMove(dt);
     for (const w of this.weapons) w.update(dt);
+    if (this.endless && this.deadSincePrune >= ENDLESS.pruneEvery) this.pruneEndless();
 
-    if (this.chain.isCleared()) {
+    if (!this.endless && this.chain.isCleared()) {
       this.endBattle(true);
     } else if (this.chain.hasBreached(this.path.length)) {
       if (devState.invincible) {
@@ -939,6 +1014,10 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     playSound(isHead ? 'bigBreak' : 'break');
     for (let i = 0; i < count; i++) this.debris[i % this.debris.length].explode(1, x, y);
     if (isHead) this.cameras.main.shake(180, 0.006);
+    if (this.endless) {
+      this.score += v.seg.maxHp;
+      this.deadSincePrune++;
+    }
     this.updateProgress();
 
     const r = addXp(this.xp, xpForSegment(v.seg.type));
@@ -1129,7 +1208,16 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.tweens.add({ targets: t, alpha: 0, delay: seconds * 1000, duration: 300, onComplete: () => t.destroy() });
   }
 
+  private stageTitle(): string {
+    if (this.endless) return T.ui.endlessName;
+    return T.stageName(this.stage.id, this.stage.world, this.stage.indexInWorld, this.stage.isBoss);
+  }
+
   private updateProgress(): void {
+    if (this.endless) {
+      this.progressText.setText(T.ui.endlessScore(T.formatNumber(this.score)));
+      return;
+    }
     this.progressText.setText(`${this.chain.progressPercent()}%`);
     this.progressBar.width = Math.max(1, (BAR_W * this.chain.destroyedCount) / this.chain.total);
   }
@@ -1251,7 +1339,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.addText(
       c,
       top + 145,
-      T.stageName(this.stage.id, this.stage.world, this.stage.indexInWorld, this.stage.isBoss),
+      this.stageTitle(),
       32,
       P.css.hudText,
     );
@@ -1268,7 +1356,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.makeDevTrigger(title, true);
     this.addText(c, top + 160, T.ui.tapToResume, 28, P.css.subText, '700');
     this.addButton(c, W / 2, top + 280, T.ui.resume, () => this.resume());
-    this.addButton(c, W / 2 - 125, top + 400, T.ui.retry, () => this.restart(this.stage.id));
+    this.addButton(c, W / 2 - 125, top + 400, T.ui.retry, () => this.restart());
     this.addButton(c, W / 2 + 125, top + 400, T.ui.lobby, () => this.goToLobby());
   }
 }

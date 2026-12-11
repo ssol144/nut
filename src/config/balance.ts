@@ -488,3 +488,39 @@ export const CLOUD_SAVE = {
   /** 저장이 바뀐 뒤 클라우드에 올리는 최소 간격 (ms) */
   minGapMs: 10_000,
 } as const;
+
+/** 무한 모드 (5-6장). 4-4 시작값: 친구들이 해본 뒤 조정 */
+export const ENDLESS = {
+  /** 이 스테이지의 기본 체력·속도·돌진으로 시작 */
+  startStage: 50,
+  /** 화면 배치(하단형, 로봇 3대)와 열차 모양은 이 스테이지 것을 쓴다 */
+  layoutStage: 49,
+  /** 칸 체력 = 시작 스테이지 기본 체력 × normalHpMul × hpGrowth^(지난 시간 / growthEverySec) */
+  normalHpMul: 3,
+  headHpMul: 8,
+  growthEverySec: 30,
+  hpGrowth: 1.15,
+  /** 속도 배수 = 1 + speedGrowth × (지난 시간 / growthEverySec), 최대 maxSpeedMul */
+  speedGrowth: 0.03,
+  maxSpeedMul: 2,
+  /** 처음 칸 수 (머리 포함) */
+  initialSegments: 60,
+  /** 살아있는 칸이 이보다 적어지면 뒤에 batch개를 이어 붙인다 */
+  keepAlive: 45,
+  batch: 20,
+  supplyEvery: 12,
+  /** 부서진 칸이 이만큼 쌓이면 정리 (메모리·속도) */
+  pruneEvery: 60,
+} as const;
+
+/** 주간 무한 모드 랭킹 보상 (8-4장): 그룹 내 1~3위, 그 밖 참가자 */
+export const WEEKLY_REWARD = {
+  rankNuts: [150, 100, 70],
+  participationNuts: 30,
+} as const;
+
+/** 랭킹 (12-3, 12-6장) */
+export const RANKING = {
+  /** 랭킹을 다시 읽기 전 최소 간격 (ms) */
+  cacheMs: 60_000,
+} as const;

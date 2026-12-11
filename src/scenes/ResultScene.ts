@@ -1,13 +1,16 @@
 /**
  * 결과 화면 (4장). 클리어/실패, 생존 기록, 받은 보상, 다시 하기·다음 스테이지·로비로.
- * 기록 복사: 결과를 한 줄 문구로 클립보드에 (14장). 그룹 순위 변화는 4단계(온라인).
+ * 기록 복사: 결과를 한 줄 문구로 클립보드에 (14장). 그룹에 있으면 순위 변화도 보여준다 (12-3장).
+ * 무한 모드 판은 점수·최고 기록을 따로 보여준다.
  */
 import Phaser from 'phaser';
 import { REWARDS, SCREEN, STAGE_FORMULA } from '../config/balance';
 import { buildStage } from '../config/stages';
 import type { WeaponId } from '../config/weapons';
+import type { EndlessRewards } from '../core/endless';
 import type { RunRewards } from '../core/progression';
 import { maxPlayableStage } from '../core/save';
+import { isRankingAvailable, pendingRankChange } from '../online/leaderboard';
 import { getSave } from '../platform/storage';
 import { theme, TEX } from '../themes';
 import { ensureWorldTextures } from './BootScene';
@@ -29,10 +32,13 @@ export interface ResultData {
   level: number;
   weapons: WeaponId[];
   rewards: RunRewards;
+  /** 무한 모드 판이면 */
+  endless?: EndlessRewards;
 }
 
 export class ResultScene extends Phaser.Scene {
   private d!: ResultData;
+  private rank = 0;
 
   constructor() {
     super('Result');
@@ -40,9 +46,29 @@ export class ResultScene extends Phaser.Scene {
 
   init(data: ResultData): void {
     this.d = data;
+    this.rank = 0;
+  }
+
+  /** 그룹 순위 변화 (온라인, 그룹에 있을 때만). 판을 올린 결과를 기다렸다가 보여준다 */
+  private showRankChange(y: number): void {
+    if (!isRankingAvailable()) return;
+    const t = makeText(this, W / 2, y, T.result.rankLoading, 26, P.css.subText, '800', false);
+    void pendingRankChange().then((rc) => {
+      if (!t.active) return;
+      if (!rc || rc.after <= 0) {
+        t.destroy();
+        return;
+      }
+      this.rank = rc.after;
+      t.setText(T.result.rankChange(rc.before, rc.after)).setColor(rc.before === 0 || rc.after < rc.before ? P.css.good : P.css.gold);
+    });
   }
 
   create(): void {
+    if (this.d.endless) {
+      this.createEndless(this.d.endless);
+      return;
+    }
     const d = this.d;
     const r = d.rewards;
     const stage = buildStage(d.stage);
@@ -128,6 +154,8 @@ export class ResultScene extends Phaser.Scene {
       this.add.image(x, by, TEX.icon(w)).setScale(0.85);
     });
 
+    this.showRankChange(975);
+
     // 버튼
     const canNext = d.cleared && d.stage < MAX_STAGE && d.stage + 1 <= maxPlayableStage(getSave());
     const by2 = 1030;
@@ -154,6 +182,7 @@ export class ResultScene extends Phaser.Scene {
       d.cleared,
       d.rewards.percent,
       d.weapons.map((w) => T.weaponNames[w] ?? w),
+      this.rank || undefined,
     );
     try {
       if (!navigator.clipboard?.writeText) throw new Error('no clipboard');
@@ -166,5 +195,57 @@ export class ResultScene extends Phaser.Scene {
 
   private go(scene: 'Battle' | 'Lobby', stage: number): void {
     this.scene.start(scene, { stage });
+  }
+
+  /** 무한 모드 결과: 점수, 역대·이번 주 최고, 그룹 순위 */
+  private createEndless(e: EndlessRewards): void {
+    const d = this.d;
+    ensureWorldTextures(this, 5);
+    this.add.image(0, 0, TEX.background(5)).setOrigin(0, 0);
+    this.add.rectangle(0, 0, W, H, P.hex.overlay, 0.55).setOrigin(0, 0);
+    this.add.rectangle(W / 2, H / 2, 620, 1080, P.hex.panel, 0.96).setStrokeStyle(4, P.hex.panelEdge, 0.7);
+    makeText(this, W / 2, 190, T.result.endlessTitle, 56, P.css.title, '900');
+    makeText(this, W / 2, 330, T.ui.endlessScore(T.formatNumber(e.score)), 64, P.css.gold, '900');
+    if (e.newBest || e.newWeekBest) {
+      const nb = makeText(this, W / 2 + 220, 280, T.result.newBest, 22, P.css.gold, '900', true).setAngle(12);
+      this.tweens.add({ targets: nb, scale: 1.15, duration: 500, yoyo: true, repeat: -1 });
+    }
+    makeText(this, W / 2, 420, T.result.endlessWeekBest(T.formatNumber(e.weekBest)), 30, P.css.title, '800', false);
+    makeText(this, W / 2, 470, T.result.endlessBest(T.formatNumber(Math.max(e.prevBest, e.score))), 26, P.css.subText, '800', false);
+    makeText(this, W / 2, 530, T.result.endlessStats(d.destroyed, d.seconds, d.level), 24, P.css.subText, '700', false);
+
+    makeText(this, W / 2, 640, T.result.build, 22, P.css.subText, '800');
+    d.weapons.forEach((w, i) => {
+      const x = W / 2 + (i - (d.weapons.length - 1) / 2) * 88;
+      this.add.circle(x, 700, 36, P.hex.button, 1).setStrokeStyle(3, P.hex.buttonEdge, 0.6);
+      this.add.image(x, 700, TEX.icon(w)).setScale(0.85);
+    });
+    this.showRankChange(820);
+
+    makeButton(this, W / 2, 1030, T.ui.retry, () => this.scene.start('Battle', { endless: true }), {
+      w: 520,
+      fill: P.hex.rarity.epic,
+      edge: 0xffffff,
+    });
+    makeButton(this, W / 2 - 140, 1135, T.ui.lobby, () => this.scene.start('Lobby', {}), { w: 250 });
+    makeButton(this, W / 2 + 140, 1135, T.result.copy, () => void this.copyText(this.endlessShare(e)), { w: 250 });
+  }
+
+  private endlessShare(e: EndlessRewards): string {
+    return T.result.shareEndless(
+      T.formatNumber(e.score),
+      this.d.weapons.map((w) => T.weaponNames[w] ?? w),
+      this.rank || undefined,
+    );
+  }
+
+  private async copyText(text: string): Promise<void> {
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('no clipboard');
+      await navigator.clipboard.writeText(text);
+      toast(this, T.result.copied);
+    } catch {
+      await showTextDialog({ title: T.settings.copyManual, value: text, readOnly: true, okLabel: T.settings.close });
+    }
   }
 }

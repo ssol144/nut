@@ -5,7 +5,9 @@
 import Phaser from 'phaser';
 import { REWARDS, SCREEN, STAGE_FORMULA } from '../config/balance';
 import { buildStage } from '../config/stages';
+import { isEndlessUnlocked } from '../core/endless';
 import { maxPlayableStage, stageRecord, type SaveData } from '../core/save';
+import { claimWeeklyReward, syncMyBoardEntries } from '../online/leaderboard';
 import { getSave } from '../platform/storage';
 import { theme, TEX } from '../themes';
 import { ensureWorldTextures } from './BootScene';
@@ -58,15 +60,46 @@ export class LobbyScene extends Phaser.Scene {
     this.worldLayer = this.add.container(0, 0);
     this.stageLayer = this.add.container(0, 0);
     this.selectedText = makeText(this, W / 2, 1000, '', 28, P.css.hudText, '800');
-    makeButton(this, W / 2, 1075, T.lobby.startBattle, () => this.startBattle(), {
-      w: 420,
+    makeButton(this, 236, 1075, T.lobby.startBattle, () => this.startBattle(), {
+      w: 400,
       h: 100,
       size: 40,
       fill: P.hex.rarity.epic,
       edge: 0xffffff,
     });
+    this.endlessButton();
     createTabBar(this, 'battle');
     this.refresh();
+    // 온라인: 내 랭킹 항목 맞추기, 지난주 무한 모드 보상 (12-3장)
+    void syncMyBoardEntries();
+    void claimWeeklyReward().then((r) => {
+      if (!r || !this.scene.isActive()) return;
+      this.topBar.refresh();
+      toast(this, T.lobby.weeklyReward(r.rank, r.nuts), 640);
+    });
+  }
+
+  /** 무한 모드 입구 (5-6장). 50스테이지 클리어 전에는 잠김 */
+  private endlessButton(): void {
+    const s = getSave();
+    const open = isEndlessUnlocked(s);
+    const x = 588;
+    const y = 1075;
+    const best = s.endless.bestScore;
+    const btn = makeButton(this, x, y, '', () => {
+      if (!open) {
+        toast(this, T.lobby.endlessLocked);
+        return;
+      }
+      this.scene.start('Battle', { endless: true });
+    }, { w: 236, h: 100, fill: open ? P.hex.danger : P.hex.panel, edge: open ? 0xffffff : P.hex.buttonEdge });
+    btn.add(makeText(this, 0, open ? -18 : 0, T.lobby.endless, 30, open ? P.css.title : P.css.subText, '900', false));
+    if (open) {
+      btn.add(makeText(this, 0, 22, T.lobby.endlessBest(T.formatNumber(best)), 22, P.css.gold, '800', false));
+    } else {
+      btn.add(this.add.image(96, -30, TEX.icon('lock')).setScale(0.5).setAlpha(0.8));
+      btn.setAlpha(0.8);
+    }
   }
 
   private refresh(): void {

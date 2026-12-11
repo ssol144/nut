@@ -21,6 +21,23 @@ service cloud.firestore {
     function isMember(gid) {
       return signedIn() && me() in groupDoc(gid).data.memberUids;
     }
+    function myNick(n) {
+      return n is string && n == get(/databases/$(database)/documents/users/$(me())).data.nickname;
+    }
+    function validStageEntry(board, d) {
+      return board == 'stageBoard'
+        && d.keys().hasOnly(['nickname', 'clearedStage', 'bestPercent', 'weapons', 'achievedAt'])
+        && d.clearedStage is int && d.clearedStage >= 0 && d.clearedStage <= 50
+        && d.bestPercent is number && d.bestPercent >= 0 && d.bestPercent <= 100
+        && d.weapons is list && d.weapons.size() <= 4
+        && d.achievedAt is number;
+    }
+    function validEndlessEntry(board, d) {
+      return board.matches('endless_[0-9]{4}-W[0-9]{2}')
+        && d.keys().hasOnly(['nickname', 'score', 'updatedAt'])
+        && d.score is number && d.score >= 0
+        && d.updatedAt is number;
+    }
 
     // 닉네임이 전체 닉네임 목록에 내 이름으로 등록돼 있는지 (같은 트랜잭션 결과 기준)
     function ownsNick(n) {
@@ -109,10 +126,13 @@ service cloud.firestore {
 
       allow delete: if false;
 
-      // 랭킹 등 그룹 안 기록 (4-4): 멤버만 읽고, 문서 id가 내 uid인 것만 쓴다
+      // 랭킹 (4-4): 멤버만 읽고, 문서 id가 내 uid인 것만 쓴다. 닉네임은 내 프로필과 같아야 함
+      //   stageBoard/{uid}             clearedStage 0~50, bestPercent 0~100, weapons 최대 4개
+      //   endless_{2026-W51}/{uid}     score 0 이상
       match /{board}/{uid} {
         allow read: if isMember(gid);
-        allow create, update: if isMember(gid) && uid == me();
+        allow create, update: if isMember(gid) && uid == me() && myNick(request.resource.data.nickname)
+          && (validStageEntry(board, request.resource.data) || validEndlessEntry(board, request.resource.data));
         allow delete: if false;
       }
     }
