@@ -442,9 +442,9 @@ export const SKILL_CARD = {
   coinsPerLevel: 100,
 } as const;
 
-/** 판 안 카드 새로고침 가격 (황금 너트). 마지막 값이 이후 계속 */
+/** 판 안 카드 새로고침 가격 (황금 너트). 0 = 무료, 마지막 값이 이후 계속 (5-2 뒤 사용자 결정: 처음 2회 무료) */
 export const REFRESH = {
-  prices: [10, 20, 40],
+  prices: [0, 0, 10, 20, 40],
 } as const;
 
 /** 부활 (8-2장) */

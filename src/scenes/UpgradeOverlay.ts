@@ -151,9 +151,14 @@ export function showUpgradeOverlay(scene: Phaser.Scene, o: UpgradeOverlayOptions
       { w: 320, h: 80, size: 28, fill: ok ? P.hex.button : P.hex.panel },
     );
     const style = { fontFamily: FONT, fontSize: '28px', fontStyle: '800', color: P.css.title };
-    btn.add(scene.add.text(-30, 0, T.ui.refresh, style).setOrigin(0.5));
-    btn.add(scene.add.image(62, 0, TEX.icon('goldNut')).setScale(0.45));
-    btn.add(scene.add.text(84, 0, T.formatNumber(r.price), { ...style, color: P.css.gold }).setOrigin(0, 0.5));
+    if (r.price === 0) {
+      btn.add(scene.add.text(-50, 0, T.ui.refresh, style).setOrigin(0.5));
+      btn.add(scene.add.text(62, 0, T.ui.free, { ...style, color: P.css.gold }).setOrigin(0.5));
+    } else {
+      btn.add(scene.add.text(-30, 0, T.ui.refresh, style).setOrigin(0.5));
+      btn.add(scene.add.image(62, 0, TEX.icon('goldNut')).setScale(0.45));
+      btn.add(scene.add.text(84, 0, T.formatNumber(r.price), { ...style, color: P.css.gold }).setOrigin(0, 0.5));
+    }
     btn.setAlpha(ok ? 1 : 0.6);
     c.add(btn);
     c.add(

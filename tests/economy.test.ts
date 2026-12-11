@@ -48,7 +48,7 @@ describe('스킬 카드', () => {
 
 describe('새로고침 가격', () => {
   it('10 → 20 → 40 → 이후 40', () => {
-    expect([0, 1, 2, 3, 9].map(refreshPrice)).toEqual([10, 20, 40, 40, 40]);
+    expect([0, 1, 2, 3, 4, 5, 9].map(refreshPrice)).toEqual([0, 0, 10, 20, 40, 40, 40]);
     expect(REFRESH.prices.at(-1)).toBe(40);
   });
 });

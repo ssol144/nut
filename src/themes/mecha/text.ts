@@ -129,6 +129,7 @@ export const text: ThemeText = {
     lobby: '로비로',
     invincible: '무적',
     refresh: '새로고침',
+    free: '무료',
     reviveTitle: '부활하시겠습니까?',
     owned: '보유',
     revived: '부활!',

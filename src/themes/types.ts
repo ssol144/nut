@@ -103,6 +103,7 @@ export interface ThemeText {
     lobby: string;
     invincible: string;
     refresh: string;
+    free: string;
     reviveTitle: string;
     owned: string;
     revived: string;
