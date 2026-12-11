@@ -28,5 +28,6 @@ export const mechaTheme: Theme = {
   sounds,
   drawAppIconBackground: appIcon.drawAppIconBackground,
   drawAppIconForeground: appIcon.drawAppIconForeground,
-  appIconBg: appIcon.APP_ICON_BG,
+  appIconBg: appIcon.appIconBg,
+  appIconVariants: appIcon.APP_ICON_VARIANTS.length,
 };

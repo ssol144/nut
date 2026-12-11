@@ -37,21 +37,31 @@ function outlinePts(x: number, y: number, len: number, wid: number, rot: number,
  * 해바라기씨 하나. (x, y) 중심, len 길이, rot 방향(뾰족한 끝이 rot+π 쪽).
  * outline > 0 이면 그 두께로 테두리를 먼저 깐다.
  */
-export function drawSeed(g: G, x: number, y: number, len: number, rot: number, outline = len * 0.07, bitten = false): void {
+export function drawSeed(
+  g: G,
+  x: number,
+  y: number,
+  len: number,
+  rot: number,
+  outline = len * 0.07,
+  bitten = false,
+  colors: Partial<Record<keyof typeof SEED, number>> = {},
+): void {
+  const S = { ...SEED, ...colors };
   const wid = len * 0.58;
   const c = Math.cos(rot);
   const s = Math.sin(rot);
   const at = (u: number, v: number) => ({ x: x + u * c - v * s, y: y + u * s + v * c });
 
   if (outline > 0) {
-    g.fillStyle(SEED.outline, 1);
+    g.fillStyle(S.outline, 1);
     g.fillPoints(outlinePts(x, y, len, wid, rot, outline), true);
   }
-  g.fillStyle(SEED.shell, 1);
+  g.fillStyle(S.shell, 1);
   g.fillPoints(outlinePts(x, y, len, wid, rot), true);
 
   // 흰 줄무늬 (길이 방향 2줄)
-  g.lineStyle(Math.max(1, len * 0.045), SEED.stripe, 0.95);
+  g.lineStyle(Math.max(1, len * 0.045), S.stripe, 0.95);
   for (const k of [-0.5, 0.5]) {
     g.beginPath();
     let first = true;
@@ -72,7 +82,7 @@ export function drawSeed(g: G, x: number, y: number, len: number, rot: number, o
   // 깨문 자리: 뾰족한 끝이 갈라져 속살이 보임
   if (bitten) {
     const k1 = at(-len * 0.36, 0);
-    g.fillStyle(SEED.kernel, 1);
+    g.fillStyle(S.kernel, 1);
     g.fillEllipse(k1.x, k1.y, len * 0.16, len * 0.16);
   }
 }

@@ -15,18 +15,21 @@ export class AppIconScene extends Phaser.Scene {
   }
 
   create(): void {
+    // #appicon=2 처럼 번호를 붙이면 그 시안 (없으면 확정 시안)
+    const m = /^#appicon=(\d+)$/.exec(window.location.hash);
+    const variant = m ? Number(m[1]) : undefined;
     const bg = this.add.graphics();
-    theme.drawAppIconBackground(bg, SIZE);
+    theme.drawAppIconBackground(bg, SIZE, variant);
     bg.generateTexture('appicon-bg', SIZE, SIZE);
     bg.destroy();
     const fg = this.add.graphics();
-    theme.drawAppIconForeground(fg, SIZE);
+    theme.drawAppIconForeground(fg, SIZE, variant);
     fg.generateTexture('appicon-fg', SIZE, SIZE);
     fg.destroy();
 
     (window as unknown as { __appIcon: unknown }).__appIcon = {
       size: SIZE,
-      bgColor: theme.appIconBg,
+      bgColor: theme.appIconBg(variant),
       bg: this.textures.getBase64('appicon-bg'),
       fg: this.textures.getBase64('appicon-fg'),
     };
@@ -38,7 +41,7 @@ export class AppIconScene extends Phaser.Scene {
     this.add.image(x, y, 'appicon-bg').setScale(s);
     this.add.image(x, y, 'appicon-fg').setScale(s);
     const mask = this.make.graphics({}, false).fillCircle(x, y, (SIZE * s * 0.92) / 2);
-    this.cameras.main.setBackgroundColor(theme.appIconBg);
+    this.cameras.main.setBackgroundColor(theme.appIconBg(variant));
     this.children.list.forEach((o) => (o as Phaser.GameObjects.Image).setMask(mask.createGeometryMask()));
   }
 }

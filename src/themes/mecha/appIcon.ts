@@ -1,15 +1,58 @@
 /**
- * 앱 아이콘·시작 화면 그림 (5-3). 볼 빵빵한 햄스터가 해바라기씨를 들고 먹는 모습.
+ * 앱 아이콘·시작 화면 그림 (5-3). 통통한 햄스터가 해바라기씨를 두 앞발로 들고 오물오물 먹는 모습.
+ * 파스텔 색, 얇은 갈색 테두리, 작은 점 눈, 볼터치, 흰 배.
  * 안드로이드 적응형 아이콘 규격(108 단위 정사각형, 가운데 지름 66 원 안이 안전 영역)으로 그리고 size에 맞춰 늘린다.
- * PNG로 내보내는 일은 scripts/make-app-icons.mjs 가 한다.
+ * PNG로 내보내는 일은 scripts/make-app-icons.mjs 가 한다. 시안 번호는 개발용 #appicon=번호.
  */
 import type { G } from '../types';
-import { drawSeed, SEED } from './seed';
+import { drawSeed } from './seed';
 
 const U = 108;
 
-/** 시작 화면·아이콘 바탕색 (CSS) */
-export const APP_ICON_BG = '#262a5e';
+interface Variant {
+  /** 배경: 파스텔 단색 + 바닥 그림자 / 우주 */
+  bg: { kind: 'pastel'; color: number; shadow: number } | { kind: 'space' };
+  fur: number;
+  furDark: number;
+  belly: number;
+  /** 이마 줄무늬 */
+  stripes: boolean;
+  /** 눈: 점 눈 / 행복하게 감은 눈 */
+  eyes: 'dot' | 'happy';
+  /** 볼 주머니에 씨앗을 넣어 빵빵 */
+  stuffed: boolean;
+}
+
+const LINE = 0x6b4630;
+const PINK = 0xf4a3a0;
+
+export const APP_ICON_VARIANTS: Variant[] = [
+  // 1. 베이지 햄스터 + 크림색 배경
+  { bg: { kind: 'pastel', color: 0xfbe6b8, shadow: 0xf2c99a }, fur: 0xe9cf9e, furDark: 0xc9a46e, belly: 0xffffff, stripes: true, eyes: 'dot', stuffed: false },
+  // 2. 귤색 햄스터 + 줄무늬 + 복숭아색 배경
+  { bg: { kind: 'pastel', color: 0xffe0cc, shadow: 0xf5c2a6 }, fur: 0xf5c27e, furDark: 0xe39a52, belly: 0xfffaf0, stripes: true, eyes: 'dot', stuffed: false },
+  // 3. 볼 빵빵, 눈 감고 냠냠 + 민트 배경
+  { bg: { kind: 'pastel', color: 0xd9f1e4, shadow: 0xb7dfc9 }, fur: 0xf0c48a, furDark: 0xd99b5a, belly: 0xffffff, stripes: false, eyes: 'happy', stuffed: true },
+  // 4. 2번 햄스터 + 게임과 같은 우주 배경
+  { bg: { kind: 'space' }, fur: 0xf5c27e, furDark: 0xe39a52, belly: 0xfffaf0, stripes: true, eyes: 'dot', stuffed: false },
+];
+
+/** 확정 시안 (APP_ICON_VARIANTS 번호, 1부터) */
+export const APP_ICON_DEFAULT = 1;
+
+function variantOf(n?: number): Variant {
+  return APP_ICON_VARIANTS[(n ?? APP_ICON_DEFAULT) - 1] ?? APP_ICON_VARIANTS[0];
+}
+
+function hexCss(c: number): string {
+  return `#${c.toString(16).padStart(6, '0')}`;
+}
+
+/** 시작 화면 바탕색 (CSS) */
+export function appIconBg(n?: number): string {
+  const v = variantOf(n);
+  return v.bg.kind === 'pastel' ? hexCss(v.bg.color) : '#262a5e';
+}
 
 /** 시드 고정 난수 (별 위치가 매번 같도록) */
 function rng(seed: number): () => number {
@@ -28,155 +71,182 @@ function lerpColor(a: number, b: number, t: number): number {
   return (ch(16) << 16) | (ch(8) << 8) | ch(0);
 }
 
-/** 배경: 보랏빛 우주 하늘 + 반짝이는 별 + 뒤에서 비추는 따뜻한 달빛 */
-export function drawAppIconBackground(g: G, size: number): void {
+export function drawAppIconBackground(g: G, size: number, n?: number): void {
+  const v = variantOf(n);
   const k = size / U;
+  if (v.bg.kind === 'pastel') {
+    g.fillStyle(v.bg.color, 1);
+    g.fillRect(0, 0, size, size);
+    // 작은 씨앗 무늬 (아주 옅게)
+    const r = rng(5);
+    for (let i = 0; i < 14; i++) {
+      const x = 8 + r() * 92;
+      const y = 8 + r() * 92;
+      if (Math.hypot(x - 54, y - 56) < 36) continue;
+      g.fillStyle(v.bg.shadow, 0.55);
+      g.fillEllipse(x * k, y * k, 3.2 * k, 2 * k);
+    }
+    return;
+  }
   const bands = 64;
   for (let i = 0; i < bands; i++) {
     g.fillStyle(lerpColor(0x3a3f8f, 0x171b3d, i / (bands - 1)), 1);
     g.fillRect(0, (size * i) / bands, size, size / bands + 1);
   }
-  // 달빛 (햄스터 뒤 둥근 후광)
   for (let i = 8; i >= 1; i--) {
-    g.fillStyle(0xffe6a0, 0.045);
-    g.fillCircle(54 * k, 50 * k, (16 + i * 4.2) * k);
+    g.fillStyle(0xffe6a0, 0.04);
+    g.fillCircle(54 * k, 54 * k, (16 + i * 4.2) * k);
   }
-  g.fillStyle(0xfff3cf, 0.16);
-  g.fillCircle(54 * k, 50 * k, 30 * k);
-  // 작은 별
   const r = rng(11);
   for (let i = 0; i < 46; i++) {
-    const x = r() * U;
-    const y = r() * U;
     g.fillStyle(0xffffff, 0.3 + r() * 0.5);
-    g.fillCircle(x * k, y * k, (0.3 + r() * 0.5) * k);
+    g.fillCircle(r() * size, r() * size, (0.3 + r() * 0.5) * k);
   }
-  // 반짝이 (네 갈래 별)
-  const sparkle = (x: number, y: number, s: number) => {
-    g.fillStyle(0xfff6d8, 0.95);
-    g.fillPoints(
-      [
-        { x: x * k, y: (y - s) * k },
-        { x: (x + s * 0.25) * k, y: (y - s * 0.25) * k },
-        { x: (x + s) * k, y: y * k },
-        { x: (x + s * 0.25) * k, y: (y + s * 0.25) * k },
-        { x: x * k, y: (y + s) * k },
-        { x: (x - s * 0.25) * k, y: (y + s * 0.25) * k },
-        { x: (x - s) * k, y: y * k },
-        { x: (x - s * 0.25) * k, y: (y - s * 0.25) * k },
-      ],
-      true,
-    );
-  };
-  sparkle(24, 30, 3.2);
-  sparkle(85, 26, 2.4);
-  sparkle(84, 80, 2.8);
-  sparkle(22, 76, 1.8);
 }
 
-/** 앞 그림: 볼 빵빵한 햄스터가 두 앞발로 해바라기씨를 들고 오물오물 */
-export function drawAppIconForeground(g: G, size: number): void {
+/** 앞 그림: 통통한 햄스터가 해바라기씨를 들고 먹음 */
+export function drawAppIconForeground(g: G, size: number, n?: number): void {
+  const v = variantOf(n);
   const k = size / U;
-  const circle = (x: number, y: number, r: number) => g.fillCircle(x * k, y * k, r * k);
-  const ellipse = (x: number, y: number, w: number, h: number) => g.fillEllipse(x * k, y * k, w * k, h * k);
-  const OL = 0x5b3a26; // 부드러운 갈색 테두리
-  const FUR = 0xf6ad5f;
-  const FUR_DARK = 0xe08f43;
-  const CREAM = 0xfff4e2;
-  const PINK = 0xff9fb4;
-  const o = 1.7; // 테두리 두께
-  // 원형으로 잘려도 귀까지 보이게 가운데 기준 80%로 그림
-  const shrink = 0.8;
+  const C = (x: number, y: number, r: number) => g.fillCircle(x * k, y * k, r * k);
+  const E = (x: number, y: number, w: number, h: number) => g.fillEllipse(x * k, y * k, w * k, h * k);
+  const o = 1.25; // 테두리 두께
+  /** 호를 짧은 직선으로 이어 그림 */
+  const arcLine = (cx: number, cy: number, r: number, a0: number, a1: number) => {
+    g.beginPath();
+    for (let i = 0; i <= 16; i++) {
+      const a = a0 + ((a1 - a0) * i) / 16;
+      const x = (cx + Math.cos(a) * r) * k;
+      const y = (cy + Math.sin(a) * r) * k;
+      if (i === 0) g.moveTo(x, y);
+      else g.lineTo(x, y);
+    }
+    g.strokePath();
+  };
+
+  // 원형으로 잘려도 다 보이게 가운데 기준으로 줄여 그림
+  const shrink = 0.76;
   g.save();
-  g.translateCanvas(54 * k * (1 - shrink), 56 * k * (1 - shrink));
+  g.translateCanvas(54 * k * (1 - shrink), 57 * k * (1 - shrink));
   g.scaleCanvas(shrink, shrink);
 
-  // ── 몸 (아래로 이어짐) ──
-  g.fillStyle(OL, 1);
-  ellipse(54, 86, 52 + o * 2, 30 + o * 2);
-  g.fillStyle(FUR, 1);
-  ellipse(54, 86, 52, 30);
-  g.fillStyle(CREAM, 1);
-  ellipse(54, 88, 30, 20);
-
-  // ── 귀 ──
-  for (const ex of [38, 70]) {
-    g.fillStyle(OL, 1);
-    circle(ex, 34, 7 + o);
-    g.fillStyle(FUR, 1);
-    circle(ex, 34, 7);
-    g.fillStyle(PINK, 1);
-    circle(ex, 34.6, 4.2);
+  // 바닥 그림자
+  if (v.bg.kind === 'pastel') {
+    g.fillStyle(v.bg.shadow, 1);
+    E(54, 92, 64, 10);
+  } else {
+    g.fillStyle(0x000000, 0.25);
+    E(54, 92, 60, 9);
   }
 
-  // ── 머리 (넓적하고 동글) ──
-  g.fillStyle(OL, 1);
-  ellipse(54, 54, 58 + o * 2, 48 + o * 2);
-  // 빵빵한 볼 테두리
-  circle(33, 62, 11.5 + o);
-  circle(75, 62, 11.5 + o);
-  g.fillStyle(FUR, 1);
-  ellipse(54, 54, 58, 48);
-  circle(33, 62, 11.5);
-  circle(75, 62, 11.5);
-  // 정수리 무늬
-  g.fillStyle(FUR_DARK, 1);
-  ellipse(54, 35.5, 10, 9);
-  g.fillStyle(FUR, 1);
-  ellipse(54, 38.5, 12, 6);
-  // 얼굴 아래 크림색 + 볼
-  g.fillStyle(CREAM, 1);
-  ellipse(54, 65, 40, 22);
-  circle(34, 63, 10);
-  circle(74, 63, 10);
+  // ── 실루엣 (몸 + 머리 + 볼). grow만큼 키워 그리면 테두리 ──
+  const cheekR = v.stuffed ? 12 : 9;
+  const cheekX = v.stuffed ? 18.5 : 17;
+  const shapes = (grow: number) => {
+    E(54, 66, 64 + grow * 2, 50 + grow * 2); // 몸
+    E(54, 46, 54 + grow * 2, 42 + grow * 2); // 머리
+    C(54 - cheekX, 54, cheekR + grow); // 볼
+    C(54 + cheekX, 54, cheekR + grow);
+  };
+  g.fillStyle(LINE, 1);
+  C(36, 29, 6.6 + o);
+  C(72, 29, 6.6 + o);
+  E(42, 89.5, 11 + o * 2, 6 + o * 2);
+  E(66, 89.5, 11 + o * 2, 6 + o * 2);
+  shapes(o);
 
-  // ── 눈 (크고 반짝) ──
-  for (const ex of [43, 65]) {
-    g.fillStyle(0x24161a, 1);
-    ellipse(ex, 51, 10, 11);
-    g.fillStyle(0x5a3b45, 1);
-    ellipse(ex, 53.5, 7, 4.5);
+  // ── 귀 ──
+  g.fillStyle(v.fur, 1);
+  C(36, 29, 6.6);
+  C(72, 29, 6.6);
+  g.fillStyle(PINK, 1);
+  C(36.3, 29.8, 3.8);
+  C(71.7, 29.8, 3.8);
+
+  // ── 발 ──
+  g.fillStyle(0xf7c9b6, 1);
+  E(42, 89.5, 11, 6);
+  E(66, 89.5, 11, 6);
+
+  // ── 털 ──
+  g.fillStyle(v.fur, 1);
+  shapes(0);
+
+  // 이마 줄무늬
+  if (v.stripes) {
+    g.fillStyle(v.furDark, 1);
+    g.fillTriangle(51 * k, 26 * k, 57 * k, 26 * k, 54 * k, 37 * k);
+    g.fillTriangle(44 * k, 27.5 * k, 48 * k, 27 * k, 47.5 * k, 34 * k);
+    g.fillTriangle(60 * k, 27 * k, 64 * k, 27.5 * k, 60.5 * k, 34 * k);
+  }
+
+  // ── 흰 배 + 흰 입가 ──
+  g.fillStyle(v.belly, 1);
+  E(54, 72, 40, 36);
+  E(54, 55, 30, 16);
+  C(54 - cheekX + 1, 56, cheekR - 2);
+  C(54 + cheekX - 1, 56, cheekR - 2);
+
+  // ── 눈 ──
+  if (v.eyes === 'dot') {
+    g.fillStyle(0x3a2519, 1);
+    C(43.5, 45, 3.1);
+    C(64.5, 45, 3.1);
     g.fillStyle(0xffffff, 1);
-    circle(ex + 1.9, 48.6, 2.4);
-    circle(ex - 2, 54, 1.1);
+    C(44.6, 43.8, 1.1);
+    C(65.6, 43.8, 1.1);
+  } else {
+    // 행복하게 감은 눈 (∩)
+    g.lineStyle(1.6 * k, 0x3a2519, 1);
+    for (const ex of [43.5, 64.5]) arcLine(ex, 47, 3.4, Math.PI * 1.08, Math.PI * 1.92);
   }
 
   // ── 볼터치 ──
-  g.fillStyle(PINK, 0.6);
-  ellipse(33, 60, 9, 5.5);
-  ellipse(75, 60, 9, 5.5);
+  g.fillStyle(PINK, v.stuffed ? 0.75 : 0.6);
+  E(36.5, 51.5, 7.5, 4.2);
+  E(71.5, 51.5, 7.5, 4.2);
 
-  // ── 코와 입 (ω) ──
-  g.fillStyle(PINK, 1);
-  ellipse(54, 57.5, 4.6, 3.2);
-  g.lineStyle(1.1 * k, OL, 1);
-  g.beginPath();
-  g.arc(52 * k, 60 * k, 2 * k, 0.15, Math.PI - 0.15, false);
-  g.strokePath();
-  g.beginPath();
-  g.arc(56 * k, 60 * k, 2 * k, 0.15, Math.PI - 0.15, false);
-  g.strokePath();
+  // ── 코 ──
+  g.fillStyle(0xe98f8c, 1);
+  g.fillTriangle(52 * k, 49.6 * k, 56 * k, 49.6 * k, 54 * k, 52 * k);
 
-  // ── 해바라기씨 (뾰족한 끝을 입에 물고 있음) ──
-  drawSeed(g, 54 * k, 71 * k, 26 * k, Math.PI / 2 + 0.18, 1.6 * k, true);
+  // ── 해바라기씨 (입에 대고 오물오물) ──
+  const seedColors = { outline: LINE, shell: 0x4b4250, stripe: 0xf4eee2, kernel: 0xfbe8c0 };
+  drawSeed(g, 54 * k, 60.5 * k, 15 * k, Math.PI / 2, 1.1 * k, true, seedColors);
 
   // ── 앞발 (씨앗 양옆을 꼭 잡음) ──
-  for (const [px, py] of [
-    [47.5, 74],
-    [60.5, 71.5],
-  ] as const) {
-    g.fillStyle(OL, 1);
-    ellipse(px, py, 7.4 + o * 2, 6.4 + o * 2);
-    g.fillStyle(FUR, 1);
-    ellipse(px, py, 7.4, 6.4);
-    g.fillStyle(PINK, 0.9);
-    ellipse(px, py + 0.8, 3.4, 2.4);
+  for (const px of [47.3, 60.7]) {
+    g.fillStyle(LINE, 1);
+    E(px, 62, 7 + o * 2, 6 + o * 2);
+    g.fillStyle(0xf7c9b6, 1);
+    E(px, 62, 7, 6);
   }
+  // 팔 (배 옆 곡선)
+  g.lineStyle(1.1 * k, LINE, 0.8);
+  arcLine(41, 60, 10, Math.PI * 0.35, Math.PI * 0.85);
+  arcLine(67, 60, 10, Math.PI * 0.15, Math.PI * 0.65);
+  // 입 (ω, 씨앗 아래로 살짝)
 
-  // ── 껍질 부스러기 ──
-  g.fillStyle(SEED.shell, 1);
-  g.fillTriangle(78 * k, 76 * k, 81 * k, 74 * k, 80.5 * k, 78 * k);
-  g.fillStyle(SEED.stripe, 1);
-  g.fillTriangle(28 * k, 78 * k, 30.5 * k, 76.5 * k, 30 * k, 79.8 * k);
+  // ── 냠냠 표시 (오물오물) ──
+  if (v.stuffed) {
+    g.lineStyle(1.3 * k, LINE, 0.85);
+    for (const [x1, y1, x2, y2] of [
+      [25, 46, 21, 44],
+      [24, 51, 19.5, 51],
+      [83, 46, 87, 44],
+      [84, 51, 88.5, 51],
+    ]) {
+      g.beginPath();
+      g.moveTo(x1 * k, y1 * k);
+      g.lineTo(x2 * k, y2 * k);
+      g.strokePath();
+    }
+  }
+  // 껍질 부스러기
+  g.fillStyle(0x4b4250, 1);
+  g.fillTriangle(71 * k, 70 * k, 73.5 * k, 68.5 * k, 73 * k, 71.8 * k);
+  g.fillStyle(0xf4eee2, 1);
+  g.fillTriangle(35 * k, 73 * k, 37.2 * k, 71.8 * k, 36.8 * k, 74.6 * k);
+
   g.restore();
 }

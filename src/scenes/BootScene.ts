@@ -123,7 +123,7 @@ export class BootScene extends Phaser.Scene {
       ensureWorldTextures(this, Math.ceil(sim.stage / STAGE_FORMULA.stagesPerWorld));
       this.scene.start('Battle', { stage: sim.stage, sim, endless: sim.endless });
     } else if (window.location.hash === '#gallery') this.scene.start('Gallery', { world: 1 });
-    else if (window.location.hash === '#appicon') this.scene.start('AppIcon');
+    else if (window.location.hash.startsWith('#appicon')) this.scene.start('AppIcon');
     else if (hashStage) this.scene.start('Battle', { stage });
     else if (!isOnlineConfigured()) this.scene.start('Lobby', { stage });
     else {
