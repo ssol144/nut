@@ -23,7 +23,6 @@ export const mechaTheme: Theme = {
   drawDebris: art.drawDebris,
   drawBackground: art.drawBackground,
   drawWarehouse: warehouse.drawWarehouse,
-  warehouseSign: warehouse.WAREHOUSE_SIGN,
   drawNutPile: warehouse.drawNutPile,
   sounds,
   drawAppIconBackground: appIcon.drawAppIconBackground,

@@ -8,8 +8,8 @@ import { COLORS as C } from './palette';
 
 export const WAREHOUSE_W = 720;
 export const WAREHOUSE_H = 140;
-/** 창고 정면 간판 중심 (텍스처 안 좌표). 글자는 전투 화면이 올린다 */
-export const WAREHOUSE_SIGN = { x: 360, y: 66 } as const;
+/** 창고 정면 간판 중심 (텍스처 안 좌표). 글자 대신 해바라기 그림 */
+const WAREHOUSE_SIGN = { x: 360, y: 66 } as const;
 
 function rng(seed: number): () => number {
   let s = seed >>> 0;
@@ -105,11 +105,16 @@ export function drawWarehouse(g: G): Size {
   g.fillTriangle(bx - 12, by + 4, W / 2, by - 24, bx + bw + 12, by + 4);
   g.fillStyle(C.supplyLight, 1);
   g.fillTriangle(W / 2 - 40, by - 4, W / 2, by - 24, W / 2 + 40, by - 4);
-  // 간판
+  // 간판: 동그란 판에 해바라기 + 양옆 씨앗
   g.fillStyle(C.outline, 1);
-  g.fillRoundedRect(WAREHOUSE_SIGN.x - 82, WAREHOUSE_SIGN.y - 18, 164, 36, 8);
+  g.fillRoundedRect(WAREHOUSE_SIGN.x - 82, WAREHOUSE_SIGN.y - 18, 164, 36, 18);
   g.fillStyle(0x2a3350, 1);
-  g.fillRoundedRect(WAREHOUSE_SIGN.x - 78, WAREHOUSE_SIGN.y - 14, 156, 28, 6);
+  g.fillRoundedRect(WAREHOUSE_SIGN.x - 78, WAREHOUSE_SIGN.y - 14, 156, 28, 14);
+  g.fillStyle(C.outline, 1);
+  g.fillCircle(WAREHOUSE_SIGN.x, WAREHOUSE_SIGN.y, 24);
+  sunflower(g, WAREHOUSE_SIGN.x, WAREHOUSE_SIGN.y, 21);
+  drawSeed(g, WAREHOUSE_SIGN.x - 52, WAREHOUSE_SIGN.y, 26, 0, 1.5);
+  drawSeed(g, WAREHOUSE_SIGN.x + 52, WAREHOUSE_SIGN.y, 26, Math.PI, 1.5);
   // 열린 문 안에 쌓인 해바라기씨
   const dy = 88;
   g.fillStyle(C.outline, 1);

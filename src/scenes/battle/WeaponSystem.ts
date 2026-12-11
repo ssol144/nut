@@ -241,9 +241,22 @@ export class WeaponSystem {
       // 양팔 번갈아 발사: 조준 방향에 수직으로 좌우
       const px = -m.dy;
       const py = m.dx;
+      // 중앙형 자동 조준: 양팔·연발 탄이 모두 조준한 칸으로 모이게 (평행하게 쏘면 작은 칸은 한쪽 팔 탄이 빗나감)
+      const aim = this.host.aimTarget();
       for (let i = 0; i < st.streams; i++) {
         const off = LASER.muzzleOffsetX * this.muzzleSide + (i - (st.streams - 1) / 2) * LASER.streamGap;
-        this.lasers.spawn(m.x + px * off, m.y + py * off, m.dx * LASER.bulletSpeed, m.dy * LASER.bulletSpeed, 0, true);
+        const sx = m.x + px * off;
+        const sy = m.y + py * off;
+        let dx = m.dx;
+        let dy = m.dy;
+        if (aim) {
+          const len = Math.hypot(aim.x - sx, aim.y - sy);
+          if (len > aim.r) {
+            dx = (aim.x - sx) / len;
+            dy = (aim.y - sy) / len;
+          }
+        }
+        this.lasers.spawn(sx, sy, dx * LASER.bulletSpeed, dy * LASER.bulletSpeed, 0, true);
       }
     }
     for (const s of this.lasers.shots) {

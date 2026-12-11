@@ -327,6 +327,11 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     return t ? Math.atan2(t.y - y, t.x - x) : -Math.PI / 2;
   }
 
+  aimTarget(): Target | undefined {
+    if (this.layout.aim === 'up' || this.manualAim !== null) return undefined;
+    return this.targets.find((q) => q.view.seg.alive);
+  }
+
   has(w: WeaponId): boolean {
     return this.build.weapons.includes(w);
   }
@@ -374,26 +379,12 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     const g = this.add.graphics().setDepth(1);
     g.lineStyle(3, P.hex.danger, 0.55);
     const d = this.layout.defense;
-    const label = (x: number, y: number, ox: number) =>
-      this.add
-        .text(x, y, T.ui.defenseName, { fontFamily: FONT, fontSize: '20px', fontStyle: '800', color: P.css.danger })
-        .setOrigin(ox, 0.5)
-        .setAlpha(0.7)
-        .setDepth(1);
     if (d.kind === 'line') {
       for (let x = 0; x < W; x += 28) g.lineBetween(x, d.y, x + 16, d.y);
-      // 지켜야 할 창고 (간판에 이름)
-      const wh = this.add.image(W / 2, H, TEX.warehouse).setOrigin(0.5, 1).setDepth(2);
-      const sx = wh.x - wh.width / 2 + theme.warehouseSign.x;
-      const sy = wh.y - wh.height + theme.warehouseSign.y;
-      const sign = this.add
-        .text(sx, sy, T.ui.defenseName, { fontFamily: FONT, fontSize: '20px', fontStyle: '900', color: P.css.gold })
-        .setOrigin(0.5)
-        .setDepth(3);
-      this.guarded = [wh, sign];
+      // 지켜야 할 창고 (글자 없이 그림만, 5-3 뒤 사용자 결정)
+      this.guarded = [this.add.image(W / 2, H, TEX.warehouse).setOrigin(0.5, 1).setDepth(2)];
       return;
     }
-    label(d.x, d.y + d.r + 18, 0.5);
     this.guarded = [this.add.image(d.x, d.y + 42, TEX.nutPile).setScale(0.85).setDepth(2)];
     const n = 40;
     for (let i = 0; i < n; i += 2) {

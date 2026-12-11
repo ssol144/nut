@@ -35,6 +35,8 @@ export interface WeaponHost {
   readonly rollerBottom: number;
   /** (x, y)에 있는 로봇의 조준 방향 (라디안). 하단형은 항상 위 */
   aimAngle(x: number, y: number): number;
+  /** 중앙형 자동 조준 중이면 조준하는 칸 (양팔 탄이 이 칸으로 모이게), 아니면 없음 */
+  aimTarget(): Target | undefined;
   has(weapon: WeaponId): boolean;
   /** 스킬 카드 레벨에 따른 무기 피해 배율 */
   cardMul(weapon: WeaponId): number;
