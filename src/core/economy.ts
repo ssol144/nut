@@ -15,8 +15,9 @@ export function cardLevelUpCost(level: number): { shards: number; coins: number 
 }
 
 /** 카드 레벨에 따른 무기 피해 배율 (레벨 1 = 1배) */
+/** 레벨당 피해 ×(1 + 8%) 복리. Lv1 = 1배, Lv10 ≈ 2배, Lv20 ≈ 4.3배 */
 export function cardDamageMul(level: number): number {
-  return 1 + SKILL_CARD.damagePerLevel * Math.max(0, level - 1);
+  return Math.pow(1 + SKILL_CARD.damagePerLevel, Math.max(0, level - 1));
 }
 
 export function canLevelUp(s: SaveData, w: WeaponId): boolean {

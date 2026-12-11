@@ -210,4 +210,9 @@ export interface Theme {
   debrisKinds: number;
   drawDebris(g: G, kind: number): Size;
   drawBackground(g: G, width: number, height: number, world: number): void;
+  /** 하단형 방어 대상: 화면 맨 아래 창고. warehouseSign: 간판 글자 위치 (텍스처 안 좌표) */
+  drawWarehouse(g: G): Size;
+  warehouseSign: { x: number; y: number };
+  /** 중앙형 방어 대상: 로봇 발밑 너트 더미 */
+  drawNutPile(g: G): Size;
 }

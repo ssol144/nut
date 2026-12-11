@@ -10,6 +10,7 @@ import {
   CARD_WEIGHT,
   CHAIN,
   CRIT_MULTIPLIER,
+  DEFENSE_FX,
   FX,
   HAPTICS,
   MAX_FRAME,
@@ -34,6 +35,7 @@ import {
   applyCard,
   cardWeapon,
   computeStats,
+  isNewWeaponCard,
   drawCards,
   newBuild,
   xpForSegment,
@@ -44,13 +46,13 @@ import {
   type XpState,
 } from '../core/upgrades';
 import { canRevive, cardDamageMul, refreshPrice, spendNuts } from '../core/economy';
-import { applyRunResult } from '../core/progression';
-import { unlockedWeapons } from '../core/save';
+import { applyRunResult, applyUnlocks } from '../core/progression';
+import { createDefaultSave, unlockedWeapons } from '../core/save';
 import { vibrate } from '../platform/haptics';
 import { getSave, updateSave } from '../platform/storage';
 import { theme, TEX } from '../themes';
 import type { StageLook } from '../themes/types';
-import { ensureStageTextures, ensureWorldTextures } from './BootScene';
+import { ensureStageTextures, ensureWorldTextures, type SimOptions } from './BootScene';
 import { devState } from './battle/devState';
 import type { SegView, Target, TintKey, WeaponHost } from './battle/types';
 import { WeaponSystem } from './battle/WeaponSystem';
@@ -102,6 +104,11 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   /** 스킬 카드 레벨에 따른 무기별 피해 배율 (판 시작 시 고정) */
   private cardMuls: Partial<Record<WeaponId, number>> = {};
   private refreshCount = 0;
+  /** 개발용 자동 전투 (#sim). 있으면 저장하지 않고 결과를 window.__sim 에 남김 */
+  private sim: SimOptions | null = null;
+  /** 지키는 대상 그림 (창고·너트 더미). 열차가 가까우면 들썩이고, 지면 너트가 빨려 감 */
+  private guarded: (Phaser.GameObjects.Image | Phaser.GameObjects.Text)[] = [];
+  private guardedBaseX: number[] = [];
   private revivesUsed = 0;
   private dragStartX = 0;
   private playerStartX = 0;
@@ -143,8 +150,13 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     super('Battle');
   }
 
-  init(data: { stage?: number }): void {
-    this.stage = buildStage(data.stage ?? 1, { withSupply: true });
+  init(data: { stage?: number; sim?: SimOptions }): void {
+    this.sim = data.sim ?? null;
+    this.stage = buildStage(data.stage ?? 1, {
+      withSupply: true,
+      hpGrowth: data.sim?.hpGrowth,
+      perIndexHp: data.sim?.perIndexHp,
+    });
     this.state = 'ready';
     this.views = [];
     this.popups = [];
@@ -169,6 +181,8 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.manualAimUntil = 0;
     this.aimArrows = [];
     this.smoke = undefined;
+    this.guarded = [];
+    this.guardedBaseX = [];
     const save = getSave();
     this.available = unlockedWeapons(save);
     this.cardMuls = {};
@@ -176,6 +190,14 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.refreshCount = 0;
     this.revivesUsed = 0;
     this.speedMul = save.settings.speed2x ? SPEED_2X : 1;
+    if (this.sim) {
+      // 그 스테이지에 도달했을 때 해금돼 있을 무기, 모든 카드 같은 레벨
+      const fake = applyUnlocks({ ...createDefaultSave(), clearedStage: this.stage.id - 1 }).save;
+      this.available = unlockedWeapons(fake);
+      this.cardMuls = {};
+      for (const w of this.available) this.cardMuls[w] = cardDamageMul(this.sim.cardLevel);
+      this.speedMul = this.sim.speed;
+    }
   }
 
   create(): void {
@@ -252,6 +274,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.setupInput();
     this.setupAutoPause();
     this.showReadyOverlay();
+    if (this.sim) this.startBattle();
   }
 
   // ───────────────────────── WeaponHost ─────────────────────────
@@ -326,10 +349,19 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
         .setDepth(1);
     if (d.kind === 'line') {
       for (let x = 0; x < W; x += 28) g.lineBetween(x, d.y, x + 16, d.y);
-      label(W - 12, d.y + 16, 1);
+      // 지켜야 할 창고 (간판에 이름)
+      const wh = this.add.image(W / 2, H, TEX.warehouse).setOrigin(0.5, 1).setDepth(2);
+      const sx = wh.x - wh.width / 2 + theme.warehouseSign.x;
+      const sy = wh.y - wh.height + theme.warehouseSign.y;
+      const sign = this.add
+        .text(sx, sy, T.ui.defenseName, { fontFamily: FONT, fontSize: '20px', fontStyle: '900', color: P.css.gold })
+        .setOrigin(0.5)
+        .setDepth(3);
+      this.guarded = [wh, sign];
       return;
     }
     label(d.x, d.y + d.r + 18, 0.5);
+    this.guarded = [this.add.image(d.x, d.y + 42, TEX.nutPile).setScale(0.85).setDepth(2)];
     const n = 40;
     for (let i = 0; i < n; i += 2) {
       const a0 = (Math.PI * 2 * i) / n;
@@ -616,9 +648,24 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.state = 'ended';
     this.dragging = false;
     for (const w of this.weapons) w.clear();
-    if (!cleared) vibrate(HAPTICS.defeat);
+    if (!cleared) {
+      vibrate(HAPTICS.defeat);
+      if (!this.sim) this.stealNuts();
+    }
     const destroyed = this.chain.destroyedCount;
     const total = this.chain.total;
+    if (this.sim) {
+      (window as unknown as { __sim: unknown }).__sim = {
+        stage: this.stage.id,
+        cardLevel: this.sim.cardLevel,
+        cleared,
+        percent: Math.floor((destroyed / total) * 100),
+        seconds: Math.round(this.now),
+        level: this.xp.level,
+        weapons: [...this.build.weapons],
+      };
+      return;
+    }
     let rewards!: ResultData['rewards'];
     updateSave((sv) => {
       const r = applyRunResult(sv, { stage: this.stage.id, isBoss: this.stage.isBoss, destroyed, total, cleared });
@@ -635,7 +682,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       weapons: [...this.build.weapons],
       rewards,
     };
-    this.time.delayedCall(cleared ? 700 : 600, () => this.scene.start('Result', data));
+    this.time.delayedCall(cleared ? 700 : DEFENSE_FX.defeatDelayMs, () => this.scene.start('Result', data));
   }
 
   /** 거울 로봇은 1번 로봇과 좌우 반대 위치 */
@@ -670,6 +717,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       if (this.state === 'playing' && this.pickQueue.length > 0) this.openPick();
     }
     this.updateSurgeVisual();
+    this.updateGuarded(time);
     this.updateAim();
     this.updateTints(time);
   }
@@ -680,6 +728,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.surge.update(dt, inSafeZone);
     this.chain.update(dt, this.stage.speed * this.surge.multiplier);
     this.layoutSegments();
+    if (this.sim) this.simMove(dt);
     for (const w of this.weapons) w.update(dt);
 
     if (this.chain.isCleared()) {
@@ -688,12 +737,68 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       if (devState.invincible) {
         this.chain.pushBack(PUSH_BACK);
         this.showBanner(T.ui.invincible, P.css.gold, 0.8);
-      } else if (this.revivesUsed < REVIVE.perRun) {
+      } else if (this.revivesUsed < REVIVE.perRun && !this.sim) {
         this.showReviveOverlay();
       } else {
         this.endBattle(false);
       }
     }
+  }
+
+  // ───────────────────────── 너트 창고 연출 ─────────────────────────
+
+  /** 열차 머리가 경로 끝 가까이 오면 창고가 덜덜 떤다 */
+  private updateGuarded(time: number): void {
+    if (this.guarded.length === 0) return;
+    if (this.guardedBaseX.length === 0) this.guardedBaseX = this.guarded.map((o) => o.x);
+    const near =
+      this.state !== 'ended' && this.chain.frontRatio(this.path.length) >= DEFENSE_FX.shakeFromRatio;
+    const dx = near ? Math.sin(time * 0.06) * DEFENSE_FX.shakePx : 0;
+    this.guarded.forEach((o, i) => (o.x = this.guardedBaseX[i] + dx));
+  }
+
+  /** 패배: 창고의 너트가 열차 머리 쪽으로 빨려 간다 */
+  private stealNuts(): void {
+    const front = this.views.find((v) => v.seg.alive);
+    const src = this.guarded[0];
+    if (!front || !src) return;
+    const tx = front.sprite.x;
+    const ty = front.sprite.y;
+    for (let i = 0; i < DEFENSE_FX.stolenNuts; i++) {
+      const x = src.x + Phaser.Math.Between(-120, 120);
+      const y = src.y - (this.layout.kind === 'bottom' ? 50 : 0) + Phaser.Math.Between(-20, 20);
+      const n = this.add.image(x, y, TEX.icon('goldNut')).setScale(0.6).setDepth(950);
+      this.tweens.add({
+        targets: n,
+        x: tx,
+        y: ty,
+        scale: 0.25,
+        angle: 360,
+        delay: i * 35,
+        duration: 420,
+        ease: 'Cubic.In',
+        onComplete: () => n.destroy(),
+      });
+    }
+  }
+
+  // ───────────────────────── 자동 전투 (#sim) ─────────────────────────
+
+  /** 무난한 플레이어처럼: 새 무기 > 공격력 > 가진 무기 강화 > 나머지 */
+  private simChoose(cards: CardId[]): CardId {
+    const score = (c: CardId) => (isNewWeaponCard(c) ? 3 : c === 'common.attack' ? 2 : cardWeapon(c) ? 1 : 0);
+    return [...cards].sort((a, b) => score(b) - score(a))[0];
+  }
+
+  /** 하단형: 가장 앞선 칸 아래로 이동 (손가락 속도 정도) */
+  private simMove(dt: number): void {
+    if (this.layout.kind !== 'bottom') return;
+    const t = this.targets.find((q) => q.view.seg.alive);
+    if (!t) return;
+    const maxStep = 900 * dt;
+    const dx = Phaser.Math.Clamp(t.x - this.player.x, -maxStep, maxStep);
+    this.player.x = Phaser.Math.Clamp(this.player.x + dx, PLAYER.edgeMargin, W - PLAYER.edgeMargin);
+    this.syncRobots();
   }
 
   // ───────────────────────── 부활 (8-2) ─────────────────────────
@@ -793,6 +898,12 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     });
     if (cards.length === 0) {
       this.pickQueue.length = 0; // 더 강화할 것이 없음
+      return;
+    }
+    if (this.sim) {
+      this.build = applyCard(this.build, this.simChoose(cards));
+      this.stats = computeStats(this.build);
+      this.updateWeaponIcons();
       return;
     }
     this.state = 'picking';

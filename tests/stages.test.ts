@@ -11,7 +11,8 @@ describe('stages', () => {
 
   it('기본 체력과 속도', () => {
     expect(baseHp(1)).toBe(10);
-    expect(baseHp(2)).toBeCloseTo(11.2);
+    expect(baseHp(2)).toBeCloseTo(10.43);
+    expect(baseHp(2, 1.12)).toBeCloseTo(11.2);
     expect(stageSpeed(1)).toBeCloseTo(40.8);
     expect(stageSpeed(50)).toBeCloseTo(80);
   });

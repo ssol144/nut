@@ -28,14 +28,17 @@ export interface StageDef {
 export interface StageOptions {
   /** 보급 상자 마디를 넣을지 (1단계 시제품에서는 끔) */
   withSupply?: boolean;
+  /** 난이도 측정용: 체력 증가율·칸 번호별 증가 덮어쓰기 (#sim) */
+  hpGrowth?: number;
+  perIndexHp?: number;
 }
 
 export function segmentCount(stage: number): number {
   return Math.min(F.maxSegments, F.baseSegments + F.segmentsPerStage * (stage - 1));
 }
 
-export function baseHp(stage: number): number {
-  return F.baseHp * Math.pow(F.hpGrowth, stage - 1);
+export function baseHp(stage: number, growth: number = F.hpGrowth): number {
+  return F.baseHp * Math.pow(growth, stage - 1);
 }
 
 export function stageSpeed(stage: number): number {
@@ -50,7 +53,8 @@ export function buildStage(stage: number, opts: StageOptions = {}): StageDef {
   const world = Math.ceil(stage / F.stagesPerWorld);
   const indexInWorld = stage - (world - 1) * F.stagesPerWorld;
   const isBoss = indexInWorld === F.stagesPerWorld;
-  const base = baseHp(stage);
+  const base = baseHp(stage, opts.hpGrowth);
+  const perIndex = opts.perIndexHp ?? F.perIndexHp;
   const total = segmentCount(stage);
 
   const segments: SegmentSpec[] = [];
@@ -63,7 +67,7 @@ export function buildStage(stage: number, opts: StageOptions = {}): StageDef {
     const supply = opts.withSupply === true && i % F.supplyEvery === 0;
     segments.push({
       type: supply ? 'supply' : 'normal',
-      hp: Math.max(1, Math.round(base * (1 + F.perIndexHp * i))),
+      hp: Math.max(1, Math.round(base * (1 + perIndex * i))),
     });
   }
 

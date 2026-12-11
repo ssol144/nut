@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CAPSULE, REFRESH, SHOP } from '../src/config/balance';
+import { CAPSULE, REFRESH, SHOP, SKILL_CARD } from '../src/config/balance';
 import { WEAPONS } from '../src/config/weapons';
 import {
   buyShopItem,
@@ -21,9 +21,11 @@ describe('스킬 카드', () => {
     expect(cardLevelUpCost(1)).toEqual({ shards: 2, coins: 100 });
     expect(cardLevelUpCost(5)).toEqual({ shards: 10, coins: 500 });
   });
-  it('레벨당 피해 +8%', () => {
+  it('레벨당 피해 복리', () => {
+    const r = 1 + SKILL_CARD.damagePerLevel;
     expect(cardDamageMul(1)).toBe(1);
-    expect(cardDamageMul(6)).toBeCloseTo(1.4);
+    expect(cardDamageMul(6)).toBeCloseTo(Math.pow(r, 5));
+    expect(cardDamageMul(7) / cardDamageMul(6)).toBeCloseTo(r);
   });
   it('조각·코인이 모자라면 못 올리고, 충분하면 차감 후 레벨 +1', () => {
     const s = createDefaultSave();

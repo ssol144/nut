@@ -20,4 +20,6 @@ export const TEX = {
   icon: (id: string) => `tex-icon-${id}`,
   debris: (kind: number) => `tex-debris-${kind}`,
   background: (world: number) => `tex-bg-${world}`,
+  warehouse: 'tex-warehouse',
+  nutPile: 'tex-nut-pile',
 } as const;

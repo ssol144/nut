@@ -120,7 +120,8 @@ export const STAGE_FORMULA = {
   segmentsPerStage: 2,
   maxSegments: 90,
   baseHp: 10,
-  hpGrowth: 1.12,
+  /** 3-3a: 1.12 → 1.043 (스킬 카드 복리 +15%와 맞춤. #sim 측정 기준) */
+  hpGrowth: 1.043,
   /** 마디 i번째 체력 = 기본 체력 × (1 + perIndexHp × i) */
   perIndexHp: 0.05,
   headHpMultiplier: 8,
@@ -377,9 +378,23 @@ export const DAY = {
   resetHour: 5,
 } as const;
 
-/** 스킬 카드 (8-3, 9장). 레벨 n → n+1: 조각 shardsPerLevel × n + 코인 coinsPerLevel × n */
+/** 너트 창고 연출 (3-3a) */
+export const DEFENSE_FX = {
+  /** 머리가 경로의 이 비율 이상 오면 창고가 떤다 */
+  shakeFromRatio: 0.85,
+  shakePx: 2.5,
+  /** 패배 시 열차로 빨려 가는 너트 수 */
+  stolenNuts: 12,
+  /** 패배 후 결과 화면까지 (ms) */
+  defeatDelayMs: 1100,
+} as const;
+
+/**
+ * 스킬 카드 (8-3, 9장). 레벨 n → n+1: 조각 shardsPerLevel × n + 코인 coinsPerLevel × n
+ * 피해는 레벨마다 ×(1 + damagePerLevel) 복리 (3-3a 난이도 조정)
+ */
 export const SKILL_CARD = {
-  damagePerLevel: 0.08,
+  damagePerLevel: 0.15,
   shardsPerLevel: 2,
   coinsPerLevel: 100,
 } as const;

@@ -3,6 +3,7 @@ import * as art from './art';
 import { palette } from './palette';
 import { text } from './text';
 import * as trains from './trains';
+import * as warehouse from './warehouse';
 
 export const mechaTheme: Theme = {
   id: 'mecha',
@@ -19,4 +20,7 @@ export const mechaTheme: Theme = {
   debrisKinds: art.debrisKinds,
   drawDebris: art.drawDebris,
   drawBackground: art.drawBackground,
+  drawWarehouse: warehouse.drawWarehouse,
+  warehouseSign: warehouse.WAREHOUSE_SIGN,
+  drawNutPile: warehouse.drawNutPile,
 };

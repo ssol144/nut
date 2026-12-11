@@ -5,7 +5,7 @@ import type { G, Size } from '../types';
 import { COLORS as C } from './palette';
 
 
-function hexagon(cx: number, cy: number, r: number, rot = 0): { x: number; y: number }[] {
+export function hexagon(cx: number, cy: number, r: number, rot = 0): { x: number; y: number }[] {
   const pts = [];
   for (let i = 0; i < 6; i++) {
     const a = rot + (Math.PI / 3) * i;
@@ -499,49 +499,197 @@ export function drawDebris(g: G, kind: number): Size {
   }
 }
 
-/** 배경: 어두운 남색 + 옅은 격자 + 별 + 월드 소품 */
+/** 월드별 배경 색 (10장 표: 달 기지, 화성 사막, 소행성대, 기계 행성, 블랙홀) */
+const WORLD_BG = [
+  { top: 0x1b2442, bottom: 0x12172a, ground: 0x3a4566, groundLight: 0x4d5a80, groundDark: 0x2c3552, star: 0xdfe8ff },
+  { top: 0x3a1f30, bottom: 0x1a1020, ground: 0x7a3a2a, groundLight: 0x9a5236, groundDark: 0x5a2a20, star: 0xffe2cf },
+  { top: 0x262036, bottom: 0x13101d, ground: 0x5a4636, groundLight: 0x76604a, groundDark: 0x3e3026, star: 0xe8e0ff },
+  { top: 0x1a2a30, bottom: 0x0f171c, ground: 0x3c4a52, groundLight: 0x56666e, groundDark: 0x2a343a, star: 0xcff6ff },
+  { top: 0x21103a, bottom: 0x0c0718, ground: 0x2e1d4a, groundLight: 0x46306c, groundDark: 0x1e1232, star: 0xf0dcff },
+];
+
+function lerpColor(a: number, b: number, t: number): number {
+  const ch = (c: number, s: number) => (c >> s) & 255;
+  const m = (s: number) => Math.round(ch(a, s) + (ch(b, s) - ch(a, s)) * t);
+  return (m(16) << 16) | (m(8) << 8) | m(0);
+}
+
+/** 울퉁불퉁한 돌 (소행성, 바위) */
+function rock(g: G, x: number, y: number, r: number, rand: () => number, color: number, alpha: number): void {
+  const pts: { x: number; y: number }[] = [];
+  const n = 8;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * Math.PI * 2;
+    const rr = r * (0.75 + rand() * 0.35);
+    pts.push({ x: x + Math.cos(a) * rr, y: y + Math.sin(a) * rr * 0.85 });
+  }
+  g.fillStyle(color, alpha);
+  g.fillPoints(pts, true);
+}
+
+/** 톱니바퀴 실루엣 */
+function gear(g: G, x: number, y: number, r: number, color: number, alpha: number): void {
+  g.fillStyle(color, alpha);
+  const teeth = 10;
+  for (let i = 0; i < teeth; i++) {
+    const a = (i / teeth) * Math.PI * 2;
+    const tx = x + Math.cos(a) * r;
+    const ty = y + Math.sin(a) * r;
+    g.fillCircle(tx, ty, r * 0.18);
+  }
+  g.fillCircle(x, y, r * 0.92);
+  g.fillStyle(0x000000, alpha * 0.9);
+  g.fillCircle(x, y, r * 0.35);
+}
+
+/**
+ * 배경: 월드마다 하늘 색, 멀리 보이는 소품, 바닥이 다르다.
+ * 적과 숫자가 잘 보이도록 화면 가운데 소품은 아주 흐리게 그린다.
+ */
 export function drawBackground(g: G, width: number, height: number, world: number): void {
-  // 세로 그라데이션 (띠로 근사)
+  const W5 = WORLD_BG[(world - 1) % WORLD_BG.length];
   const bands = 32;
-  const top = { r: (C.bgTop >> 16) & 255, g: (C.bgTop >> 8) & 255, b: C.bgTop & 255 };
-  const bot = { r: (C.bgBottom >> 16) & 255, g: (C.bgBottom >> 8) & 255, b: C.bgBottom & 255 };
   for (let i = 0; i < bands; i++) {
-    const t = i / (bands - 1);
-    const r = Math.round(top.r + (bot.r - top.r) * t);
-    const gg = Math.round(top.g + (bot.g - top.g) * t);
-    const b = Math.round(top.b + (bot.b - top.b) * t);
-    g.fillStyle((r << 16) | (gg << 8) | b, 1);
+    g.fillStyle(lerpColor(W5.top, W5.bottom, i / (bands - 1)), 1);
     g.fillRect(0, Math.floor((height / bands) * i), width, Math.ceil(height / bands) + 1);
   }
 
   // 격자
-  g.lineStyle(1, C.grid, 0.06);
+  g.lineStyle(1, C.grid, 0.05);
   for (let x = 0; x <= width; x += 60) g.lineBetween(x, 0, x, height);
   for (let y = 0; y <= height; y += 60) g.lineBetween(0, y, width, y);
 
   // 별
   const rand = rng(1000 + world);
   for (let i = 0; i < 110; i++) {
-    g.fillStyle(C.star, 0.25 + rand() * 0.6);
+    g.fillStyle(W5.star, 0.25 + rand() * 0.55);
     g.fillCircle(rand() * width, rand() * height, rand() < 0.85 ? 1.2 : 2.2);
   }
 
-  // 월드 1: 멀리 보이는 지구, 아래쪽 달 표면
-  g.fillStyle(0x3f6fd8, 0.18);
-  g.fillCircle(width - 90, 210, 120);
-  g.fillStyle(0x5cf2a6, 0.08);
-  g.fillCircle(width - 120, 180, 50);
+  const rc = rng(77 + world);
+  const groundY = height - 70;
 
-  g.fillStyle(C.moon, 1);
-  g.fillEllipse(width / 2, height + 120, width * 1.6, 360);
-  g.fillStyle(C.moonLight, 0.6);
-  g.fillEllipse(width / 2, height - 52, width * 1.3, 14);
-  const rc = rng(77);
-  for (let i = 0; i < 9; i++) {
-    const x = rc() * width;
-    const y = height - 40 + rc() * 40;
-    const r = 8 + rc() * 18;
-    g.fillStyle(C.crater, 0.9);
-    g.fillEllipse(x, y, r * 2, r * 0.8);
+  switch (world) {
+    case 2: {
+      // 화성: 큰 붉은 태양 노을 + 작은 위성, 모래 언덕 바닥
+      g.fillStyle(0xff8a4c, 0.1);
+      g.fillCircle(width - 110, 230, 150);
+      g.fillStyle(0xffb37a, 0.12);
+      g.fillCircle(width - 110, 230, 90);
+      g.fillStyle(0xd9b6a0, 0.16);
+      g.fillCircle(120, 150, 26);
+      // 멀리 흐린 언덕
+      g.fillStyle(W5.groundDark, 0.55);
+      g.fillEllipse(140, groundY + 20, 520, 150);
+      g.fillEllipse(width - 120, groundY + 30, 560, 130);
+      g.fillStyle(W5.ground, 1);
+      g.fillEllipse(width / 2, height + 110, width * 1.7, 330);
+      g.fillStyle(W5.groundLight, 0.55);
+      g.fillEllipse(width / 2 - 120, height - 50, width * 0.9, 16);
+      for (let i = 0; i < 7; i++) rock(g, rc() * width, height - 30 + rc() * 25, 8 + rc() * 12, rc, W5.groundDark, 0.9);
+      break;
+    }
+    case 3: {
+      // 소행성대: 고리 행성 + 화면 가장자리에 떠 있는 바위들
+      g.fillStyle(0x9a7ad8, 0.16);
+      g.fillCircle(width - 120, 200, 80);
+      g.lineStyle(10, 0xd0b8ff, 0.12);
+      g.strokeEllipse(width - 120, 200, 260, 60);
+      for (let i = 0; i < 14; i++) {
+        const left = i % 2 === 0;
+        const x = left ? rc() * 90 : width - rc() * 90;
+        rock(g, x, 120 + rc() * (height - 320), 10 + rc() * 26, rc, W5.groundLight, 0.22);
+      }
+      g.fillStyle(W5.ground, 1);
+      g.fillEllipse(width / 2, height + 120, width * 1.6, 350);
+      g.fillStyle(W5.groundLight, 0.5);
+      g.fillEllipse(width / 2, height - 52, width * 1.2, 12);
+      for (let i = 0; i < 8; i++) {
+        g.fillStyle(W5.groundDark, 0.9);
+        g.fillEllipse(rc() * width, height - 36 + rc() * 30, 20 + rc() * 30, 8 + rc() * 6);
+      }
+      break;
+    }
+    case 4: {
+      // 기계 행성: 양옆 톱니바퀴, 파이프, 깜빡이는 불빛 (정지 그림), 금속 판 바닥
+      gear(g, -20, 330, 110, 0x7fa6b8, 0.08);
+      gear(g, width + 10, 620, 140, 0x7fa6b8, 0.07);
+      gear(g, 40, 900, 70, 0x7fa6b8, 0.08);
+      g.fillStyle(0x7fa6b8, 0.08);
+      g.fillRect(0, 160, 40, 8);
+      g.fillRect(width - 60, 420, 60, 10);
+      g.fillRect(width - 22, 420, 10, 300);
+      for (let i = 0; i < 12; i++) {
+        g.fillStyle(rc() < 0.5 ? 0x5cf2a6 : 0xffd15c, 0.35);
+        g.fillCircle(rc() < 0.5 ? rc() * 50 : width - rc() * 50, 140 + rc() * 900, 2.5);
+      }
+      g.fillStyle(W5.ground, 1);
+      g.fillRect(0, groundY, width, height - groundY);
+      g.fillStyle(W5.groundLight, 1);
+      g.fillRect(0, groundY, width, 6);
+      g.lineStyle(2, W5.groundDark, 1);
+      for (let x = 0; x < width; x += 90) g.lineBetween(x, groundY + 6, x, height);
+      g.fillStyle(W5.groundDark, 1);
+      for (let x = 12; x < width; x += 45) g.fillCircle(x, groundY + 18, 3);
+      break;
+    }
+    case 5: {
+      // 블랙홀: 소용돌이 원반 + 휘어진 빛줄기, 보라 수정 바닥
+      const cx = width - 150;
+      const cy = 240;
+      const rings = [
+        { w: 360, h: 110, c: 0xff9a3c, a: 0.1 },
+        { w: 290, h: 88, c: 0xff6ad5, a: 0.12 },
+        { w: 220, h: 66, c: 0xb57cff, a: 0.14 },
+      ];
+      for (const r of rings) {
+        g.lineStyle(12, r.c, r.a);
+        g.strokeEllipse(cx, cy, r.w, r.h);
+      }
+      g.fillStyle(0xb57cff, 0.16);
+      g.fillCircle(cx, cy, 70);
+      g.fillStyle(0x000000, 1);
+      g.fillCircle(cx, cy, 52);
+      g.lineStyle(2, 0xffd0a0, 0.25);
+      g.strokeCircle(cx, cy, 55);
+      // 휘어진 별빛
+      g.lineStyle(2, W5.star, 0.12);
+      for (let i = 0; i < 5; i++) {
+        g.beginPath();
+        g.arc(cx, cy, 110 + i * 38, Math.PI * (0.6 + i * 0.05), Math.PI * (1.05 + i * 0.05));
+        g.strokePath();
+      }
+      g.fillStyle(W5.ground, 1);
+      g.fillEllipse(width / 2, height + 120, width * 1.6, 350);
+      for (let i = 0; i < 9; i++) {
+        const x = rc() * width;
+        const h = 18 + rc() * 26;
+        g.fillStyle(rc() < 0.5 ? 0x8a5cff : 0x5cd8ff, 0.5);
+        g.fillTriangle(x, height - 20 - h, x - 8, height - 12, x + 8, height - 12);
+      }
+      break;
+    }
+    default: {
+      // 달 기지: 멀리 보이는 지구, 돔 기지, 크레이터 바닥
+      g.fillStyle(0x3f6fd8, 0.18);
+      g.fillCircle(width - 90, 210, 120);
+      g.fillStyle(0x5cf2a6, 0.08);
+      g.fillCircle(width - 120, 180, 50);
+      g.fillStyle(W5.groundLight, 0.5);
+      g.fillEllipse(70, groundY + 6, 90, 70);
+      g.fillEllipse(140, groundY + 14, 60, 44);
+      g.fillStyle(0x9fe8ff, 0.25);
+      g.fillCircle(62, groundY - 8, 4);
+      g.fillCircle(80, groundY - 2, 4);
+      g.fillStyle(W5.ground, 1);
+      g.fillEllipse(width / 2, height + 120, width * 1.6, 360);
+      g.fillStyle(W5.groundLight, 0.6);
+      g.fillEllipse(width / 2, height - 52, width * 1.3, 14);
+      for (let i = 0; i < 9; i++) {
+        const r = 8 + rc() * 18;
+        g.fillStyle(W5.groundDark, 0.9);
+        g.fillEllipse(rc() * width, height - 40 + rc() * 40, r * 2, r * 0.8);
+      }
+    }
   }
 }

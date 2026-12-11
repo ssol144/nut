@@ -10,6 +10,36 @@ import { theme, TEX } from '../themes';
 import type { G, Size, StageLook } from '../themes/types';
 
 /** 주소 끝에 #stage5 처럼 붙이면 로비를 건너뛰고 그 스테이지로 바로 시작 (테스트용). 없으면 0 */
+/**
+ * 개발용 자동 전투 (난이도 측정): #sim=38,lv=10,spd=8
+ * 화면 없이 돌리는 대신 실제 전투를 자동으로 빠르게 진행하고 결과를 window.__sim 에 남긴다.
+ */
+export interface SimOptions {
+  stage: number;
+  cardLevel: number;
+  speed: number;
+  hpGrowth?: number;
+  perIndexHp?: number;
+}
+export function simFromHash(): SimOptions | null {
+  const h = window.location.hash;
+  if (!h.startsWith('#sim=')) return null;
+  const kv: Record<string, string> = {};
+  h.slice(1).split(',').forEach((part) => {
+    const [k, v] = part.split('=');
+    kv[k] = v;
+  });
+  const stage = Number(kv.sim);
+  if (!(stage >= 1)) return null;
+  return {
+    stage,
+    cardLevel: Number(kv.lv ?? 1),
+    speed: Number(kv.spd ?? 8),
+    hpGrowth: kv.hp ? Number(kv.hp) : undefined,
+    perIndexHp: kv.pi ? Number(kv.pi) : undefined,
+  };
+}
+
 export function stageFromHash(): number {
   const m = /^#stage(\d+)$/.exec(window.location.hash);
   const n = m ? Number(m[1]) : 0;
@@ -64,6 +94,8 @@ export class BootScene extends Phaser.Scene {
 
     make(TEX.player, (g) => theme.drawPlayer(g));
     make(TEX.supply, (g) => theme.drawSupply(g));
+    make(TEX.warehouse, (g) => theme.drawWarehouse(g));
+    make(TEX.nutPile, (g) => theme.drawNutPile(g));
     for (const w of FIRST_WAVE_WEAPONS) {
       make(TEX.projectile(w), (g) => theme.drawProjectile(g, w));
       make(TEX.icon(w), (g) => theme.drawIcon(g, w));
@@ -77,7 +109,11 @@ export class BootScene extends Phaser.Scene {
 
     ensureWorldTextures(this, world);
 
-    if (window.location.hash === '#gallery') this.scene.start('Gallery', { world: 1 });
+    const sim = simFromHash();
+    if (sim) {
+      ensureWorldTextures(this, Math.ceil(sim.stage / STAGE_FORMULA.stagesPerWorld));
+      this.scene.start('Battle', { stage: sim.stage, sim });
+    } else if (window.location.hash === '#gallery') this.scene.start('Gallery', { world: 1 });
     else if (hashStage) this.scene.start('Battle', { stage });
     else this.scene.start('Lobby', { stage });
   }
