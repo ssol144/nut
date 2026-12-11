@@ -9,6 +9,7 @@ import { canLevelUp, cardDamageMul, cardLevelUpCost, levelUpCard } from '../core
 import { addQuestProgress } from '../core/quests';
 import { dayKey } from '../core/time';
 import { now } from '../platform/clock';
+import { playSound } from '../platform/sound';
 import { getSave, updateSave } from '../platform/storage';
 import { theme, TEX } from '../themes';
 import { ensureWorldTextures } from './BootScene';
@@ -152,6 +153,7 @@ export class CardsScene extends Phaser.Scene {
       return;
     }
     updateSave(() => addQuestProgress(next, dayKey(now()), { cardUp1: 1 }));
+    playSound('reward');
     toast(this, `${T.weaponNames[w]} ${T.cards.leveled}`);
     this.draw();
   }

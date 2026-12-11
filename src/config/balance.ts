@@ -336,6 +336,26 @@ export const HAPTICS = {
   defeat: 250,
 } as const;
 
+/** 효과음 (3-3c): 전체 크기와, 같은 소리를 다시 낼 수 있는 최소 간격 (ms) */
+export const SOUND = {
+  master: 0.5,
+  minGapMs: { shoot: 90, break: 45, bigBreak: 120, button: 60, default: 40 } as Record<string, number>,
+} as const;
+
+/** 저사양 모드 (3-3c): 파편·피해 숫자를 줄이고 연기를 끔 */
+export const LOW_SPEC = {
+  debrisMul: 0.3,
+  /** 피해 숫자를 n번에 한 번만 띄움 (치명타는 항상) */
+  popupEvery: 3,
+} as const;
+
+/** 첫 판 안내 (3-3c) */
+export const TUTORIAL = {
+  /** 손가락 안내가 떠 있는 최대 시간 (초). 드래그하면 바로 사라짐 */
+  handSeconds: 6,
+  handSwingPx: 130,
+} as const;
+
 /** 연출 */
 export const FX = {
   hitFlashMs: 60,

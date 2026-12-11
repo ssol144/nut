@@ -4,6 +4,7 @@ import { anyCardUpgradable } from '../core/economy';
 import { anyQuestClaimable } from '../core/quests';
 import { dayKey } from '../core/time';
 import { now } from '../platform/clock';
+import { playSound } from '../platform/sound';
 import { getSave } from '../platform/storage';
 import { theme, TEX } from '../themes';
 
@@ -41,6 +42,7 @@ export function makeButton(
   btn.on('pointerout', () => btn.setScale(1));
   btn.on('pointerup', () => {
     btn.setScale(1);
+    playSound('button');
     onTap();
   });
   return btn;

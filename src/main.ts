@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { SCREEN } from './config/balance';
+import { initSound } from './platform/sound';
 import { theme } from './themes';
 import { BootScene } from './scenes/BootScene';
 import { BattleScene } from './scenes/BattleScene';
@@ -12,6 +13,8 @@ import { LobbyScene } from './scenes/LobbyScene';
 import { ResultScene } from './scenes/ResultScene';
 
 document.title = theme.text.gameTitle;
+
+initSound();
 
 new Phaser.Game({
   type: Phaser.AUTO,

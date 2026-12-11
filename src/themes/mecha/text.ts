@@ -96,6 +96,8 @@ export const text: ThemeText = {
   ui: {
     tapToStart: '화면을 눌러 전투 개시',
     dragHint: '드래그로 이동 · 공격은 자동',
+    tutorialDrag: '화면을 좌우로 끌어 이동하세요\n공격은 자동이에요',
+    tutorialPick: '카드 1장을 골라 이번 판 동안 강해져요',
     autoAimHint: '포위 작전! 자동 조준 · 좌우로 끌면 직접 조준',
     paused: '일시정지',
     autoPaused: '자동 일시정지됨',
@@ -236,6 +238,10 @@ export const text: ThemeText = {
     unlocked: (w) => `새 무기 해금: ${w}`,
     stageOpened: (name) => `다음 스테이지 열림: ${name}`,
     build: '이번 빌드',
+    copy: '기록 복사',
+    copied: '기록을 복사했습니다',
+    shareText: (stage, cleared, percent, weapons) =>
+      `너트 크래커 ${stage} ${cleared ? '클리어!' : '도전!'} 생존 ${percent}% / 빌드: ${weapons.join('·')}`,
   },
   dev: {
     title: '개발자 메뉴',

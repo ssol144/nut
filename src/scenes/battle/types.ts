@@ -38,6 +38,8 @@ export interface WeaponHost {
   has(weapon: WeaponId): boolean;
   /** 스킬 카드 레벨에 따른 무기 피해 배율 */
   cardMul(weapon: WeaponId): number;
+  /** 효과음 */
+  sfx(id: string): void;
   /** 피해를 주고 연출까지 처리 */
   hitTarget(t: Target, baseDamage: number): void;
   /** (x, y) 반경 안 마디를 느리게 */

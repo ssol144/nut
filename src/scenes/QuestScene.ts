@@ -20,6 +20,7 @@ import {
 import type { SaveData } from '../core/save';
 import { dayKey, msUntilReset } from '../core/time';
 import { now } from '../platform/clock';
+import { playSound } from '../platform/sound';
 import { getSave, updateSave } from '../platform/storage';
 import { theme, TEX } from '../themes';
 import { ensureWorldTextures } from './BootScene';
@@ -90,6 +91,7 @@ export class QuestScene extends Phaser.Scene {
   }
 
   private got(nuts: number): void {
+    playSound('reward');
     toast(this, T.quest.got(T.formatNumber(nuts)));
   }
 

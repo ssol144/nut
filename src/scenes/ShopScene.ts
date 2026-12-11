@@ -8,6 +8,7 @@ import { buyShopItem, dailyShopItems, ensureDay, openCapsules } from '../core/ec
 import type { ShardGain } from '../core/progression';
 import { dayKey, msUntilReset } from '../core/time';
 import { now } from '../platform/clock';
+import { playSound } from '../platform/sound';
 import { getSave, updateSave } from '../platform/storage';
 import { theme, TEX } from '../themes';
 import { ensureWorldTextures } from './BootScene';
@@ -145,6 +146,7 @@ export class ShopScene extends Phaser.Scene {
       return;
     }
     updateSave(() => next);
+    playSound('reward');
     this.draw();
   }
 
@@ -156,6 +158,7 @@ export class ShopScene extends Phaser.Scene {
       return;
     }
     updateSave(() => r.save);
+    playSound('reward');
     this.draw();
     this.showResults(r.results);
   }

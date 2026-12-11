@@ -10,6 +10,8 @@ import {
   CARD_WEIGHT,
   CHAIN,
   CRIT_MULTIPLIER,
+  LOW_SPEC,
+  TUTORIAL,
   DEFENSE_FX,
   FX,
   HAPTICS,
@@ -50,6 +52,7 @@ import { applyRunResult, applyUnlocks } from '../core/progression';
 import { createDefaultSave, unlockedWeapons } from '../core/save';
 import { vibrate } from '../platform/haptics';
 import { now } from '../platform/clock';
+import { playSound } from '../platform/sound';
 import { getSave, updateSave } from '../platform/storage';
 import { theme, TEX } from '../themes';
 import type { StageLook } from '../themes/types';
@@ -110,6 +113,12 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   /** 지키는 대상 그림 (창고·너트 더미). 열차가 가까우면 들썩이고, 지면 너트가 빨려 감 */
   private guarded: (Phaser.GameObjects.Image | Phaser.GameObjects.Text)[] = [];
   private guardedBaseX: number[] = [];
+  /** 저사양 모드: 파편·피해 숫자 줄이고 연기 끔 */
+  private lowSpec = false;
+  private popupCount = 0;
+  /** 첫 판 안내 (손가락) */
+  private tutorial?: Phaser.GameObjects.Container;
+  private firstRun = false;
   private revivesUsed = 0;
   private dragStartX = 0;
   private playerStartX = 0;
@@ -191,6 +200,10 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.refreshCount = 0;
     this.revivesUsed = 0;
     this.speedMul = save.settings.speed2x ? SPEED_2X : 1;
+    this.lowSpec = save.settings.lowSpec;
+    this.popupCount = 0;
+    this.tutorial = undefined;
+    this.firstRun = !save.tutorialDone && !data.sim;
     if (this.sim) {
       // 그 스테이지에 도달했을 때 해금돼 있을 무기, 모든 카드 같은 레벨
       const fake = applyUnlocks({ ...createDefaultSave(), clearedStage: this.stage.id - 1 }).save;
@@ -304,6 +317,10 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     return this.build.weapons.includes(w);
   }
 
+  sfx(id: string): void {
+    playSound(id);
+  }
+
   cardMul(w: WeaponId): number {
     return this.cardMuls[w] ?? 1;
   }
@@ -324,6 +341,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       this.rageTriggered = true;
       this.surge.trigger(BOSS.ragePeak, BOSS.rageHold, BOSS.rageWarn);
       this.showBanner(T.ui.bossRage, P.css.danger);
+      playSound('boss');
       vibrate(HAPTICS.boss);
     }
   }
@@ -586,6 +604,8 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
         return;
       }
       if (!this.dragging || !p.isDown || this.state !== 'playing') return;
+      // 실제로 끌어서 움직이면 첫 판 안내를 닫는다
+      if (Math.abs(p.x - this.dragStartX) > 24) this.hideTutorial();
       const x = this.playerStartX + (p.x - this.dragStartX) * PLAYER.dragRatio;
       this.player.x = Phaser.Math.Clamp(x, PLAYER.edgeMargin, W - PLAYER.edgeMargin);
       this.syncRobots();
@@ -628,8 +648,10 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   private startBattle(): void {
     this.closeOverlay();
     this.state = 'playing';
+    if (this.firstRun && this.layout.kind === 'bottom') this.showTutorial();
     if (this.stage.isBoss) {
       this.showBanner(`${T.ui.bossWarning}\n${T.bossNames[this.stage.world - 1] ?? ''}`, P.css.danger, BOSS.introTime);
+      playSound('boss');
       vibrate(HAPTICS.boss);
     }
   }
@@ -649,6 +671,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.state = 'ended';
     this.dragging = false;
     for (const w of this.weapons) w.clear();
+    playSound(cleared ? 'clear' : 'defeat');
     if (!cleared) {
       vibrate(HAPTICS.defeat);
       if (!this.sim) this.stealNuts();
@@ -676,7 +699,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
         now(),
       );
       rewards = r.rewards;
-      return r.save;
+      return this.firstRun ? { ...r.save, tutorialDone: true } : r.save;
     });
     const data: ResultData = {
       stage: this.stage.id,
@@ -749,6 +772,44 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
         this.endBattle(false);
       }
     }
+  }
+
+  // ───────────────────────── 첫 판 안내 (14장) ─────────────────────────
+
+  /** 손가락이 로봇 아래에서 좌우로 움직이며 "끌어서 이동"을 보여준다 */
+  private showTutorial(): void {
+    const y = this.player.y + 70;
+    const c = this.add.container(0, 0).setDepth(960);
+    const text = this.add
+      .text(W / 2, this.player.y - 190, T.ui.tutorialDrag, {
+        fontFamily: FONT,
+        fontSize: '30px',
+        fontStyle: '900',
+        color: P.css.title,
+        align: 'center',
+        stroke: P.css.numberStroke,
+        strokeThickness: 7,
+      })
+      .setOrigin(0.5);
+    const hand = this.add.image(this.player.x - TUTORIAL.handSwingPx, y, TEX.icon('hand')).setScale(1.3);
+    c.add([text, hand]);
+    this.tweens.add({
+      targets: hand,
+      x: this.player.x + TUTORIAL.handSwingPx,
+      duration: 900,
+      yoyo: true,
+      repeat: -1,
+      ease: 'Sine.InOut',
+    });
+    this.tutorial = c;
+    this.time.delayedCall(TUTORIAL.handSeconds * 1000, () => this.hideTutorial());
+  }
+
+  private hideTutorial(): void {
+    if (!this.tutorial) return;
+    const c = this.tutorial;
+    this.tutorial = undefined;
+    this.tweens.add({ targets: c, alpha: 0, duration: 300, onComplete: () => c.destroy(true) });
   }
 
   // ───────────────────────── 너트 창고 연출 ─────────────────────────
@@ -841,6 +902,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       }
       this.revivesUsed++;
       this.chain.pushBack(REVIVE.pushBack);
+      playSound('revive');
       this.layoutSegments();
       this.closeOverlay();
       this.state = 'playing';
@@ -872,7 +934,9 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     v.sprite.setVisible(false);
     v.label.setVisible(false);
     const isHead = v.seg.type === 'head' || v.seg.type === 'boss';
-    const count = isHead ? FX.headDebrisPerBreak : FX.debrisPerBreak;
+    const full = isHead ? FX.headDebrisPerBreak : FX.debrisPerBreak;
+    const count = this.lowSpec ? Math.max(1, Math.round(full * LOW_SPEC.debrisMul)) : full;
+    playSound(isHead ? 'bigBreak' : 'break');
     for (let i = 0; i < count; i++) this.debris[i % this.debris.length].explode(1, x, y);
     if (isHead) this.cameras.main.shake(180, 0.006);
     this.updateProgress();
@@ -883,6 +947,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     if (v.seg.type === 'supply') {
       this.pickQueue.unshift('supply');
       vibrate(HAPTICS.supply);
+      playSound('supply');
     }
     this.updateXpBar();
   }
@@ -914,7 +979,9 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     }
     this.state = 'picking';
     this.dragging = false;
+    playSound('levelUp');
     const c = showUpgradeOverlay(this, {
+      hint: this.firstRun ? T.ui.tutorialPick : undefined,
       title: reason === 'supply' ? T.ui.supplyBox : T.ui.levelUp,
       cards,
       build: this.build,
@@ -951,7 +1018,10 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   /** 돌진 예고 "!" 위치와 돌진 시작 흔들림 */
   private updateSurgeVisual(): void {
     const phase = this.surge.phase;
-    if (phase === 'rampUp' && this.prevSurgePhase !== 'rampUp') this.cameras.main.shake(120, 0.004);
+    if (phase === 'rampUp' && this.prevSurgePhase !== 'rampUp') {
+      this.cameras.main.shake(120, 0.004);
+      if (this.state === 'playing') playSound('surge');
+    }
     this.prevSurgePhase = phase;
     const mult = this.surge.multiplier;
     const showBadge = (phase === 'rampUp' || phase === 'hold' || phase === 'rampDown') && mult > 1.05;
@@ -962,7 +1032,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     if (this.smoke) {
       const puff = !!front && this.state === 'playing' && (this.surge.warning || phase === 'rampUp');
       if (puff && front) this.smoke.setPosition(front.sprite.x, front.sprite.y);
-      this.smoke.emitting = puff;
+      this.smoke.emitting = puff && !this.lowSpec;
     }
     if (!front || !this.surge.warning || this.state === 'ended') {
       this.surgeMark.setVisible(false);
@@ -1009,6 +1079,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   }
 
   private showPopup(x: number, y: number, dmg: number, crit: boolean): void {
+    if (this.lowSpec && !crit && this.popupCount++ % LOW_SPEC.popupEvery !== 0) return;
     let p = this.popups.find((q) => !q.active);
     if (!p) {
       // 가장 오래된 것을 재사용
@@ -1119,6 +1190,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     btn.on('pointerout', () => btn.setScale(1));
     btn.on('pointerup', () => {
       btn.setScale(1);
+      playSound('button');
       onTap();
     });
     c.add(btn);

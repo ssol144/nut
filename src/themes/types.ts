@@ -66,6 +66,9 @@ export interface ThemeText {
   ui: {
     tapToStart: string;
     dragHint: string;
+    /** 첫 판 안내 */
+    tutorialDrag: string;
+    tutorialPick: string;
     autoAimHint: string;
     paused: string;
     autoPaused: string;
@@ -197,6 +200,10 @@ export interface ThemeText {
     unlocked: (weaponName: string) => string;
     stageOpened: (name: string) => string;
     build: string;
+    copy: string;
+    copied: string;
+    /** 기록 복사 문구 (stage 예: "3-7") */
+    shareText: (stage: string, cleared: boolean, percent: number, weapons: string[]) => string;
   };
   dev: {
     title: string;
@@ -258,4 +265,18 @@ export interface Theme {
   warehouseSign: { x: number; y: number };
   /** 중앙형 방어 대상: 로봇 발밑 너트 더미 */
   drawNutPile(g: G): Size;
+  /** 효과음 (id → 합성할 음 목록). 재생은 platform/sound.ts */
+  sounds: Record<string, SoundSpec>;
 }
+
+/** 합성 음 하나 */
+export interface Tone {
+  wave: 'sine' | 'square' | 'sawtooth' | 'triangle' | 'noise';
+  freq: number;
+  freqEnd?: number;
+  dur: number;
+  vol: number;
+  delay?: number;
+  attack?: number;
+}
+export type SoundSpec = Tone[];

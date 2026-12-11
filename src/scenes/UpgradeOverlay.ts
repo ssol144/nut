@@ -23,6 +23,8 @@ export interface UpgradeOverlayOptions {
   onPick: (card: CardId) => void;
   /** 새로고침 가격과 보유 황금 너트. 없으면 버튼을 그리지 않음 */
   refresh?: { price: number; owned: number; onRefresh: () => void };
+  /** 첫 판 안내: 부제 대신 보여줄 설명 */
+  hint?: string;
 }
 
 export function showUpgradeOverlay(scene: Phaser.Scene, o: UpgradeOverlayOptions): Phaser.GameObjects.Container {
@@ -47,7 +49,12 @@ export function showUpgradeOverlay(scene: Phaser.Scene, o: UpgradeOverlayOptions
     })
     .setOrigin(0.5);
   const sub = scene.add
-    .text(W / 2, top - 38, T.ui.chooseUpgrade, { fontFamily: FONT, fontSize: '26px', fontStyle: '700', color: P.css.subText })
+    .text(W / 2, top - 38, o.hint ?? T.ui.chooseUpgrade, {
+      fontFamily: FONT,
+      fontSize: '26px',
+      fontStyle: o.hint ? '900' : '700',
+      color: o.hint ? P.css.gold : P.css.subText,
+    })
     .setOrigin(0.5);
   c.add([title, sub]);
 

@@ -1,6 +1,6 @@
 /**
  * 결과 화면 (4장). 클리어/실패, 생존 기록, 받은 보상, 다시 하기·다음 스테이지·로비로.
- * 그룹 순위 변화는 4단계(온라인), 기록 복사는 3-3단계에서 추가한다.
+ * 기록 복사: 결과를 한 줄 문구로 클립보드에 (14장). 그룹 순위 변화는 4단계(온라인).
  */
 import Phaser from 'phaser';
 import { REWARDS, SCREEN, STAGE_FORMULA } from '../config/balance';
@@ -11,7 +11,8 @@ import { maxPlayableStage } from '../core/save';
 import { getSave } from '../platform/storage';
 import { theme, TEX } from '../themes';
 import { ensureWorldTextures } from './BootScene';
-import { FONT, makeButton, makeText } from './ui';
+import { showTextDialog } from './textDialog';
+import { FONT, makeButton, makeText, toast } from './ui';
 
 const W = SCREEN.width;
 const H = SCREEN.height;
@@ -140,7 +141,27 @@ export class ResultScene extends Phaser.Scene {
     } else {
       makeButton(this, W / 2, by2, T.ui.retry, () => this.go('Battle', d.stage), { w: 520 });
     }
-    makeButton(this, W / 2, by2 + 105, T.ui.lobby, () => this.go('Lobby', canNext ? d.stage + 1 : d.stage), { w: 520 });
+    makeButton(this, W / 2 - 140, by2 + 105, T.ui.lobby, () => this.go('Lobby', canNext ? d.stage + 1 : d.stage), { w: 250 });
+    makeButton(this, W / 2 + 140, by2 + 105, T.result.copy, () => void this.copyRecord(), { w: 250 });
+  }
+
+  /** "너트 크래커 3-7 클리어! 생존 100% / 빌드: 레이저·드론·체인" */
+  private async copyRecord(): Promise<void> {
+    const d = this.d;
+    const st = buildStage(d.stage);
+    const text = T.result.shareText(
+      `${st.world}-${st.indexInWorld}`,
+      d.cleared,
+      d.rewards.percent,
+      d.weapons.map((w) => T.weaponNames[w] ?? w),
+    );
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error('no clipboard');
+      await navigator.clipboard.writeText(text);
+      toast(this, T.result.copied);
+    } catch {
+      await showTextDialog({ title: T.settings.copyManual, value: text, readOnly: true, okLabel: T.settings.close });
+    }
   }
 
   private go(scene: 'Battle' | 'Lobby', stage: number): void {

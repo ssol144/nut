@@ -233,6 +233,7 @@ export class WeaponSystem {
     const st = this.host.stats.laser;
     this.laserAcc += dt;
     const interval = 1 / st.fireRate;
+    if (this.laserAcc >= interval && this.robot.index === 0) this.host.sfx('shoot');
     while (this.laserAcc >= interval) {
       this.laserAcc -= interval;
       this.muzzleSide *= -1;

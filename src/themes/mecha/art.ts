@@ -254,6 +254,20 @@ export function drawIcon(g: G, iconId: string): Size {
       g.fillRoundedRect(20, 26, 8, 9, 2);
       return { w: 48, h: 48 };
     }
+    case 'hand': {
+      // 첫 판 안내: 위를 가리키는 손가락 (흰 장갑)
+      g.fillStyle(C.outline, 1);
+      g.fillRoundedRect(19, 2, 16, 36, 8);
+      g.fillRoundedRect(9, 26, 40, 34, 12);
+      g.fillStyle(0xffffff, 1);
+      g.fillRoundedRect(22, 5, 10, 32, 5);
+      g.fillRoundedRect(12, 29, 34, 28, 10);
+      g.fillStyle(C.robotShade, 1);
+      g.fillRect(18, 36, 2, 12);
+      g.fillRect(28, 38, 2, 12);
+      g.fillRect(37, 36, 2, 12);
+      return { w: 58, h: 64 };
+    }
     case 'gear': {
       // 설정: 톱니바퀴
       g.fillStyle(C.metalLight, 1);
