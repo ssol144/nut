@@ -72,8 +72,10 @@ export class LoginScene extends Phaser.Scene {
     } catch (e) {
       const code = (e as { code?: string }).code ?? '';
       const cancelled = code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request';
-      toast(this, cancelled ? T.login.cancelled : T.login.failed);
-      console.warn('login failed', code);
+      // 실패 원인을 짧게 같이 보여줌 (앱에서 설정 문제를 찾기 위해)
+      const detail = (code || String((e as { message?: string }).message ?? '')).slice(0, 40);
+      toast(this, cancelled ? T.login.cancelled : detail ? `${T.login.failed}\n(${detail})` : T.login.failed, undefined, 4000);
+      console.warn('login failed', code, e);
     } finally {
       if (this.scene.isActive()) label.setText(T.login.google);
       this.busy = false;
