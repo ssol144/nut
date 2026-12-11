@@ -87,9 +87,9 @@ export function makeText(
 }
 
 /** 화면 가운데 잠깐 떴다 사라지는 안내 */
-export function toast(scene: Phaser.Scene, s: string, y = scene.scale.height * 0.5): void {
+export function toast(scene: Phaser.Scene, s: string, y = scene.scale.height * 0.5, holdMs = 700): void {
   const t = makeText(scene, scene.scale.width / 2, y, s, 30, P.css.title, '800', true).setDepth(2000);
-  scene.tweens.add({ targets: t, y: y - 40, alpha: 0, delay: 700, duration: 500, onComplete: () => t.destroy() });
+  scene.tweens.add({ targets: t, y: y - 40, alpha: 0, delay: holdMs, duration: 500, onComplete: () => t.destroy() });
 }
 
 /** 같은 물체를 짧은 시간에 5번 누르면 실행 (개발자 메뉴 입구) */

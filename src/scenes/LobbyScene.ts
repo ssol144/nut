@@ -8,6 +8,7 @@ import { buildStage } from '../config/stages';
 import { isEndlessUnlocked } from '../core/endless';
 import { maxPlayableStage, stageRecord, type SaveData } from '../core/save';
 import { claimWeeklyReward, syncMyBoardEntries } from '../online/leaderboard';
+import { playSound } from '../platform/sound';
 import { getSave } from '../platform/storage';
 import { theme, TEX } from '../themes';
 import { ensureWorldTextures } from './BootScene';
@@ -75,7 +76,8 @@ export class LobbyScene extends Phaser.Scene {
     void claimWeeklyReward().then((r) => {
       if (!r || !this.scene.isActive()) return;
       this.topBar.refresh();
-      toast(this, T.lobby.weeklyReward(r.rank, r.nuts), 640);
+      playSound('reward');
+      toast(this, T.lobby.weeklyReward(r.rank, r.nuts), 640, 3500);
     });
   }
 
