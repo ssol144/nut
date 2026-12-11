@@ -263,7 +263,6 @@ export interface ThemeText {
     working: string;
     failed: string;
     cancelled: string;
-    appSoon: string;
   };
   shop: {
     title: string;

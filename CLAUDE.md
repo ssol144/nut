@@ -382,7 +382,7 @@ firestore.rules
 - 구글 로그인만 지원한다.
 - 웹: Firebase Auth의 구글 로그인 (popup, 실패 시 redirect).
 - Android APK: WebView 안에서는 웹 방식 구글 로그인이 동작하지 않으므로, 네이티브 플러그인(`@capacitor-firebase/authentication` 등)으로 구현하고 `auth.ts`에서 웹/네이티브를 분기한다.
-- Android 구글 로그인에는 서명 키의 SHA-1 지문을 Firebase 콘솔에 등록해야 한다. 디버그 키와 릴리스 키 지문을 모두 등록하도록 안내한다.
+- Android 구글 로그인에는 서명 키의 SHA-1 지문을 Firebase 콘솔에 등록해야 한다. 릴리스 키 지문을 등록한다 (5-2: 디버그 APK는 배포하지 않으므로 생략).
 - 첫 로그인 시 닉네임(2~8자, 한글·영문·숫자·_)을 정한다. **게임 전체에서 중복 불가** (4-2에서 사용자 결정: 내 닉네임 하나를 보유하고 어느 그룹에 들어가든 그 이름으로 참가). 대소문자는 같은 이름으로 본다.
 
 ### 12-2. 친구 그룹
@@ -490,6 +490,11 @@ Firestore 무료 한도는 읽기 하루 50,000회, 쓰기 하루 20,000회다. 
   - 버전 이름은 `src/config/version.ts`, versionCode는 GitHub Actions 실행 번호 (빌드마다 1씩 오름).
   - 서명 키: PKCS12 키스토어, 별칭 `nutcracker`, 키·저장소 비밀번호 같음. 저장소 Secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`. Secrets가 없으면 테스트용 디버그 APK를 만든다 (빌드마다 서명이 달라 업데이트 설치 불가).
   - 앱 안 진동은 Capacitor Haptics, 웹은 브라우저 진동 (`platform/haptics.ts`).
+- 5-2 구현 (앱 안 구글 로그인):
+  - `@capacitor-firebase/authentication`으로 안드로이드 계정 선택 창을 띄워 구글 ID 토큰만 받고(`skipNativeAuth`), 그 토큰으로 웹 Firebase SDK에 로그인한다. 그래서 저장·랭킹 코드는 웹과 같다. 로그아웃하면 안드로이드 쪽 구글 로그인도 끊어 다음에 계정을 다시 고른다.
+  - 이 플러그인은 웹용으로 Firebase 12를 요구하지만 앱에서는 웹 부분을 쓰지 않으므로 `package.json` overrides로 13을 그대로 쓴다.
+  - Firebase 콘솔에 Android 앱(`com.nutcracker.game`)을 등록하고 릴리스 키 SHA-1·SHA-256을 넣는다. 디버그 APK는 빌드마다 키가 달라 쓰지 않으므로 디버그 지문은 등록하지 않는다.
+  - `google-services.json`은 git에 없고 저장소 Secret `GOOGLE_SERVICES_JSON`에 둔다. 없으면 APK 빌드가 실패한다 (설정 없이 만든 앱은 실행하자마자 멈추기 때문).
 - 아이폰 사용자용 웹 버전을 Firebase Hosting(무료)에 올리는 방법도 안내한다. 웹 도메인을 Firebase Auth 허용 도메인에 등록한다.
 - 4단계 동안의 테스트 사이트는 GitHub Pages(`https://ssol144.github.io/nut/`, `.github/workflows/pages.yml`, main에 올릴 때마다 갱신). Firebase 설정값은 저장소 Actions Variables에 둔다. 5단계에서 Firebase Hosting으로 옮긴다.
 - 친구들에게 APK 설치법 안내문(출처를 알 수 없는 앱 허용, Play 프로텍트 경고 시 대처)을 `docs/설치안내.md`로 만든다.

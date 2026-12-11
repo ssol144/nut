@@ -4,6 +4,7 @@
 # 필요한 저장소 Secrets (Settings → Secrets and variables → Actions → Secrets, git에는 없음):
 #   ANDROID_KEYSTORE_BASE64    릴리스 키스토어 파일을 base64로 바꾼 글자
 #   ANDROID_KEYSTORE_PASSWORD  키스토어 비밀번호
+#   GOOGLE_SERVICES_JSON       Firebase 콘솔의 안드로이드 앱 설정 파일(google-services.json) 내용
 # Secrets가 없으면 테스트용(디버그 서명) APK를 만든다. 디버그 APK는 빌드마다 서명이 달라 업데이트 설치가 안 되니 친구들에게 주지 않는다.
 name: Android APK
 
@@ -44,6 +45,19 @@ jobs:
           java-version: 21
           cache: gradle
       - run: npx cap sync android
+
+      # 앱 안 구글 로그인(5-2)에 필요한 Firebase 안드로이드 설정 파일. 저장소 Secret GOOGLE_SERVICES_JSON에 둔다 (git에는 없음)
+      - name: Firebase 안드로이드 설정 파일
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -z "$GOOGLE_SERVICES_JSON" ]; then
+            echo "::error::GOOGLE_SERVICES_JSON Secret이 없습니다. Firebase 콘솔에서 받은 google-services.json 내용을 저장소 Secrets에 넣어 주세요."
+            exit 1
+          fi
+          printf '%s' "$GOOGLE_SERVICES_JSON" > app/google-services.json
+          node -e "const j=require('./app/google-services.json'); const ok=j.client.some(c=>c.client_info.android_client_info.package_name==='com.nutcracker.game'); if(!ok){console.error('패키지 이름 com.nutcracker.game 앱이 없습니다'); process.exit(1)} console.log('google-services.json OK')"
+        working-directory: android
 
       - name: 키스토어 준비
         id: keystore

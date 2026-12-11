@@ -72,7 +72,7 @@ export class LoginScene extends Phaser.Scene {
     } catch (e) {
       const code = (e as { code?: string }).code ?? '';
       const cancelled = code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request';
-      toast(this, code === 'app/native-login-pending' ? T.login.appSoon : cancelled ? T.login.cancelled : T.login.failed);
+      toast(this, cancelled ? T.login.cancelled : T.login.failed);
       console.warn('login failed', code);
     } finally {
       if (this.scene.isActive()) label.setText(T.login.google);

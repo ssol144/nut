@@ -1,7 +1,8 @@
 /**
  * 구글 로그인 (12-1장).
  * 웹: 팝업으로 로그인, 팝업이 막히면 페이지 이동(redirect) 방식.
- * Android APK(5단계): WebView에서는 웹 방식이 안 되므로 네이티브 플러그인으로 분기한다 (여기에 추가).
+ * Android APK(5-2): WebView에서는 웹 방식이 안 되므로 네이티브 플러그인으로 구글 계정을 고르고,
+ * 받은 ID 토큰으로 웹 Firebase에 로그인한다 (그래서 이후 저장·랭킹 코드는 웹과 같다).
  */
 import { Capacitor } from '@capacitor/core';
 import type { Auth, User } from 'firebase/auth';
@@ -93,10 +94,26 @@ export function onAccountChanged(fn: (a: Account | null) => void): () => void {
 
 /** 로그인 성공 시 계정, 취소·실패 시 오류 코드를 던진다 */
 export async function signInWithGoogle(): Promise<Account | null> {
-  // 앱(APK) 안의 WebView에서는 웹 방식 구글 로그인이 안 된다 (12-1장). 앱 전용 로그인은 5-2에서
-  if (Capacitor.isNativePlatform()) throw Object.assign(new Error('native login pending'), { code: 'app/native-login-pending' });
   const a = await getAuthInstance();
   const m = await import('firebase/auth');
+  if (Capacitor.isNativePlatform()) {
+    const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
+    let idToken: string | undefined;
+    try {
+      const r = await FirebaseAuthentication.signInWithGoogle({ skipNativeAuth: true });
+      idToken = r.credential?.idToken;
+    } catch (e) {
+      // 계정 선택 창을 닫은 경우 → 취소로 처리
+      const msg = String((e as { message?: string }).message ?? e).toLowerCase();
+      if (msg.includes('cancel')) throw Object.assign(new Error('cancelled'), { code: 'auth/popup-closed-by-user' });
+      throw e;
+    }
+    if (!idToken) throw Object.assign(new Error('no id token'), { code: 'auth/no-id-token' });
+    const r = await m.signInWithCredential(a, m.GoogleAuthProvider.credential(idToken));
+    current = toAccount(r.user);
+    setGuest(false);
+    return current;
+  }
   const provider = new m.GoogleAuthProvider();
   provider.setCustomParameters({ prompt: 'select_account' });
   try {
@@ -120,6 +137,11 @@ export async function signOutAccount(): Promise<void> {
   const m = await import('firebase/auth');
   await m.signOut(auth);
   current = null;
+  // 앱: 다음 로그인 때 계정을 다시 고를 수 있게 안드로이드 쪽 구글 로그인도 끊는다
+  if (Capacitor.isNativePlatform()) {
+    const { FirebaseAuthentication } = await import('@capacitor-firebase/authentication');
+    await FirebaseAuthentication.signOut().catch(() => null);
+  }
 }
 
 /** "로그인 없이 하기"를 골랐는지 (다음부터 로그인 화면을 건너뜀) */

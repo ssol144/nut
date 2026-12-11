@@ -286,7 +286,6 @@ export const text: ThemeText = {
     working: '로그인 중...',
     failed: '로그인하지 못했습니다. 다시 시도해 주세요',
     cancelled: '로그인을 취소했습니다',
-    appSoon: '앱 로그인은 다음 업데이트에서 열려요',
   },
   shop: {
     title: '상점',
