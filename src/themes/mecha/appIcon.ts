@@ -35,10 +35,12 @@ export const APP_ICON_VARIANTS: Variant[] = [
   { bg: { kind: 'pastel', color: 0xd9f1e4, shadow: 0xb7dfc9 }, fur: 0xf0c48a, furDark: 0xd99b5a, belly: 0xffffff, stripes: false, eyes: 'happy', stuffed: true },
   // 4. 2번 햄스터 + 게임과 같은 우주 배경
   { bg: { kind: 'space' }, fur: 0xf5c27e, furDark: 0xe39a52, belly: 0xfffaf0, stripes: true, eyes: 'dot', stuffed: false },
+  // 5. 3번(민트 배경, 볼 빵빵, 눈 감고 냠냠) + 1번 털색·줄무늬 (사용자 선택)
+  { bg: { kind: 'pastel', color: 0xd9f1e4, shadow: 0xb7dfc9 }, fur: 0xe9cf9e, furDark: 0xc9a46e, belly: 0xffffff, stripes: true, eyes: 'happy', stuffed: true },
 ];
 
 /** 확정 시안 (APP_ICON_VARIANTS 번호, 1부터) */
-export const APP_ICON_DEFAULT = 1;
+export const APP_ICON_DEFAULT = 5;
 
 function variantOf(n?: number): Variant {
   return APP_ICON_VARIANTS[(n ?? APP_ICON_DEFAULT) - 1] ?? APP_ICON_VARIANTS[0];
