@@ -269,10 +269,11 @@ export const PULSE = {
 
 /** 중앙형 조준 조작 (5-7장) */
 export const AIM = {
-  /** 좌우로 1px 끌 때 도는 각도 (라디안). 0.009 ≈ 700px에 한 바퀴 */
-  radPerPx: 0.009,
-  /** 손을 뗀 뒤 자동 조준으로 돌아가기까지 (초) */
-  autoResumeDelay: 1.0,
+  /** 손가락이 로봇에서 이보다 가까우면 방향을 바꾸지 않음 (흔들림 방지, px) */
+  minFingerDist: 60,
+  /** 자동/고정 조준 버튼 크기 */
+  buttonW: 180,
+  buttonH: 64,
   /** 조준 화살표가 로봇 중심에서 떨어진 거리 */
   arrowRadius: 82,
 } as const;

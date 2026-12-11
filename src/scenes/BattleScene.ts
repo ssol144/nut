@@ -92,13 +92,11 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   private layout!: Layout;
   /** 이번 스테이지 열차 모양 */
   private look!: StageLook;
-  /** 중앙형 직접 조준: 손가락으로 돌린 각도. null이면 자동 조준 */
+  /** 중앙형 직접 조준: 손가락 쪽 각도. 손을 떼도 유지하고, null이면 자동 조준 */
   private manualAim: number | null = null;
-  private aimDragStartX = 0;
-  private aimStartAngle = 0;
   private aimDragging = false;
-  /** 손을 뗀 뒤 자동 조준으로 돌아가는 실제 시각 (ms) */
-  private manualAimUntil = 0;
+  private aimBtnBg?: Phaser.GameObjects.Rectangle;
+  private aimBtnText?: Phaser.GameObjects.Text;
   private aimArrows: Phaser.GameObjects.Image[] = [];
   private smoke?: Phaser.GameObjects.Particles.ParticleEmitter;
   /** 로봇들. [0]이 조종하는 로봇 */
@@ -202,7 +200,8 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.weapons = [];
     this.manualAim = null;
     this.aimDragging = false;
-    this.manualAimUntil = 0;
+    this.aimBtnBg = undefined;
+    this.aimBtnText = undefined;
     this.aimArrows = [];
     this.smoke = undefined;
     this.guarded = [];
@@ -257,6 +256,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.player = this.robots[0];
     if (this.layout.kind === 'center') {
       this.aimArrows = this.robots.map((r) => this.add.image(r.x, r.y, TEX.icon('aimArrow')).setDepth(505));
+      this.createAimButton();
     }
     this.smoke = this.add.particles(0, 0, TEX.icon('smoke'), {
       speed: { min: 20, max: 60 },
@@ -317,8 +317,8 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
 
   /**
    * 하단형: 항상 위.
-   * 중앙형: 손가락으로 돌리는 중이거나 뗀 지 잠깐 동안은 직접 조준한 방향,
-   * 그 밖에는 화면에 보이는 칸 중 가장 앞선(방어선에 가장 가까운) 칸.
+   * 중앙형: 직접 조준(손가락 쪽, 뗀 뒤에도 유지)이면 그 방향,
+   * 자동 조준이면 화면에 보이는 칸 중 가장 앞선(방어선에 가장 가까운) 칸.
    */
   aimAngle(x: number, y: number): number {
     if (this.layout.aim === 'up') return -Math.PI / 2;
@@ -617,15 +617,14 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
         this.dragStartX = p.x;
         this.playerStartX = this.player.x;
       } else if (this.state === 'playing') {
-        // 중앙형: 좌우로 끌어 조준 방향을 돌린다
+        // 중앙형: 손가락이 있는 쪽을 조준하고, 손을 떼도 그 방향을 유지한다
         this.aimDragging = true;
-        this.aimDragStartX = p.x;
-        this.aimStartAngle = this.manualAim ?? this.aimAngle(this.player.x, this.player.y);
+        this.aimAt(p.x, p.y);
       }
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       if (this.aimDragging && p.isDown && this.state === 'playing') {
-        this.manualAim = this.aimStartAngle + (p.x - this.aimDragStartX) * AIM.radPerPx;
+        this.aimAt(p.x, p.y);
         return;
       }
       if (!this.dragging || !p.isDown || this.state !== 'playing') return;
@@ -637,10 +636,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     });
     const stop = () => {
       this.dragging = false;
-      if (this.aimDragging) {
-        this.aimDragging = false;
-        this.manualAimUntil = this.time.now + AIM.autoResumeDelay * 1000;
-      }
+      this.aimDragging = false;
     };
     this.input.on('pointerup', stop);
     this.input.on('pointerupoutside', stop);
@@ -1122,10 +1118,43 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.surgeMark.setVisible(true).setPosition(front.sprite.x, front.sprite.y - front.radius - 34);
   }
 
-  /** 중앙형 조준 화살표. 손을 떼고 잠시 뒤 자동 조준으로 돌아간다 */
+  /** 손가락 위치 쪽으로 직접 조준. 로봇 바로 위를 누르면 방향이 흔들리므로 무시 */
+  private aimAt(px: number, py: number): void {
+    const dx = px - this.player.x;
+    const dy = py - this.player.y;
+    if (Math.hypot(dx, dy) < AIM.minFingerDist) return;
+    this.manualAim = Math.atan2(dy, dx);
+    this.hideTutorial();
+    this.refreshAimButton();
+  }
+
+  /** 중앙형 조준 버튼: 자동 조준 ↔ 고정 조준(지금 방향 유지) */
+  private createAimButton(): void {
+    const w = AIM.buttonW;
+    const h = AIM.buttonH;
+    this.aimBtnBg = this.add.rectangle(0, 0, w, h, P.hex.button, 1).setStrokeStyle(3, P.hex.buttonEdge, 0.8);
+    this.aimBtnText = this.add
+      .text(0, 0, '', { fontFamily: FONT, fontSize: '24px', fontStyle: '900', color: P.css.title })
+      .setOrigin(0.5);
+    const btn = this.add.container(W - w / 2 - 16, H - h / 2 - 12, [this.aimBtnBg, this.aimBtnText]).setDepth(910);
+    btn.setSize(w, h).setInteractive({ useHandCursor: true });
+    btn.on('pointerdown', () => {
+      if (this.state !== 'playing') return;
+      this.manualAim = this.manualAim === null ? this.aimAngle(this.player.x, this.player.y) : null;
+      this.refreshAimButton();
+    });
+    this.refreshAimButton();
+  }
+
+  private refreshAimButton(): void {
+    const auto = this.manualAim === null;
+    this.aimBtnText?.setText(auto ? T.ui.aimAuto : T.ui.aimHold);
+    this.aimBtnBg?.setFillStyle(auto ? P.hex.button : P.hex.rarity.epic, 1);
+  }
+
+  /** 중앙형 조준 화살표 (직접 조준이면 진하게) */
   private updateAim(): void {
     if (this.layout.kind !== 'center') return;
-    if (!this.aimDragging && this.manualAim !== null && this.time.now >= this.manualAimUntil) this.manualAim = null;
     const manual = this.manualAim !== null;
     this.robots.forEach((r, i) => {
       const arrow = this.aimArrows[i];
