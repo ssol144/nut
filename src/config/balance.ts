@@ -181,16 +181,6 @@ export const DRONE = {
   radius: 18,
 } as const;
 
-export const RAILGUN = {
-  /** 발사 간격 (초) */
-  interval: 1.4,
-  damage: 6,
-  pierce: 3,
-  speed: 1900,
-  radius: 12,
-  poolSize: 12,
-} as const;
-
 export const CHAIN_LIGHTNING = {
   interval: 1.1,
   damage: 3,
@@ -236,12 +226,14 @@ export const ROLLER = {
   centerExtraBounces: 2,
 } as const;
 
-/** 유도 미사일: 가까운 칸을 쫓아가 폭발 */
+/** 유도 미사일: 가까운 칸을 쫓아가 폭발하고, 관통 수만큼 다음 칸으로 다시 쫓아감 (레일건 관통을 합침) */
 export const MISSILE = {
   interval: 1.8,
   /** 한 번에 쏘는 수 */
   count: 2,
   damage: 3,
+  /** 미사일 하나가 맞힐 수 있는 칸 수 (맞을 때마다 폭발) */
+  pierce: 2,
   /** 폭발 범위 피해 (맞은 칸 주변) */
   blastRadius: 60,
   blastDamage: 1.5,
@@ -288,11 +280,11 @@ export const CARD_WEIGHT = {
 export const UPGRADES = {
   'laser.streams': { perLevel: 1, max: 4 },
   'drone.count': { perLevel: 1, max: 4 },
-  'railgun.pierce': { perLevel: 1, max: 4 },
   'chain.bounce': { perLevel: 1, max: 4 },
   'frost.slow': { perLevel: 0.1, max: 4 },
   'roller.bounce': { perLevel: 1, max: 4 },
   'missile.count': { perLevel: 1, max: 4 },
+  'missile.pierce': { perLevel: 1, max: 3 },
   'pulse.radius': { perLevel: 40, max: 4 },
   'common.attack': { perLevel: 0.2, max: 5 },
   'common.rate': { perLevel: 0.15, max: 5 },
@@ -397,14 +389,15 @@ export const ACHIEVEMENT = {
   worldClearNuts: 100,
   perfect10: { target: 10, nuts: 50 },
   allStages: { nuts: 200 },
-  allWeapons: { target: 8, nuts: 100 },
+  allWeapons: { target: 7, nuts: 100 },
   destroy10k: { target: 10_000, nuts: 50 },
   cardLv10: { target: 10, nuts: 100 },
 } as const;
 
 /** 저장 (11장) */
 export const SAVE = {
-  version: 1,
+  /** 2: 레일건 카드를 유도 미사일 카드로 합침 */
+  version: 2,
   /** 저장값이 이 범위를 벗어나면 잘라낸다 (깨진 데이터 대비) */
   maxCurrency: 1e12,
 } as const;

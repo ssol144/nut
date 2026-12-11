@@ -11,7 +11,6 @@ import {
   MAX_WEAPONS,
   MISSILE,
   PULSE,
-  RAILGUN,
   ROLLER,
   UPGRADES,
   XP,
@@ -127,11 +126,10 @@ export interface BuildStats {
   critChance: number;
   laser: { streams: number; fireRate: number };
   drone: { count: number; angularSpeed: number };
-  railgun: { pierce: number; interval: number };
   chain: { bounces: number; interval: number };
   frost: { slow: number; interval: number };
   roller: { bounces: number; interval: number };
-  missile: { count: number; interval: number };
+  missile: { count: number; pierce: number; interval: number };
   pulse: { radius: number; interval: number };
 }
 
@@ -144,11 +142,10 @@ export function computeStats(build: RunBuild): BuildStats {
     critChance: Math.min(1, lv('common.crit')),
     laser: { streams: 1 + lv('laser.streams'), fireRate: LASER.fireRate * rateMul },
     drone: { count: DRONE.count + lv('drone.count'), angularSpeed: DRONE.angularSpeed * rateMul },
-    railgun: { pierce: RAILGUN.pierce + lv('railgun.pierce'), interval: RAILGUN.interval / rateMul },
     chain: { bounces: CHAIN_LIGHTNING.bounces + lv('chain.bounce'), interval: CHAIN_LIGHTNING.interval / rateMul },
     frost: { slow: Math.min(0.9, FROST.slow + lv('frost.slow')), interval: FROST.interval / rateMul },
     roller: { bounces: ROLLER.bounces + lv('roller.bounce'), interval: ROLLER.interval / rateMul },
-    missile: { count: MISSILE.count + lv('missile.count'), interval: MISSILE.interval / rateMul },
+    missile: { count: MISSILE.count + lv('missile.count'), pierce: MISSILE.pierce + lv('missile.pierce'), interval: MISSILE.interval / rateMul },
     pulse: { radius: PULSE.radius + lv('pulse.radius'), interval: PULSE.interval / rateMul },
   };
 }
@@ -175,8 +172,6 @@ export function cardEffect(build: RunBuild, card: CardId): CardEffect | null {
       return { from: before.laser.streams, to: after.laser.streams, unit: 'count', level, max };
     case 'drone.count':
       return { from: before.drone.count, to: after.drone.count, unit: 'count', level, max };
-    case 'railgun.pierce':
-      return { from: before.railgun.pierce, to: after.railgun.pierce, unit: 'count', level, max };
     case 'chain.bounce':
       return { from: before.chain.bounces, to: after.chain.bounces, unit: 'count', level, max };
     case 'frost.slow':
@@ -185,6 +180,8 @@ export function cardEffect(build: RunBuild, card: CardId): CardEffect | null {
       return { from: before.roller.bounces, to: after.roller.bounces, unit: 'count', level, max };
     case 'missile.count':
       return { from: before.missile.count, to: after.missile.count, unit: 'count', level, max };
+    case 'missile.pierce':
+      return { from: before.missile.pierce, to: after.missile.pierce, unit: 'count', level, max };
     case 'pulse.radius':
       return { from: before.pulse.radius, to: after.pulse.radius, unit: 'count', level, max };
     case 'common.attack':

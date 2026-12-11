@@ -91,10 +91,10 @@ describe('업적', () => {
     expect(s.goldNuts).toBe(ACHIEVEMENT.worldClearNuts);
     expect(claimAchievement(s, 'world1')).toBeNull();
   });
-  it('무기 8종 해금 업적은 해금 수로 판단', () => {
+  it('무기 7종 해금 업적은 해금 수로 판단', () => {
     const s = createDefaultSave();
     const a = ACHIEVEMENTS.find((x) => x.id === 'allWeapons')!;
-    expect(a.target).toBe(8);
+    expect(a.target).toBe(7);
     expect(canClaimAchievement(s, a)).toBe(false);
     const all = { ...s, cards: Object.fromEntries(Object.entries(s.cards).map(([k, c]) => [k, { ...c, unlocked: true }])) };
     expect(canClaimAchievement(all, a)).toBe(true);

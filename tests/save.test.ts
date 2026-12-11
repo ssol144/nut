@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { createDefaultSave, maxPlayableStage, parseSave, serializeSave, unlockedWeapons } from '../src/core/save';
 
 describe('저장 데이터', () => {
-  it('기본값: 기본 무기 5종만 해금, 1스테이지만 도전 가능', () => {
+  it('기본값: 기본 무기 4종만 해금, 1스테이지만 도전 가능', () => {
     const s = createDefaultSave();
-    expect(s.version).toBe(1);
-    expect(unlockedWeapons(s)).toEqual(['laser', 'drone', 'railgun', 'missile', 'pulse']);
+    expect(s.version).toBe(2);
+    expect(unlockedWeapons(s)).toEqual(['laser', 'drone', 'missile', 'pulse']);
     expect(maxPlayableStage(s)).toBe(1);
   });
 
@@ -41,6 +41,22 @@ describe('저장 데이터', () => {
     expect(s.cards.laser).toEqual({ unlocked: true, level: 1, shards: 0 }); // 기본 무기는 잠기지 않음
     expect('hacker' in s.cards).toBe(false);
     expect(s.settings).toEqual({ speed2x: false, sound: false, vibration: true, lowSpec: false });
+  });
+
+  it('버전 1 → 2: 레일건 카드를 유도 미사일 카드로 합침 (레벨은 높은 쪽, 조각은 합침)', () => {
+    const s = parseSave({
+      version: 1,
+      cards: { railgun: { unlocked: true, level: 6, shards: 7 }, missile: { unlocked: true, level: 3, shards: 4 } },
+    });
+    expect(s.version).toBe(2);
+    expect(s.cards.missile).toEqual({ unlocked: true, level: 6, shards: 11 });
+    expect('railgun' in s.cards).toBe(false);
+    // 미사일 기록이 없던 옛 저장
+    const t = parseSave({ version: 1, cards: { railgun: { unlocked: true, level: 2, shards: 5 } } });
+    expect(t.cards.missile).toEqual({ unlocked: true, level: 2, shards: 5 });
+    // 버전 2 저장은 그대로
+    const u = parseSave({ version: 2, cards: { missile: { unlocked: true, level: 4, shards: 1 } } });
+    expect(u.cards.missile).toEqual({ unlocked: true, level: 4, shards: 1 });
   });
 
   it('도전 가능 스테이지는 50을 넘지 않음', () => {

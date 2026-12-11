@@ -3,7 +3,7 @@
  * 수치는 balance.ts, 강화 반영 수치는 core/upgrades.computeStats에서 온다.
  */
 import Phaser from 'phaser';
-import { CHAIN_LIGHTNING, DRONE, FROST, LASER, MISSILE, PULSE, RAILGUN, ROLLER, SCREEN } from '../../config/balance';
+import { CHAIN_LIGHTNING, DRONE, FROST, LASER, MISSILE, PULSE, ROLLER, SCREEN } from '../../config/balance';
 import { circlesOverlap, findNearest } from '../../core/combat';
 import { theme, TEX } from '../../themes';
 import type { WeaponId } from '../../config/weapons';
@@ -19,9 +19,11 @@ interface Shot {
   active: boolean;
   vx: number;
   vy: number;
-  /** 레일건: 남은 관통 수, 롤러: 남은 위아래 반사 수 */
+  /** 롤러: 남은 위아래 반사 수, 미사일: 남은 비행 시간 */
   left: number;
-  /** 레일건: 이미 맞힌 마디 index */
+  /** 미사일: 남은 관통 수 */
+  pierce: number;
+  /** 미사일: 이미 맞힌 마디 index */
   hitSet: Set<number>;
   /** 롤러: 마디별 다음 타격 가능 시각 */
   cooldown: Map<number, number>;
@@ -33,7 +35,7 @@ class ShotPool {
   constructor(scene: Phaser.Scene, key: string, size: number, depth: number) {
     for (let i = 0; i < size; i++) {
       const img = scene.add.image(-200, -200, key).setDepth(depth).setVisible(false);
-      this.shots.push({ img, active: false, vx: 0, vy: 0, left: 0, hitSet: new Set(), cooldown: new Map() });
+      this.shots.push({ img, active: false, vx: 0, vy: 0, left: 0, pierce: 0, hitSet: new Set(), cooldown: new Map() });
     }
   }
 
@@ -44,9 +46,10 @@ class ShotPool {
     s.vx = vx;
     s.vy = vy;
     s.left = left;
+    s.pierce = 0;
     s.hitSet.clear();
     s.cooldown.clear();
-    // 길쭉한 탄(레이저·레일건)은 날아가는 방향으로 돌림 (그림은 위쪽 기준)
+    // 길쭉한 탄(레이저 등)은 날아가는 방향으로 돌림 (그림은 위쪽 기준)
     s.img.setPosition(x, y).setVisible(true).setRotation(rotate ? Math.atan2(vy, vx) + Math.PI / 2 : 0);
     return s;
   }
@@ -81,7 +84,6 @@ interface Fx {
 
 export class WeaponSystem {
   private lasers: ShotPool;
-  private rails: ShotPool;
   private bolts: ShotPool;
   private frosts: ShotPool;
   private rollers: ShotPool;
@@ -95,7 +97,6 @@ export class WeaponSystem {
 
   private laserAcc = 0;
   private muzzleSide = 1;
-  private railAcc = 0;
   private chainAcc = 0;
   private frostAcc = 0;
   private rollerAcc = 0;
@@ -110,7 +111,6 @@ export class WeaponSystem {
     private readonly robot: RobotRef,
   ) {
     this.lasers = new ShotPool(scene, TEX.projectile('laser'), LASER.poolSize, 400);
-    this.rails = new ShotPool(scene, TEX.projectile('railgun'), RAILGUN.poolSize, 401);
     this.bolts = new ShotPool(scene, TEX.projectile('chain'), CHAIN_LIGHTNING.poolSize, 402);
     this.frosts = new ShotPool(scene, TEX.projectile('frost'), FROST.poolSize, 402);
     this.rollers = new ShotPool(scene, TEX.projectile('roller'), ROLLER.poolSize, 403);
@@ -141,7 +141,7 @@ export class WeaponSystem {
 
   /** 판이 끝나면 화면의 탄을 모두 치움 */
   clear(): void {
-    for (const p of [this.lasers, this.rails, this.bolts, this.frosts, this.rollers, this.missiles]) p.killAll();
+    for (const p of [this.lasers, this.bolts, this.frosts, this.rollers, this.missiles]) p.killAll();
     this.pulses.length = 0;
     for (const d of this.drones) d.setVisible(false);
     this.fx.length = 0;
@@ -152,13 +152,11 @@ export class WeaponSystem {
   update(dt: number): void {
     this.updateLaser(dt);
     if (this.host.has('drone') && this.drones.length > 0) this.updateDrones(dt);
-    if (this.host.has('railgun')) this.fireRail(dt);
     if (this.host.has('chain')) this.fireChain(dt);
     if (this.host.has('frost')) this.fireFrost(dt);
     if (this.host.has('roller')) this.fireRoller(dt);
     if (this.host.has('missile')) this.fireMissiles(dt);
     if (this.host.has('pulse')) this.firePulse(dt);
-    this.moveRails(dt);
     this.moveBolts(dt);
     this.moveFrosts(dt);
     this.moveRollers(dt);
@@ -300,37 +298,6 @@ export class WeaponSystem {
       if (t) {
         cd.set(t.view.seg.index, now + DRONE.hitCooldown);
         this.hit(t, DRONE.damage, 'drone');
-      }
-    }
-  }
-
-  // ───────────────────────── 레일건 ─────────────────────────
-
-  private fireRail(dt: number): void {
-    const st = this.host.stats.railgun;
-    this.railAcc += dt;
-    if (this.railAcc >= st.interval) {
-      this.railAcc -= st.interval;
-      const m = this.muzzle();
-      this.rails.spawn(m.x, m.y, m.dx * RAILGUN.speed, m.dy * RAILGUN.speed, st.pierce, true);
-    }
-  }
-
-  private moveRails(dt: number): void {
-    for (const s of this.rails.shots) {
-      if (!s.active) continue;
-      s.img.x += s.vx * dt;
-      s.img.y += s.vy * dt;
-      if (this.offscreen(s)) {
-        this.rails.kill(s);
-        continue;
-      }
-      const t = this.firstHit(s.img.x, s.img.y, RAILGUN.radius, (q) => s.hitSet.has(q.view.seg.index));
-      if (t) {
-        s.hitSet.add(t.view.seg.index);
-        this.hit(t, RAILGUN.damage, 'railgun');
-        s.left--;
-        if (s.left <= 0) this.rails.kill(s);
       }
     }
   }
@@ -484,7 +451,8 @@ export class WeaponSystem {
       // 부채꼴로 퍼져 나간 뒤 목표를 향해 꺾인다
       const k = st.count === 1 ? 0 : i / (st.count - 1) - 0.5;
       const a = m.angle + k * MISSILE.spread * 2;
-      this.missiles.spawn(m.x, m.y, Math.cos(a) * MISSILE.speed, Math.sin(a) * MISSILE.speed, MISSILE.lifetime, true);
+      const s = this.missiles.spawn(m.x, m.y, Math.cos(a) * MISSILE.speed, Math.sin(a) * MISSILE.speed, MISSILE.lifetime, true);
+      if (s) s.pierce = st.pierce;
     }
   }
 
@@ -502,7 +470,7 @@ export class WeaponSystem {
       let best: Target | undefined;
       let bestD = Infinity;
       for (const t of targets) {
-        if (!t.view.seg.alive) continue;
+        if (!t.view.seg.alive || s.hitSet.has(t.view.seg.index)) continue;
         const d = (t.x - img.x) ** 2 + (t.y - img.y) ** 2;
         if (d < bestD) {
           bestD = d;
@@ -527,9 +495,12 @@ export class WeaponSystem {
         this.missiles.kill(s);
         continue;
       }
-      const t = this.firstHit(img.x, img.y, MISSILE.radius);
+      const t = this.firstHit(img.x, img.y, MISSILE.radius, (q) => s.hitSet.has(q.view.seg.index));
       if (!t) continue;
-      this.missiles.kill(s);
+      // 관통: 맞힌 칸은 기억하고, 남은 관통 수가 있으면 다음 가까운 칸으로 다시 쫓아감
+      s.hitSet.add(t.view.seg.index);
+      s.pierce--;
+      if (s.pierce <= 0) this.missiles.kill(s);
       this.hit(t, MISSILE.damage, 'missile');
       // 주변 폭발
       const r2 = MISSILE.blastRadius;

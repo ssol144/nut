@@ -168,7 +168,23 @@ function normalize(raw: Obj): SaveData {
 }
 
 /** 이전 버전 → 다음 버전 변환. 키 = 변환 전 버전 */
-const MIGRATIONS: Record<number, (raw: Obj) => Obj> = {};
+const MIGRATIONS: Record<number, (raw: Obj) => Obj> = {
+  // 1 → 2: 레일건이 유도 미사일(관통)로 합쳐짐. 레일건 카드의 레벨·조각을 미사일 카드로 옮긴다 (레벨은 높은 쪽, 조각은 합침)
+  1: (raw) => {
+    if (!isObj(raw.cards) || !isObj(raw.cards.railgun)) return raw;
+    const { railgun, ...rest } = raw.cards;
+    const r = railgun as Obj;
+    const m = isObj(rest.missile) ? rest.missile : {};
+    const lvl = (c: Obj) => int(c.level, 1, 1, 999);
+    const sh = (c: Obj) => int(c.shards, 0, 0, SAVE.maxCurrency);
+    const missile = {
+      unlocked: bool(m.unlocked, false) || bool(r.unlocked, false),
+      level: Math.max(lvl(m), lvl(r)),
+      shards: Math.min(SAVE.maxCurrency, sh(m) + sh(r)),
+    };
+    return { ...raw, cards: { ...rest, missile } };
+  },
+};
 
 /** 어떤 값이 들어와도 쓸 수 있는 저장 데이터를 돌려준다 */
 export function parseSave(input: unknown): SaveData {

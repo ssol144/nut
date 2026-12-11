@@ -30,8 +30,6 @@ export const COLORS = {
   crater: 0x2c3552,
   drone: 0xff9a3c,
   droneLight: 0xffd29a,
-  rail: 0xc28bff,
-  railCore: 0xf5ecff,
   bolt: 0xffe45c,
   boltCore: 0xffffff,
   frost: 0x8fe3ff,

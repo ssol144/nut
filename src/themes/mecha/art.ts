@@ -112,17 +112,6 @@ export function drawProjectile(g: G, weaponId: string): Size {
       g.fillCircle(20, 23, 4);
       return { w: 40, h: 38 };
     }
-    case 'railgun': {
-      const w = 26;
-      const h = 74;
-      g.fillStyle(C.rail, 0.3);
-      g.fillRoundedRect(0, 0, w, h, 13);
-      g.fillStyle(C.rail, 1);
-      g.fillRoundedRect(6, 4, 14, 66, 7);
-      g.fillStyle(C.railCore, 1);
-      g.fillRoundedRect(10, 8, 6, 58, 3);
-      return { w, h };
-    }
     case 'chain': {
       g.fillStyle(C.bolt, 0.35);
       g.fillCircle(14, 14, 14);
@@ -339,17 +328,6 @@ export function drawIcon(g: G, iconId: string): Size {
         g.fillStyle(C.drone, 1);
         g.fillTriangle(x, y - 9, x + 9, y + 7, x - 9, y + 7);
       }
-      return { w: S, h: S };
-    }
-    case 'railgun': {
-      g.fillStyle(C.rail, 0.35);
-      g.fillRoundedRect(22, 2, 20, 60, 10);
-      g.fillStyle(C.rail, 1);
-      g.fillRoundedRect(27, 4, 10, 56, 5);
-      g.fillStyle(C.railCore, 1);
-      g.fillRoundedRect(30, 6, 4, 52, 2);
-      g.lineStyle(3, C.metalLight, 1);
-      for (const y of [18, 32, 46]) g.lineBetween(14, y, 50, y);
       return { w: S, h: S };
     }
     case 'chain': {

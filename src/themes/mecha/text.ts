@@ -4,7 +4,6 @@ import type { ThemeText } from '../types';
 const WEAPON_NAMES: Record<string, string> = {
   laser: '연발 레이저',
   drone: '회전 드론',
-  railgun: '레일건',
   missile: '유도 미사일',
   pulse: '충격파',
   chain: '전기 체인',
@@ -15,8 +14,7 @@ const WEAPON_NAMES: Record<string, string> = {
 const WEAPON_DESCS: Record<string, string> = {
   laser: '위로 연속 발사',
   drone: '햄스터 주위를 돌며 닿는 칸에 피해',
-  railgun: '느리지만 여러 칸을 관통',
-  missile: '가까운 칸을 쫓아가 폭발',
+  missile: '가까운 칸을 쫓아가 폭발하고 다음 칸까지 관통',
   pulse: '햄스터 주위로 퍼지는 고리, 사방에 피해',
   chain: '맞은 칸에서 가까운 칸으로 번개가 튕김',
   frost: '칸을 얼려 열차 전체를 느리게 함',
@@ -26,11 +24,11 @@ const WEAPON_DESCS: Record<string, string> = {
 const UPGRADE_TITLES: Record<string, string> = {
   'laser.streams': '레이저 연발',
   'drone.count': '드론 추가',
-  'railgun.pierce': '레일건 관통',
   'chain.bounce': '체인 튕김',
   'frost.slow': '냉각 강화',
   'roller.bounce': '롤러 반사',
   'missile.count': '미사일 추가',
+  'missile.pierce': '미사일 관통',
   'pulse.radius': '충격파 범위',
   'common.attack': '공격력',
   'common.rate': '연사 속도',
@@ -41,11 +39,11 @@ const UPGRADE_TITLES: Record<string, string> = {
 const UPGRADE_DESCS: Record<string, string> = {
   'laser.streams': '레이저 {a}줄 → {b}줄',
   'drone.count': '드론 {a}개 → {b}개',
-  'railgun.pierce': '관통 {a}칸 → {b}칸',
   'chain.bounce': '튕김 {a}회 → {b}회',
   'frost.slow': '감속 {a}% → {b}%',
   'roller.bounce': '위아래 반사 {a}회 → {b}회',
   'missile.count': '미사일 {a}발 → {b}발',
+  'missile.pierce': '관통 {a}칸 → {b}칸',
   'pulse.radius': '범위 {a} → {b}',
   'common.attack': '모든 무기 피해 +{a}% → +{b}%',
   'common.rate': '모든 무기 연사 +{a}% → +{b}%',

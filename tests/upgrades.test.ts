@@ -17,14 +17,14 @@ import {
 const ALL = FIRST_WAVE_WEAPONS;
 
 describe('카드 풀', () => {
-  it('처음에는 새 무기 7종 + 레이저 강화 + 공통 강화 3종', () => {
+  it('처음에는 새 무기 6종 + 레이저 강화 + 공통 강화 3종', () => {
     const pool = cardPool(newBuild(), ALL);
     expect(pool).toContain('new:drone');
     expect(pool).not.toContain('new:laser');
     expect(pool).toContain('laser.streams');
     expect(pool).not.toContain('drone.count'); // 드론이 없으면 드론 강화는 안 나옴
     expect(pool).toContain('common.attack');
-    expect(pool).toHaveLength(7 + 1 + 3);
+    expect(pool).toHaveLength(6 + 1 + 3);
   });
 
   it('해금된 무기만 새 무기 카드로 나온다', () => {
@@ -34,7 +34,7 @@ describe('카드 풀', () => {
 
   it('무기 4종(레이저 포함)이 차면 새 무기 카드가 안 나온다', () => {
     let b = newBuild();
-    for (const c of ['new:drone', 'new:railgun', 'new:chain'] as CardId[]) b = applyCard(b, c);
+    for (const c of ['new:drone', 'new:missile', 'new:chain'] as CardId[]) b = applyCard(b, c);
     expect(b.weapons).toHaveLength(MAX_WEAPONS);
     const pool = cardPool(b, ALL);
     expect(pool.some((c) => c.startsWith('new:'))).toBe(false);
@@ -89,7 +89,8 @@ describe('수치 계산', () => {
     expect(s.rateMul).toBeCloseTo(1.15);
     expect(s.critChance).toBeCloseTo(0.1);
     expect(s.laser.fireRate).toBeCloseTo(9 * 1.15);
-    expect(s.railgun.interval).toBeCloseTo(1.4 / 1.15);
+    expect(s.missile.interval).toBeCloseTo(1.8 / 1.15);
+    expect(s.missile.pierce).toBe(2);
   });
 
   it('카드 효과 문구용 변화량', () => {
