@@ -82,6 +82,7 @@ export const palette: Palette = {
     pulse: COLORS.pulse,
     blast: COLORS.missileFlame,
     warning: 0xff4d5e,
+    gold: COLORS.gold,
     rarity: {
       common: COLORS.rarityCommon,
       rare: COLORS.rarityRare,

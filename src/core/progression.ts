@@ -4,7 +4,9 @@
  */
 import { REWARDS, STAGE_FORMULA } from '../config/balance';
 import { FIRST_WAVE_WEAPONS, WEAPONS, type WeaponId } from '../config/weapons';
+import { addQuestProgress } from './quests';
 import { stageRecord, unlockedWeapons, type SaveData } from './save';
+import { dayKey } from './time';
 
 export interface RunResult {
   stage: number;
@@ -161,5 +163,11 @@ export function applyRunResult(
   rewards.totalCoins = rewards.clearCoins + rewards.chestCoins;
   rewards.totalNuts = rewards.firstClearNuts;
   s = { ...s, coins: s.coins + rewards.totalCoins, goldNuts: s.goldNuts + rewards.totalNuts, updatedAt: now };
+  // 일일 퀘스트 진행 (클리어, 칸 파괴, 보스 도전)
+  s = addQuestProgress(s, dayKey(now), {
+    clear3: r.cleared ? 1 : 0,
+    destroy500: r.destroyed,
+    bossOrEndless1: r.isBoss ? 1 : 0,
+  });
   return { save: s, rewards };
 }

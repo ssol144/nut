@@ -358,6 +358,29 @@ export const REWARDS = {
   firstClearBossNuts: 50,
 } as const;
 
+/** 출석 7일 반복 (8-4장). 하루 빠져도 초기화하지 않음. 7일째는 영웅 조각도 */
+export const ATTENDANCE = {
+  nuts: [20, 20, 30, 20, 30, 30, 100],
+  day7EpicShards: 3,
+} as const;
+
+/** 일일 퀘스트 4개 (8-4장): 목표치와 보상 (황금 너트) */
+export const DAILY_QUEST = {
+  targets: { clear3: 3, destroy500: 500, cardUp1: 1, bossOrEndless1: 1 },
+  rewardEach: 15,
+  allClearBonus: 40,
+} as const;
+
+/** 업적 (8-4장): 목표치와 보상 (황금 너트) */
+export const ACHIEVEMENT = {
+  worldClearNuts: 100,
+  perfect10: { target: 10, nuts: 50 },
+  allStages: { nuts: 200 },
+  allWeapons: { target: 8, nuts: 100 },
+  destroy10k: { target: 10_000, nuts: 50 },
+  cardLv10: { target: 10, nuts: 100 },
+} as const;
+
 /** 저장 (11장) */
 export const SAVE = {
   version: 1,

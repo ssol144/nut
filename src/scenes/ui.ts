@@ -1,5 +1,9 @@
 /** 화면 공통: 글꼴, 버튼, 글자 */
 import Phaser from 'phaser';
+import { anyCardUpgradable } from '../core/economy';
+import { anyQuestClaimable } from '../core/quests';
+import { dayKey } from '../core/time';
+import { now } from '../platform/clock';
 import { getSave } from '../platform/storage';
 import { theme, TEX } from '../themes';
 
@@ -112,6 +116,12 @@ export function createTopBar(scene: Phaser.Scene, title?: string): { refresh: ()
       .setOrigin(1, 0.5)
       .setDepth(52);
   };
+  // 설정 (톱니바퀴): 닫으면 지금 화면으로 돌아온다
+  const gear = scene.add.image(262, TOP_BAR_H / 2, TEX.icon('gear')).setScale(0.85).setDepth(52);
+  gear.setInteractive({ useHandCursor: true });
+  gear.on('pointerdown', () => gear.setScale(0.75));
+  gear.on('pointerout', () => gear.setScale(0.85));
+  gear.on('pointerup', () => scene.scene.start('Settings', { back: scene.scene.key }));
   const coin = pill(W - 296, 'coin');
   const nut = pill(W - 106, 'goldNut');
   const refresh = () => {
@@ -125,8 +135,15 @@ export function createTopBar(scene: Phaser.Scene, title?: string): { refresh: ()
 
 export type TabId = 'shop' | 'cards' | 'battle' | 'quest' | 'ranking';
 
-/** 하단 탭 5개. 화면 이동은 탭이 직접 한다. badges: 빨간 점을 찍을 탭 */
-export function createTabBar(scene: Phaser.Scene, active: TabId, badges: Partial<Record<TabId, boolean>> = {}): void {
+/** 받을 것·할 것이 있는 탭 (빨간 점) */
+export function tabBadges(): Partial<Record<TabId, boolean>> {
+  const s = getSave();
+  return { cards: anyCardUpgradable(s), quest: anyQuestClaimable(s, dayKey(now())) };
+}
+
+/** 하단 탭 5개. 화면 이동은 탭이 직접 한다. 빨간 점은 저장 데이터로 계산 */
+export function createTabBar(scene: Phaser.Scene, active: TabId): void {
+  const badges = tabBadges();
   const W = scene.scale.width;
   const H = scene.scale.height;
   const T = theme.text;
@@ -136,7 +153,7 @@ export function createTabBar(scene: Phaser.Scene, active: TabId, badges: Partial
     { id: 'shop', scene: 'Shop' },
     { id: 'cards', scene: 'Cards' },
     { id: 'battle', scene: 'Lobby' },
-    { id: 'quest' },
+    { id: 'quest', scene: 'Quest' },
     { id: 'ranking' },
   ];
   const tw = W / tabs.length;

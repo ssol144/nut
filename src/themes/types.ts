@@ -46,6 +46,7 @@ export interface Palette {
     pulse: number;
     blast: number;
     warning: number;
+    gold: number;
     rarity: Record<Rarity, number>;
   };
 }
@@ -126,6 +127,48 @@ export interface ThemeText {
     damage: (pct: number) => string;
     notEnough: string;
     leveled: string;
+  };
+  quest: {
+    title: string;
+    tabs: { attendance: string; daily: string; achievements: string };
+    day: (n: number) => string;
+    attendanceDesc: string;
+    claim: string;
+    claimed: string;
+    today: string;
+    /** 일일 퀘스트 이름 (target: 목표치) */
+    daily: Record<string, (target: number) => string>;
+    allBonus: string;
+    resetIn: (h: number, m: number) => string;
+    /** 업적 이름 (arg: 월드 번호 등, target: 목표치) */
+    achievements: Record<string, (target: number, arg?: number) => string>;
+    rewardNuts: (n: number) => string;
+    got: (n: string) => string;
+    epicShards: (n: number) => string;
+  };
+  settings: {
+    title: string;
+    sound: string;
+    vibration: string;
+    lowSpec: string;
+    lowSpecDesc: string;
+    backup: string;
+    backupDesc: string;
+    copyCode: string;
+    copied: string;
+    copyManual: string;
+    restore: string;
+    restoreTitle: string;
+    restorePlaceholder: string;
+    restoreConfirm: string;
+    restoreDone: string;
+    restoreBad: string;
+    cancel: string;
+    apply: string;
+    close: string;
+    version: (v: string) => string;
+    on: string;
+    off: string;
   };
   shop: {
     title: string;

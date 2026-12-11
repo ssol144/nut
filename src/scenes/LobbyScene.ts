@@ -10,7 +10,6 @@ import { getSave } from '../platform/storage';
 import { theme, TEX } from '../themes';
 import { ensureWorldTextures } from './BootScene';
 import { showDevMenu } from './DevMenu';
-import { anyCardUpgradable } from '../core/economy';
 import { createTabBar, createTopBar, FONT, makeButton, makeText, onFiveTaps, toast } from './ui';
 
 const W = SCREEN.width;
@@ -66,7 +65,7 @@ export class LobbyScene extends Phaser.Scene {
       fill: P.hex.rarity.epic,
       edge: 0xffffff,
     });
-    createTabBar(this, 'battle', { cards: anyCardUpgradable(getSave()) });
+    createTabBar(this, 'battle');
     this.refresh();
   }
 

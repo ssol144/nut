@@ -254,6 +254,29 @@ export function drawIcon(g: G, iconId: string): Size {
       g.fillRoundedRect(20, 26, 8, 9, 2);
       return { w: 48, h: 48 };
     }
+    case 'gear': {
+      // 설정: 톱니바퀴
+      g.fillStyle(C.metalLight, 1);
+      for (let i = 0; i < 8; i++) {
+        const t = (i / 8) * Math.PI * 2;
+        g.fillCircle(24 + Math.cos(t) * 16, 24 + Math.sin(t) * 16, 5);
+      }
+      g.fillCircle(24, 24, 16);
+      g.fillStyle(C.outline, 1);
+      g.fillCircle(24, 24, 7);
+      return { w: 48, h: 48 };
+    }
+    case 'check': {
+      g.fillStyle(0x3cc98a, 1);
+      g.fillCircle(24, 24, 20);
+      g.lineStyle(6, 0xffffff, 1);
+      g.beginPath();
+      g.moveTo(14, 25);
+      g.lineTo(21, 32);
+      g.lineTo(34, 17);
+      g.strokePath();
+      return { w: 48, h: 48 };
+    }
     case 'lock': {
       g.lineStyle(6, C.metalLight, 1);
       g.beginPath();

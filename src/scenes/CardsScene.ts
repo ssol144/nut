@@ -1,11 +1,14 @@
 /**
  * 스킬 카드 화면 (4장, 9장). 무기마다 카드 1장: 레벨, 조각 n/필요량, 레벨업 버튼.
- * 레벨당 해당 무기 피해 +8% (balance.ts SKILL_CARD).
+ * 레벨당 해당 무기 피해 ×1.15 복리 (balance.ts SKILL_CARD).
  */
 import Phaser from 'phaser';
 import { SCREEN, STAGE_FORMULA } from '../config/balance';
 import { FIRST_WAVE_WEAPONS, WEAPONS, type WeaponId } from '../config/weapons';
-import { anyCardUpgradable, canLevelUp, cardDamageMul, cardLevelUpCost, levelUpCard } from '../core/economy';
+import { canLevelUp, cardDamageMul, cardLevelUpCost, levelUpCard } from '../core/economy';
+import { addQuestProgress } from '../core/quests';
+import { dayKey } from '../core/time';
+import { now } from '../platform/clock';
 import { getSave, updateSave } from '../platform/storage';
 import { theme, TEX } from '../themes';
 import { ensureWorldTextures } from './BootScene';
@@ -50,7 +53,7 @@ export class CardsScene extends Phaser.Scene {
       this.layer.add(this.card(w, x, y));
     });
     // 탭(빨간 점 포함)은 레벨업 후 다시 그린다
-    createTabBar(this, 'cards', { cards: anyCardUpgradable(getSave()) });
+    createTabBar(this, 'cards');
   }
 
   private card(w: WeaponId, x: number, y: number): Phaser.GameObjects.Container {
@@ -148,7 +151,7 @@ export class CardsScene extends Phaser.Scene {
       toast(this, T.cards.notEnough);
       return;
     }
-    updateSave(() => next);
+    updateSave(() => addQuestProgress(next, dayKey(now()), { cardUp1: 1 }));
     toast(this, `${T.weaponNames[w]} ${T.cards.leveled}`);
     this.draw();
   }

@@ -49,6 +49,7 @@ import { canRevive, cardDamageMul, refreshPrice, spendNuts } from '../core/econo
 import { applyRunResult, applyUnlocks } from '../core/progression';
 import { createDefaultSave, unlockedWeapons } from '../core/save';
 import { vibrate } from '../platform/haptics';
+import { now } from '../platform/clock';
 import { getSave, updateSave } from '../platform/storage';
 import { theme, TEX } from '../themes';
 import type { StageLook } from '../themes/types';
@@ -668,7 +669,12 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     }
     let rewards!: ResultData['rewards'];
     updateSave((sv) => {
-      const r = applyRunResult(sv, { stage: this.stage.id, isBoss: this.stage.isBoss, destroyed, total, cleared });
+      const r = applyRunResult(
+        sv,
+        { stage: this.stage.id, isBoss: this.stage.isBoss, destroyed, total, cleared },
+        Math.random,
+        now(),
+      );
       rewards = r.rewards;
       return r.save;
     });
@@ -1166,21 +1172,20 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   }
 
   private showReadyOverlay(): void {
-    const c = this.makeOverlay(560);
-    const top = H / 2 - 280;
-    const title = this.addText(c, top + 80, T.gameTitle, 64, P.css.title, '900');
+    const c = this.makeOverlay(420);
+    const top = H / 2 - 210;
+    const title = this.addText(c, top + 70, T.gameTitle, 64, P.css.title, '900');
     this.makeDevTrigger(title, false);
     this.addText(
       c,
-      top + 155,
+      top + 145,
       T.stageName(this.stage.id, this.stage.world, this.stage.indexInWorld, this.stage.isBoss),
       32,
       P.css.hudText,
     );
-    this.addText(c, top + 210, T.ui.story, 26, P.css.gold, '800');
-    this.addText(c, top + 262, this.layout.kind === 'bottom' ? T.ui.dragHint : T.ui.autoAimHint, 24, P.css.subText, '700');
-    const tap = this.addText(c, top + 330, T.ui.tapToStart, 32, P.css.good, '800');
-    this.addButton(c, W / 2, top + 460, T.ui.lobby, () => this.goToLobby());
+    this.addText(c, top + 200, T.ui.story, 26, P.css.gold, '800');
+    this.addText(c, top + 252, this.layout.kind === 'bottom' ? T.ui.dragHint : T.ui.autoAimHint, 24, P.css.subText, '700');
+    const tap = this.addText(c, top + 340, T.ui.tapToStart, 32, P.css.good, '800');
     this.tweens.add({ targets: tap, alpha: 0.35, duration: 700, yoyo: true, repeat: -1 });
   }
 
