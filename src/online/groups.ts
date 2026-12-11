@@ -30,6 +30,12 @@ export interface GroupInfo {
 const fail = (code: string) => Object.assign(new Error(code), { code });
 
 let cached: Profile | null = null;
+/** loadProfile 때 같이 읽은 클라우드 저장 원본 (cloudSave.ts가 씀) */
+let cloudRaw: unknown = null;
+
+export function lastCloudSaveRaw(): unknown {
+  return cloudRaw;
+}
 let cachedGroup: GroupInfo | null = null;
 
 export function cachedProfile(): Profile | null {
@@ -42,6 +48,7 @@ export function cachedGroupInfo(): GroupInfo | null {
 
 export function clearProfileCache(): void {
   cached = null;
+  cloudRaw = null;
   cachedGroup = null;
 }
 
@@ -53,6 +60,7 @@ export async function loadProfile(uid: string): Promise<Profile> {
   const [db, m] = await Promise.all([getDb(), fs()]);
   const snap = await withTimeout(m.getDoc(m.doc(db, 'users', uid)), T);
   const d = snap.exists() ? snap.data() : {};
+  cloudRaw = d.save ?? null;
   cached = {
     uid,
     nickname: typeof d.nickname === 'string' ? d.nickname : '',

@@ -26,9 +26,21 @@ service cloud.firestore {
     function ownsNick(n) {
       return getAfter(/databases/$(database)/documents/nicknames/$(n.lower())).data.uid == me();
     }
+    // 클라우드 저장 (11-2장): 명백히 불가능한 값만 거른다
+    function validSave(d) {
+      return !('save' in d) || (
+        d.save is map
+        && d.saveStage is int && d.saveStage >= 0 && d.saveStage <= 50
+        && d.save.clearedStage == d.saveStage
+        && d.save.coins is number && d.save.coins >= 0
+        && d.save.goldNuts is number && d.save.goldNuts >= 0
+        && d.saveUpdatedAt is int
+      );
+    }
     function validUser(d) {
       return (!('nickname' in d) || validNick(d.nickname))
-        && (!('groupId' in d) || d.groupId == null || d.groupId is string);
+        && (!('groupId' in d) || d.groupId == null || d.groupId is string)
+        && validSave(d);
     }
 
     // 내 정보: 본인만 읽고 쓴다. 닉네임을 정하거나 바꿀 때는 전체 목록에 내 이름으로 등록돼 있어야 한다

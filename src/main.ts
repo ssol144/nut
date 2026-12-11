@@ -11,6 +11,7 @@ import { SettingsScene } from './scenes/SettingsScene';
 import { ShopScene } from './scenes/ShopScene';
 import { LoginScene } from './scenes/LoginScene';
 import { ProfileScene } from './scenes/ProfileScene';
+import { SyncScene } from './scenes/SyncScene';
 import { LobbyScene } from './scenes/LobbyScene';
 import { ResultScene } from './scenes/ResultScene';
 
@@ -30,5 +31,5 @@ new Phaser.Game({
   },
   input: { activePointers: 2 },
   render: { antialias: true, powerPreference: 'high-performance' },
-  scene: [BootScene, LoginScene, ProfileScene, LobbyScene, BattleScene, ResultScene, CardsScene, ShopScene, QuestScene, SettingsScene, GalleryScene],
+  scene: [BootScene, LoginScene, ProfileScene, SyncScene, LobbyScene, BattleScene, ResultScene, CardsScene, ShopScene, QuestScene, SettingsScene, GalleryScene],
 });

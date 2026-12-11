@@ -482,3 +482,9 @@ export const ONLINE = {
   /** 서버 응답을 기다리는 최대 시간 (ms) */
   requestTimeoutMs: 8000,
 } as const;
+
+/** 클라우드 저장 (11-2장) */
+export const CLOUD_SAVE = {
+  /** 저장이 바뀐 뒤 클라우드에 올리는 최소 간격 (ms) */
+  minGapMs: 10_000,
+} as const;

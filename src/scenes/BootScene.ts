@@ -122,9 +122,10 @@ export class BootScene extends Phaser.Scene {
     else {
       // 이전 로그인 상태를 되살린 뒤 (최대 4초) 로그인 화면 또는 로비로
       void initAuth().then((acc) => {
-        if (acc) void routeAfterLogin(this, 'Lobby', { stage });
+        // 로비 선택 스테이지는 기록을 맞춘 뒤 로비가 직접 정한다
+        if (acc) void routeAfterLogin(this, 'Lobby', {});
         else if (isGuest()) this.scene.start('Lobby', { stage });
-        else this.scene.start('Login', { next: 'Lobby', nextData: { stage } });
+        else this.scene.start('Login', { next: 'Lobby', nextData: {} });
       });
     }
   }

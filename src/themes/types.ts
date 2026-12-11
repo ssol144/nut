@@ -219,6 +219,17 @@ export interface ThemeText {
     working: string;
     errors: Record<string, string>;
   };
+  sync: {
+    title: string;
+    desc: string;
+    local: string;
+    cloud: string;
+    stage: (n: number) => string;
+    money: (coins: string, nuts: string) => string;
+    savedAt: (t: number) => string;
+    use: string;
+    warn: string;
+  };
   login: {
     subtitle: string;
     google: string;

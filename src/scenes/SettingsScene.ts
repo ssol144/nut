@@ -8,6 +8,7 @@ import { APP_VERSION } from '../config/version';
 import { decodeBackup, encodeBackup } from '../core/backup';
 import type { SaveData } from '../core/save';
 import { currentAccount, setGuest, signOutAccount } from '../online/auth';
+import { flush, stopCloudSave } from '../online/cloudSave';
 import { isOnlineConfigured } from '../online/firebase';
 import { cachedGroupInfo, cachedProfile, clearProfileCache, loadGroup } from '../online/groups';
 import { getSave, setSave, updateSave } from '../platform/storage';
@@ -117,6 +118,8 @@ export class SettingsScene extends Phaser.Scene {
     if (currentAccount()) {
       this.busy = true;
       try {
+        await flush().catch(() => null);
+        stopCloudSave();
         await signOutAccount();
         clearProfileCache();
         setGuest(true);

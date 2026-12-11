@@ -7,6 +7,21 @@ import { setHapticsEnabled } from './haptics';
 
 const KEY = 'nutcracker-save';
 let current: SaveData | null = null;
+const listeners = new Set<(s: SaveData) => void>();
+
+/** 저장이 바뀔 때마다 (클라우드 자동 저장용) */
+export function onSaveChanged(fn: (s: SaveData) => void): () => void {
+  listeners.add(fn);
+  return () => listeners.delete(fn);
+}
+
+function writeLocal(s: SaveData): void {
+  try {
+    window.localStorage.setItem(KEY, serializeSave(s));
+  } catch {
+    // 저장 공간이 없거나 막힌 환경: 이번 실행 동안만 메모리에 유지
+  }
+}
 
 function readLocal(): SaveData {
   try {
@@ -28,11 +43,16 @@ export function getSave(): SaveData {
 export function setSave(next: SaveData): void {
   current = { ...next, updatedAt: Math.max(next.updatedAt, Date.now()) };
   setHapticsEnabled(current.settings.vibration);
-  try {
-    window.localStorage.setItem(KEY, serializeSave(current));
-  } catch {
-    // 저장 공간이 없거나 막힌 환경: 이번 실행 동안만 메모리에 유지
-  }
+  writeLocal(current);
+  const s = current;
+  listeners.forEach((fn) => fn(s));
+}
+
+/** 클라우드에서 받은 기록으로 바꾼다 (저장 시각을 그대로 두고, 다시 올리지 않음) */
+export function replaceSave(next: SaveData): void {
+  current = next;
+  setHapticsEnabled(current.settings.vibration);
+  writeLocal(current);
 }
 
 export function updateSave(fn: (s: SaveData) => SaveData): SaveData {

@@ -261,6 +261,21 @@ export const text: ThemeText = {
       default: '문제가 생겼어요. 잠시 후 다시 시도해 주세요',
     },
   },
+  sync: {
+    title: '어느 기록을 쓸까요?',
+    desc: '이 기기와 클라우드(다른 기기)의 기록이 달라요',
+    local: '이 기기',
+    cloud: '클라우드',
+    stage: (n) => (n > 0 ? `스테이지 ${Math.ceil(n / 10)}-${((n - 1) % 10) + 1} 클리어` : '클리어한 스테이지 없음'),
+    money: (coins, nuts) => `코인 ${coins} · 황금 너트 ${nuts}`,
+    savedAt: (t) => {
+      const d = new Date(t);
+      const p2 = (n: number) => String(n).padStart(2, '0');
+      return `저장: ${d.getMonth() + 1}월 ${d.getDate()}일 ${p2(d.getHours())}:${p2(d.getMinutes())}`;
+    },
+    use: '이 기록 쓰기',
+    warn: '고르지 않은 기록은 지워져요',
+  },
   login: {
     subtitle: '친구들과 랭킹을 겨루려면 로그인하세요',
     google: 'Google로 로그인',

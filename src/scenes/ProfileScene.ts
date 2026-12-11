@@ -9,6 +9,7 @@ import Phaser from 'phaser';
 import { ONLINE, SCREEN } from '../config/balance';
 import { cleanNickname, nicknameError } from '../core/profile';
 import { currentAccount } from '../online/auth';
+import { applyStartupSync, planStartupSync } from '../online/cloudSave';
 import {
   cachedGroupInfo,
   cachedProfile,
@@ -58,23 +59,43 @@ export async function routeAfterLogin(scene: Phaser.Scene, next: string, nextDat
   try {
     const p = await loadProfile(acc.uid);
     if (p.groupId) await loadGroup(p.groupId).catch(() => null);
-    if (!p.nickname) {
-      scene.scene.start('Profile', { mode: 'setup', next, nextData });
+    // 로컬·클라우드 기록 맞추기 (11-2장)
+    const plan = planStartupSync();
+    if (plan?.decision === 'ask') {
+      scene.scene.start('Sync', { plan, next, nextData });
       return;
     }
-    if (!p.nickKey) {
-      // 전체 닉네임 목록에 아직 없는 이름 (이전 버전) → 등록. 다른 사람이 먼저 쓰면 바꾸게 한다
-      try {
-        await saveNickname(acc.uid, p.nickname);
-      } catch (e) {
-        if ((e as { code?: string }).code === 'name-taken') {
-          scene.scene.start('Profile', { mode: 'setup', next, nextData, message: errorText(e) });
-          return;
-        }
-      }
-    }
+    if (plan) await applyStartupSync(plan);
   } catch (e) {
     console.warn('profile load failed', e);
+    scene.scene.start(next, nextData);
+    return;
+  }
+  await routeProfile(scene, next, nextData);
+}
+
+/** 기록을 맞춘 뒤: 닉네임이 없거나 등록 전이면 닉네임 화면, 아니면 next */
+export async function routeProfile(scene: Phaser.Scene, next: string, nextData?: object): Promise<void> {
+  const acc = currentAccount();
+  const p = cachedProfile();
+  if (!acc || !p) {
+    scene.scene.start(next, nextData);
+    return;
+  }
+  if (!p.nickname) {
+    scene.scene.start('Profile', { mode: 'setup', next, nextData });
+    return;
+  }
+  if (!p.nickKey) {
+    // 전체 닉네임 목록에 아직 없는 이름 (이전 버전) → 등록. 다른 사람이 먼저 쓰면 바꾸게 한다
+    try {
+      await saveNickname(acc.uid, p.nickname);
+    } catch (e) {
+      if ((e as { code?: string }).code === 'name-taken') {
+        scene.scene.start('Profile', { mode: 'setup', next, nextData, message: errorText(e) });
+        return;
+      }
+    }
   }
   scene.scene.start(next, nextData);
 }
