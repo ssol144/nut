@@ -14,10 +14,10 @@ const WEAPON_NAMES: Record<string, string> = {
 
 const WEAPON_DESCS: Record<string, string> = {
   laser: '위로 연속 발사',
-  drone: '로봇 주위를 돌며 닿는 칸에 피해',
+  drone: '햄스터 주위를 돌며 닿는 칸에 피해',
   railgun: '느리지만 여러 칸을 관통',
   missile: '가까운 칸을 쫓아가 폭발',
-  pulse: '로봇 주위로 퍼지는 고리, 사방에 피해',
+  pulse: '햄스터 주위로 퍼지는 고리, 사방에 피해',
   chain: '맞은 칸에서 가까운 칸으로 번개가 튕김',
   frost: '칸을 얼려 열차 전체를 느리게 함',
   roller: '굴러가며 피해, 벽에 닿으면 튕김',

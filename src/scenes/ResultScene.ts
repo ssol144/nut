@@ -36,6 +36,11 @@ export interface ResultData {
   endless?: EndlessRewards;
 }
 
+/** 결과 패널 높이와 아래 버튼 두 줄 (버튼 높이 86, 패널 아래 테두리와 약 25 띄움) */
+const RESULT_PANEL_H = 1120;
+const BUTTON_Y1 = 1030;
+const BUTTON_Y2 = 1130;
+
 export class ResultScene extends Phaser.Scene {
   private d!: ResultData;
   private rank = 0;
@@ -75,7 +80,7 @@ export class ResultScene extends Phaser.Scene {
     ensureWorldTextures(this, stage.world);
     this.add.image(0, 0, TEX.background(stage.world)).setOrigin(0, 0);
     this.add.rectangle(0, 0, W, H, P.hex.overlay, 0.55).setOrigin(0, 0);
-    this.add.rectangle(W / 2, H / 2, 620, 1080, P.hex.panel, 0.96).setStrokeStyle(4, P.hex.panelEdge, 0.7);
+    this.add.rectangle(W / 2, H / 2, 620, RESULT_PANEL_H, P.hex.panel, 0.96).setStrokeStyle(4, P.hex.panelEdge, 0.7);
 
     let y = 170;
     makeText(this, W / 2, y, d.cleared ? T.ui.cleared : T.ui.defeated, 60, d.cleared ? P.css.good : P.css.danger, '900');
@@ -154,11 +159,11 @@ export class ResultScene extends Phaser.Scene {
       this.add.image(x, by, TEX.icon(w)).setScale(0.85);
     });
 
-    this.showRankChange(975);
+    this.showRankChange(960);
 
     // 버튼
     const canNext = d.cleared && d.stage < MAX_STAGE && d.stage + 1 <= maxPlayableStage(getSave());
-    const by2 = 1030;
+    const by2 = BUTTON_Y1;
     if (canNext) {
       makeButton(this, W / 2 - 140, by2, T.ui.retry, () => this.go('Battle', d.stage), { w: 250 });
       makeButton(this, W / 2 + 140, by2, T.ui.nextStage, () => this.go('Battle', d.stage + 1), {
@@ -169,8 +174,8 @@ export class ResultScene extends Phaser.Scene {
     } else {
       makeButton(this, W / 2, by2, T.ui.retry, () => this.go('Battle', d.stage), { w: 520 });
     }
-    makeButton(this, W / 2 - 140, by2 + 105, T.ui.lobby, () => this.go('Lobby', canNext ? d.stage + 1 : d.stage), { w: 250 });
-    makeButton(this, W / 2 + 140, by2 + 105, T.result.copy, () => void this.copyRecord(), { w: 250 });
+    makeButton(this, W / 2 - 140, BUTTON_Y2, T.ui.lobby, () => this.go('Lobby', canNext ? d.stage + 1 : d.stage), { w: 250 });
+    makeButton(this, W / 2 + 140, BUTTON_Y2, T.result.copy, () => void this.copyRecord(), { w: 250 });
   }
 
   /** "너트 크래커 3-7 클리어! 생존 100% / 빌드: 레이저·드론·체인" */
@@ -203,7 +208,7 @@ export class ResultScene extends Phaser.Scene {
     ensureWorldTextures(this, 5);
     this.add.image(0, 0, TEX.background(5)).setOrigin(0, 0);
     this.add.rectangle(0, 0, W, H, P.hex.overlay, 0.55).setOrigin(0, 0);
-    this.add.rectangle(W / 2, H / 2, 620, 1080, P.hex.panel, 0.96).setStrokeStyle(4, P.hex.panelEdge, 0.7);
+    this.add.rectangle(W / 2, H / 2, 620, RESULT_PANEL_H, P.hex.panel, 0.96).setStrokeStyle(4, P.hex.panelEdge, 0.7);
     makeText(this, W / 2, 190, T.result.endlessTitle, 56, P.css.title, '900');
     makeText(this, W / 2, 330, T.ui.endlessScore(T.formatNumber(e.score)), 64, P.css.gold, '900');
     if (e.newBest || e.newWeekBest) {
@@ -222,13 +227,13 @@ export class ResultScene extends Phaser.Scene {
     });
     this.showRankChange(820);
 
-    makeButton(this, W / 2, 1030, T.ui.retry, () => this.scene.start('Battle', { endless: true }), {
+    makeButton(this, W / 2, BUTTON_Y1, T.ui.retry, () => this.scene.start('Battle', { endless: true }), {
       w: 520,
       fill: P.hex.rarity.epic,
       edge: 0xffffff,
     });
-    makeButton(this, W / 2 - 140, 1135, T.ui.lobby, () => this.scene.start('Lobby', {}), { w: 250 });
-    makeButton(this, W / 2 + 140, 1135, T.result.copy, () => void this.copyText(this.endlessShare(e)), { w: 250 });
+    makeButton(this, W / 2 - 140, BUTTON_Y2, T.ui.lobby, () => this.scene.start('Lobby', {}), { w: 250 });
+    makeButton(this, W / 2 + 140, BUTTON_Y2, T.result.copy, () => void this.copyText(this.endlessShare(e)), { w: 250 });
   }
 
   private endlessShare(e: EndlessRewards): string {

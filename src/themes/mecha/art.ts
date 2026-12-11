@@ -4,6 +4,7 @@
 import type { G, Size } from '../types';
 import { COLORS as C } from './palette';
 import { drawSeed } from './seed';
+import { drawHamsterFace } from './hamster';
 
 
 export function hexagon(cx: number, cy: number, r: number, rot = 0): { x: number; y: number }[] {
@@ -81,30 +82,10 @@ export function drawPlayer(g: G): Size {
   g.fillStyle(0x24304f, 1);
   g.fillCircle(cx, gy, gr);
 
-  // 햄스터
-  g.fillStyle(C.hamster, 1);
-  g.fillCircle(cx - 15, gy - 15, 8);
-  g.fillCircle(cx + 15, gy - 15, 8);
-  g.fillStyle(C.hamsterPink, 1);
-  g.fillCircle(cx - 15, gy - 15, 4);
-  g.fillCircle(cx + 15, gy - 15, 4);
-  g.fillStyle(C.hamster, 1);
-  g.fillCircle(cx, gy + 3, 21);
-  g.fillStyle(C.hamsterCream, 1);
-  g.fillEllipse(cx, gy + 12, 30, 17);
-  // 큰 눈
-  g.fillStyle(C.eye, 1);
-  g.fillCircle(cx - 8, gy, 5.5);
-  g.fillCircle(cx + 8, gy, 5.5);
-  g.fillStyle(0xffffff, 1);
-  g.fillCircle(cx - 6, gy - 2, 2.2);
-  g.fillCircle(cx + 10, gy - 2, 2.2);
-  // 코, 볼
-  g.fillStyle(C.hamsterPink, 1);
-  g.fillEllipse(cx, gy + 7, 6, 4);
-  g.fillStyle(C.hamsterPink, 0.45);
-  g.fillCircle(cx - 14, gy + 9, 4);
-  g.fillCircle(cx + 14, gy + 9, 4);
+  // 햄스터 (앱 아이콘과 같은 얼굴)
+  g.fillStyle(0xd9f1e4, 0.35);
+  g.fillCircle(cx, gy, gr);
+  drawHamsterFace(g, cx, gy + 3, 19);
 
   // 유리
   g.fillStyle(C.glass, 0.16);

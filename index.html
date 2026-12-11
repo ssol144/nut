@@ -12,10 +12,11 @@
   <meta name="theme-color" content="#161C30" />
   <style>
     html, body { margin: 0; height: 100%; background: #12172A; overflow: hidden; touch-action: none; -webkit-user-select: none; user-select: none; }
+    /* 노치·상태바 안전 영역만큼 비켜 놓는다. padding을 쓰면 게임이 그 크기를 포함해 계산해 아래가 잘리므로 위치로 비킨다 */
     #game {
-      position: fixed; inset: 0;
-      padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
-      box-sizing: border-box;
+      position: fixed;
+      top: env(safe-area-inset-top); right: env(safe-area-inset-right);
+      bottom: env(safe-area-inset-bottom); left: env(safe-area-inset-left);
     }
     #game canvas { display: block; }
   </style>
