@@ -7,6 +7,7 @@ import { SCREEN } from '../config/balance';
 import { setGuest, signInWithGoogle } from '../online/auth';
 import { theme, TEX } from '../themes';
 import { ensureWorldTextures } from './BootScene';
+import { routeAfterLogin } from './ProfileScene';
 import { buttonLabel, FONT, makeButton, makeText, toast } from './ui';
 
 const W = SCREEN.width;
@@ -66,7 +67,7 @@ export class LoginScene extends Phaser.Scene {
     label.setText(T.login.working);
     try {
       const acc = await signInWithGoogle();
-      if (acc) this.go();
+      if (acc) await routeAfterLogin(this, this.next.scene, this.next.data);
       // acc가 null이면 페이지 이동 방식으로 넘어간 것 (돌아오면 Boot가 처리)
     } catch (e) {
       const code = (e as { code?: string }).code ?? '';

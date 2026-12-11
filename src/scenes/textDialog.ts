@@ -14,6 +14,9 @@ export interface TextDialogOptions {
   readOnly?: boolean;
   okLabel: string;
   cancelLabel?: string;
+  /** 한 줄 입력칸 (닉네임, 그룹 코드) */
+  singleLine?: boolean;
+  maxLength?: number;
 }
 
 /** 확인을 누르면 입력한 글자, 취소하면 null */
@@ -27,13 +30,15 @@ export function showTextDialog(o: TextDialogOptions): Promise<string | null> {
     const h = document.createElement('div');
     h.textContent = o.title;
     h.style.cssText = 'font-size:20px;font-weight:800;margin-bottom:12px;text-align:center';
-    const ta = document.createElement('textarea');
+    const ta: HTMLTextAreaElement | HTMLInputElement = o.singleLine ? document.createElement('input') : document.createElement('textarea');
+    if (o.maxLength) ta.maxLength = o.maxLength;
     ta.value = o.value ?? '';
     ta.placeholder = o.placeholder ?? '';
     ta.readOnly = o.readOnly === true;
     ta.spellcheck = false;
-    ta.style.cssText =
-      'width:100%;height:150px;box-sizing:border-box;font-size:13px;font-family:monospace;word-break:break-all;border-radius:10px;border:2px solid #4b5a85;background:#0c1020;color:#e8eeff;padding:10px;resize:none';
+    ta.style.cssText = o.singleLine
+      ? 'width:100%;height:56px;box-sizing:border-box;font-size:22px;font-weight:700;text-align:center;border-radius:10px;border:2px solid #4b5a85;background:#0c1020;color:#e8eeff;padding:8px'
+      : 'width:100%;height:150px;box-sizing:border-box;font-size:13px;font-family:monospace;word-break:break-all;border-radius:10px;border:2px solid #4b5a85;background:#0c1020;color:#e8eeff;padding:10px;resize:none';
     const row = document.createElement('div');
     row.style.cssText = 'display:flex;gap:10px;margin-top:14px';
     const btn = (label: string, primary: boolean) => {
@@ -56,8 +61,17 @@ export function showTextDialog(o: TextDialogOptions): Promise<string | null> {
     row.appendChild(ok);
     box.append(h, ta, row);
     wrap.appendChild(box);
+    // 창을 누른 손가락이 아래 게임 버튼까지 전달되지 않게 막는다
+    for (const ev of ['mousedown', 'mouseup', 'touchstart', 'touchend', 'pointerdown', 'pointerup']) {
+      wrap.addEventListener(ev, (e) => e.stopPropagation());
+    }
     document.body.appendChild(wrap);
-    if (o.readOnly) {
+    if (o.singleLine) {
+      ta.addEventListener('keydown', (e) => {
+        if ((e as KeyboardEvent).key === 'Enter') close(ta.value);
+      });
+    }
+    if (o.readOnly || o.singleLine) {
       ta.focus();
       ta.select();
     }

@@ -4,7 +4,7 @@
  * Android APK(5단계): WebView에서는 웹 방식이 안 되므로 네이티브 플러그인으로 분기한다 (여기에 추가).
  */
 import type { Auth, User } from 'firebase/auth';
-import { getFirebaseApp, isOnlineConfigured } from './firebase';
+import { getFirebaseApp, isOnlineConfigured, useEmulator } from './firebase';
 
 export interface Account {
   uid: string;
@@ -25,6 +25,19 @@ async function getAuthInstance(): Promise<Auth> {
   const app = await getFirebaseApp();
   const m = await import('firebase/auth');
   auth = m.getAuth(app);
+  if (useEmulator) {
+    m.connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
+    // 자동 테스트용: 가짜 구글 계정으로 로그인
+    const a = auth;
+    (window as unknown as Record<string, unknown>).__testSignIn = async (sub: string, name: string) => {
+      const cred = m.GoogleAuthProvider.credential(JSON.stringify({ sub, email: `${sub}@example.com`, name }));
+      const r = await m.signInWithCredential(a, cred);
+      current = toAccount(r.user);
+      setGuest(false);
+      listeners.forEach((fn) => fn(current));
+      return current;
+    };
+  }
   await m.setPersistence(auth, m.browserLocalPersistence);
   return auth;
 }

@@ -4,6 +4,7 @@
  * Firebase 코드는 필요할 때만 불러온다 (오프라인이면 내려받지 않음).
  */
 import type { FirebaseApp } from 'firebase/app';
+import type { Firestore } from 'firebase/firestore';
 
 const env = import.meta.env;
 
@@ -27,4 +28,35 @@ export function getFirebaseApp(): Promise<FirebaseApp> {
   if (!isOnlineConfigured()) return Promise.reject(new Error('firebase-not-configured'));
   appPromise ??= import('firebase/app').then(({ initializeApp }) => initializeApp(firebaseConfig));
   return appPromise;
+}
+
+/** 개발용 에뮬레이터 모드 (테스트에서만 켬) */
+export const useEmulator = env.VITE_FIREBASE_EMULATOR === '1';
+
+let dbPromise: Promise<Firestore> | null = null;
+
+export function getDb(): Promise<Firestore> {
+  dbPromise ??= Promise.all([getFirebaseApp(), import('firebase/firestore')]).then(([app, m]) => {
+    const db = m.getFirestore(app);
+    if (useEmulator) m.connectFirestoreEmulator(db, '127.0.0.1', 8080);
+    return db;
+  });
+  return dbPromise;
+}
+
+/** 서버 응답이 너무 늦으면 'timeout' 오류 */
+export function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const t = setTimeout(() => reject(Object.assign(new Error('timeout'), { code: 'timeout' })), ms);
+    p.then(
+      (v) => {
+        clearTimeout(t);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(t);
+        reject(e);
+      },
+    );
+  });
 }

@@ -8,6 +8,7 @@ import { maxPlayableStage } from '../core/save';
 import { initAuth, isGuest } from '../online/auth';
 import { isOnlineConfigured } from '../online/firebase';
 import { getSave } from '../platform/storage';
+import { routeAfterLogin } from './ProfileScene';
 import { theme, TEX } from '../themes';
 import type { G, Size, StageLook } from '../themes/types';
 
@@ -121,7 +122,8 @@ export class BootScene extends Phaser.Scene {
     else {
       // 이전 로그인 상태를 되살린 뒤 (최대 4초) 로그인 화면 또는 로비로
       void initAuth().then((acc) => {
-        if (acc || isGuest()) this.scene.start('Lobby', { stage });
+        if (acc) void routeAfterLogin(this, 'Lobby', { stage });
+        else if (isGuest()) this.scene.start('Lobby', { stage });
         else this.scene.start('Login', { next: 'Lobby', nextData: { stage } });
       });
     }

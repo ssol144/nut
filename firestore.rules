@@ -1,0 +1,77 @@
+rules_version = '2';
+
+// 너트 크래커 보안 규칙 (12-5장)
+// 배포: Firebase 콘솔 → Firestore Database → 규칙 탭에 이 파일 내용을 그대로 붙여 넣고 "게시"
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+    function me() {
+      return request.auth.uid;
+    }
+    // 닉네임: 2~8자 문자열
+    function validNick(n) {
+      return n is string && n.size() >= 2 && n.size() <= 8;
+    }
+    function groupDoc(gid) {
+      return get(/databases/$(database)/documents/groups/$(gid));
+    }
+    function isMember(gid) {
+      return signedIn() && me() in groupDoc(gid).data.memberUids;
+    }
+
+    // 내 정보: 본인만 읽고 쓴다
+    match /users/{uid} {
+      allow read: if signedIn() && me() == uid;
+      allow create, update: if signedIn() && me() == uid
+        && (!('nickname' in request.resource.data) || validNick(request.resource.data.nickname))
+        && (!('groupId' in request.resource.data) || request.resource.data.groupId == null || request.resource.data.groupId is string);
+      allow delete: if false;
+    }
+
+    // 코드 → 그룹 id. 로그인한 사람은 코드로 찾을 수 있고, 만든 사람만 한 번 만든다
+    match /groupCodes/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['groupId'])
+        && getAfter(/databases/$(database)/documents/groups/$(request.resource.data.groupId)).data.ownerUid == me()
+        && getAfter(/databases/$(database)/documents/groups/$(request.resource.data.groupId)).data.code == code;
+      allow update, delete: if false;
+    }
+
+    match /groups/{gid} {
+      // 그룹 문서(코드, 멤버 이름)는 로그인한 사람이 id를 알 때만 읽는다 (참가 전 확인용). 목록 조회는 막음
+      allow get: if signedIn();
+      allow list: if false;
+
+      // 만들 때: 내가 주인이고 멤버는 나 혼자
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['code', 'ownerUid', 'memberUids', 'names', 'createdAt'])
+        && request.resource.data.ownerUid == me()
+        && request.resource.data.memberUids == [me()]
+        && request.resource.data.names.keys().hasOnly([me()])
+        && validNick(request.resource.data.names[me()]);
+
+      // 고칠 때: 나 자신을 넣거나 빼는 것, 내 표시 이름을 바꾸는 것만 허용. 최대 20명
+      allow update: if signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberUids', 'names'])
+        && request.resource.data.memberUids.size() <= 20
+        && request.resource.data.memberUids.toSet().difference(resource.data.memberUids.toSet()).hasOnly([me()])
+        && resource.data.memberUids.toSet().difference(request.resource.data.memberUids.toSet()).hasOnly([me()])
+        && request.resource.data.names.diff(resource.data.names).affectedKeys().hasOnly([me()])
+        && (!(me() in request.resource.data.names) || validNick(request.resource.data.names[me()]));
+
+      allow delete: if false;
+
+      // 랭킹 등 그룹 안 기록 (4-4): 멤버만 읽고, 문서 id가 내 uid인 것만 쓴다
+      match /{board}/{uid} {
+        allow read: if isMember(gid);
+        allow create, update: if isMember(gid) && uid == me();
+        allow delete: if false;
+      }
+    }
+  }
+}

@@ -3,6 +3,7 @@ import Phaser from 'phaser';
 import { anyCardUpgradable } from '../core/economy';
 import { anyQuestClaimable } from '../core/quests';
 import { dayKey } from '../core/time';
+import { cachedProfile } from '../online/groups';
 import { now } from '../platform/clock';
 import { playSound } from '../platform/sound';
 import { getSave } from '../platform/storage';
@@ -38,10 +39,20 @@ export function makeButton(
     .text(0, 0, label, { fontFamily: FONT, fontSize: `${o.size ?? 30}px`, fontStyle: '800', color: o.color ?? P.css.title })
     .setOrigin(0.5);
   const btn = scene.add.container(x, y, [bg, t]).setSize(w, h).setInteractive({ useHandCursor: true });
-  btn.on('pointerdown', () => btn.setScale(0.95));
-  btn.on('pointerout', () => btn.setScale(1));
+  // 이 버튼 위에서 눌렀다가 뗄 때만 실행 (다른 곳에서 누른 손을 여기서 떼면 무시)
+  let pressed = false;
+  btn.on('pointerdown', () => {
+    pressed = true;
+    btn.setScale(0.95);
+  });
+  btn.on('pointerout', () => {
+    pressed = false;
+    btn.setScale(1);
+  });
   btn.on('pointerup', () => {
     btn.setScale(1);
+    if (!pressed) return;
+    pressed = false;
     playSound('button');
     onTap();
   });
@@ -107,7 +118,7 @@ export function createTopBar(scene: Phaser.Scene, title?: string): { refresh: ()
   const T = theme.text;
   scene.add.rectangle(0, 0, W, TOP_BAR_H, P.hex.overlay, 0.6).setOrigin(0, 0).setDepth(50);
   scene.add
-    .text(24, TOP_BAR_H / 2, title ?? T.lobby.guestName, { fontFamily: FONT, fontSize: '28px', fontStyle: '800', color: P.css.title })
+    .text(24, TOP_BAR_H / 2, title ?? (cachedProfile()?.nickname || T.lobby.guestName), { fontFamily: FONT, fontSize: '28px', fontStyle: '800', color: P.css.title })
     .setOrigin(0, 0.5)
     .setDepth(51);
   const pill = (x: number, icon: string) => {

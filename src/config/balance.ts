@@ -470,3 +470,15 @@ export const CAPSULE = {
   /** 등급 확률 (%). 해금된 무기가 없는 등급은 빼고 다시 나눈다 */
   rarityWeights: { common: 45, rare: 40, epic: 15, legendary: 0 },
 } as const;
+
+/** 온라인: 닉네임·친구 그룹 (12-1, 12-2장) */
+export const ONLINE = {
+  nicknameMin: 2,
+  nicknameMax: 8,
+  groupCodeLength: 6,
+  /** 헷갈리는 0/O, 1/I 를 뺀 글자 */
+  groupCodeChars: 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789',
+  groupMaxMembers: 20,
+  /** 서버 응답을 기다리는 최대 시간 (ms) */
+  requestTimeoutMs: 8000,
+} as const;
