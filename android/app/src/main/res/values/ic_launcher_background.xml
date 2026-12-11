@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_background">#FFFFFF</color>
+    <!-- 시작 화면 바탕색 (themes/mecha/appIcon.ts APP_ICON_BG와 같음) -->
+    <color name="ic_launcher_background">#18203A</color>
 </resources>

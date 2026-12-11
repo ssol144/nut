@@ -364,6 +364,12 @@ export interface Theme {
   warehouseSign: { x: number; y: number };
   /** 중앙형 방어 대상: 로봇 발밑 너트 더미 */
   drawNutPile(g: G): Size;
+  /** 앱 아이콘 배경 (size×size 정사각형, 5-3) */
+  drawAppIconBackground(g: G, size: number): void;
+  /** 앱 아이콘 앞 그림 (적응형 아이콘 규격: 가운데 66% 원 안이 안전 영역) */
+  drawAppIconForeground(g: G, size: number): void;
+  /** 시작 화면 바탕색 (CSS) */
+  appIconBg: string;
   /** 효과음 (id → 합성할 음 목록). 재생은 platform/sound.ts */
   sounds: Record<string, SoundSpec>;
 }

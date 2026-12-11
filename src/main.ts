@@ -6,6 +6,7 @@ import { BootScene } from './scenes/BootScene';
 import { BattleScene } from './scenes/BattleScene';
 import { CardsScene } from './scenes/CardsScene';
 import { GalleryScene } from './scenes/GalleryScene';
+import { AppIconScene } from './scenes/AppIconScene';
 import { QuestScene } from './scenes/QuestScene';
 import { SettingsScene } from './scenes/SettingsScene';
 import { ShopScene } from './scenes/ShopScene';
@@ -32,5 +33,5 @@ new Phaser.Game({
   },
   input: { activePointers: 2 },
   render: { antialias: true, powerPreference: 'high-performance' },
-  scene: [BootScene, LoginScene, ProfileScene, SyncScene, LobbyScene, BattleScene, ResultScene, CardsScene, ShopScene, QuestScene, RankingScene, SettingsScene, GalleryScene],
+  scene: [BootScene, LoginScene, ProfileScene, SyncScene, LobbyScene, BattleScene, ResultScene, CardsScene, ShopScene, QuestScene, RankingScene, SettingsScene, GalleryScene, AppIconScene],
 });

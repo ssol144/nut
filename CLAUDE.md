@@ -100,6 +100,9 @@ src/
       palette.ts
       art.ts          # 캐릭터, 마디, 보스, 총알, 이펙트, 앱 아이콘 그리는 함수
       text.ts         # 무기·월드·보스·퀘스트 이름과 설명
+      appIcon.ts      # 앱 아이콘·시작 화면 그림 (5-3)
+scripts/
+  make-app-icons.mjs  # 아이콘 그림 → 안드로이드·웹 PNG
 tests/
 firestore.rules
 ```
@@ -495,6 +498,10 @@ Firestore 무료 한도는 읽기 하루 50,000회, 쓰기 하루 20,000회다. 
   - 이 플러그인은 웹용으로 Firebase 12를 요구하지만 앱에서는 웹 부분을 쓰지 않으므로 `package.json` overrides로 13을 그대로 쓴다.
   - Firebase 콘솔에 Android 앱(`com.nutcracker.game`)을 등록하고 릴리스 키 SHA-1·SHA-256을 넣는다. 디버그 APK는 빌드마다 키가 달라 쓰지 않으므로 디버그 지문은 등록하지 않는다.
   - `google-services.json`은 git에 없고 저장소 Secret `GOOGLE_SERVICES_JSON`에 둔다. 없으면 APK 빌드가 실패한다 (설정 없이 만든 앱은 실행하자마자 멈추기 때문).
+- 5-3 구현 (앱 아이콘·시작 화면):
+  - 그림은 `themes/mecha/appIcon.ts` (햄스터가 앞발로 황금 너트를 잡고 깨묾, 우주 배경). 적응형 아이콘 규격(108 단위, 가운데 66 원이 안전 영역)으로 그린다.
+  - `node scripts/make-app-icons.mjs`가 개발 서버의 `#appicon` 화면에서 그림을 PNG로 뽑아 `android/app/src/main/res`(런처 아이콘 4종 × 5해상도, 시작 화면 11장)와 `public/`(브라우저 탭, 아이폰 홈 화면 추가 아이콘)에 저장한다. 그림을 바꿨을 때만 다시 실행하고 PNG를 커밋한다 (APK 빌드 때 만들지 않음).
+  - 시작 화면: 바탕색 `#18203A` + 가운데 아이콘. Android 12 이상은 시스템이 바탕색 + 런처 아이콘으로 그린다.
 - 아이폰 사용자용 웹 버전을 Firebase Hosting(무료)에 올리는 방법도 안내한다. 웹 도메인을 Firebase Auth 허용 도메인에 등록한다.
 - 4단계 동안의 테스트 사이트는 GitHub Pages(`https://ssol144.github.io/nut/`, `.github/workflows/pages.yml`, main에 올릴 때마다 갱신). Firebase 설정값은 저장소 Actions Variables에 둔다. 5단계에서 Firebase Hosting으로 옮긴다.
 - 친구들에게 APK 설치법 안내문(출처를 알 수 없는 앱 허용, Play 프로텍트 경고 시 대처)을 `docs/설치안내.md`로 만든다.
