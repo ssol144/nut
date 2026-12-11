@@ -5,6 +5,8 @@ import Phaser from 'phaser';
 import { SCREEN, STAGE_FORMULA } from '../config/balance';
 import { FIRST_WAVE_WEAPONS } from '../config/weapons';
 import { maxPlayableStage } from '../core/save';
+import { initAuth, isGuest } from '../online/auth';
+import { isOnlineConfigured } from '../online/firebase';
 import { getSave } from '../platform/storage';
 import { theme, TEX } from '../themes';
 import type { G, Size, StageLook } from '../themes/types';
@@ -115,6 +117,13 @@ export class BootScene extends Phaser.Scene {
       this.scene.start('Battle', { stage: sim.stage, sim });
     } else if (window.location.hash === '#gallery') this.scene.start('Gallery', { world: 1 });
     else if (hashStage) this.scene.start('Battle', { stage });
-    else this.scene.start('Lobby', { stage });
+    else if (!isOnlineConfigured()) this.scene.start('Lobby', { stage });
+    else {
+      // 이전 로그인 상태를 되살린 뒤 (최대 4초) 로그인 화면 또는 로비로
+      void initAuth().then((acc) => {
+        if (acc || isGuest()) this.scene.start('Lobby', { stage });
+        else this.scene.start('Login', { next: 'Lobby', nextData: { stage } });
+      });
+    }
   }
 }

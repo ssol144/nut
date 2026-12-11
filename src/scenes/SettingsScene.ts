@@ -1,12 +1,14 @@
 /**
  * 설정 화면 (4장): 효과음, 진동, 저사양 모드, 백업 코드(복사·복원), 버전.
- * 로그아웃·그룹 코드는 4단계(온라인)에서 추가한다.
+ * 계정(로그인·로그아웃)은 Firebase 설정이 있을 때만 보인다. 그룹 코드는 4-2에서 추가.
  */
 import Phaser from 'phaser';
 import { SCREEN } from '../config/balance';
 import { APP_VERSION } from '../config/version';
 import { decodeBackup, encodeBackup } from '../core/backup';
 import type { SaveData } from '../core/save';
+import { currentAccount, setGuest, signOutAccount } from '../online/auth';
+import { isOnlineConfigured } from '../online/firebase';
 import { getSave, setSave, updateSave } from '../platform/storage';
 import { theme, TEX } from '../themes';
 import { ensureWorldTextures } from './BootScene';
@@ -61,8 +63,37 @@ export class SettingsScene extends Phaser.Scene {
     makeButton(this, W / 2 - 150, 840, T.settings.copyCode, () => void this.copyCode(), { w: 270, h: 84, size: 28 });
     makeButton(this, W / 2 + 150, 840, T.settings.restore, () => void this.restore(), { w: 270, h: 84, size: 28 });
 
-    makeButton(this, W / 2, 1040, T.settings.close, () => this.scene.start(this.back), { w: 420, h: 96, size: 34 });
-    makeText(this, W / 2, 1200, T.settings.version(APP_VERSION), 22, P.css.subText, '700', false);
+    if (isOnlineConfigured()) this.accountRow(978);
+
+    makeButton(this, W / 2, 1110, T.settings.close, () => this.scene.start(this.back), { w: 420, h: 96, size: 34 });
+    makeText(this, W / 2, 1215, T.settings.version(APP_VERSION), 22, P.css.subText, '700', false);
+  }
+
+  /** 계정: 로그인 상태 + 로그인/로그아웃 버튼 */
+  private accountRow(y: number): void {
+    this.add.rectangle(W / 2, y, 640, 100, P.hex.panel, 0.95).setStrokeStyle(3, P.hex.panelEdge, 1);
+    const acc = currentAccount();
+    makeText(this, W / 2 - 296, y - 18, T.settings.account, 24, P.css.subText, '800', false).setOrigin(0, 0.5);
+    makeText(this, W / 2 - 296, y + 18, acc ? T.settings.loggedInAs(acc.name) : T.settings.guest, 22, P.css.title, '800', false).setOrigin(0, 0.5);
+    makeButton(this, W / 2 + 220, y, acc ? T.settings.logout : T.settings.login, () => void this.toggleLogin(), { w: 160, h: 64, size: 26 });
+  }
+
+  private async toggleLogin(): Promise<void> {
+    if (this.busy) return;
+    if (currentAccount()) {
+      this.busy = true;
+      try {
+        await signOutAccount();
+        setGuest(true);
+        toast(this, T.settings.loggedOut);
+      } finally {
+        this.busy = false;
+      }
+      this.scene.restart({ back: this.back });
+    } else {
+      setGuest(false);
+      this.scene.start('Login', { next: 'Settings', nextData: { back: this.back } });
+    }
   }
 
   private toggleRow(y: number, key: ToggleKey, label: string, desc?: string): void {

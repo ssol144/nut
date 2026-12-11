@@ -172,6 +172,21 @@ export interface ThemeText {
     version: (v: string) => string;
     on: string;
     off: string;
+    account: string;
+    loggedInAs: (name: string) => string;
+    guest: string;
+    login: string;
+    logout: string;
+    loggedOut: string;
+  };
+  login: {
+    subtitle: string;
+    google: string;
+    guest: string;
+    guestDesc: string;
+    working: string;
+    failed: string;
+    cancelled: string;
   };
   shop: {
     title: string;
