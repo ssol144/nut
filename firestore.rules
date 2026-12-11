@@ -22,13 +22,44 @@ service cloud.firestore {
       return signedIn() && me() in groupDoc(gid).data.memberUids;
     }
 
-    // 내 정보: 본인만 읽고 쓴다
+    // 닉네임이 전체 닉네임 목록에 내 이름으로 등록돼 있는지 (같은 트랜잭션 결과 기준)
+    function ownsNick(n) {
+      return getAfter(/databases/$(database)/documents/nicknames/$(n.lower())).data.uid == me();
+    }
+    function validUser(d) {
+      return (!('nickname' in d) || validNick(d.nickname))
+        && (!('groupId' in d) || d.groupId == null || d.groupId is string);
+    }
+
+    // 내 정보: 본인만 읽고 쓴다. 닉네임을 정하거나 바꿀 때는 전체 목록에 내 이름으로 등록돼 있어야 한다
     match /users/{uid} {
       allow read: if signedIn() && me() == uid;
-      allow create, update: if signedIn() && me() == uid
-        && (!('nickname' in request.resource.data) || validNick(request.resource.data.nickname))
-        && (!('groupId' in request.resource.data) || request.resource.data.groupId == null || request.resource.data.groupId is string);
+      allow create: if signedIn() && me() == uid
+        && validUser(request.resource.data)
+        && (!('nickname' in request.resource.data) || ownsNick(request.resource.data.nickname));
+      allow update: if signedIn() && me() == uid
+        && validUser(request.resource.data)
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['nickname'])
+            || ownsNick(request.resource.data.nickname));
       allow delete: if false;
+    }
+
+    // 전체 닉네임 목록: 문서 id = 닉네임 소문자. 한 이름은 한 사람만
+    match /nicknames/{key} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'name'])
+        && request.resource.data.uid == me()
+        && validNick(request.resource.data.name)
+        && key == request.resource.data.name.lower();
+      allow update: if signedIn()
+        && resource.data.uid == me()
+        && request.resource.data.keys().hasOnly(['uid', 'name'])
+        && request.resource.data.uid == me()
+        && validNick(request.resource.data.name)
+        && key == request.resource.data.name.lower();
+      allow delete: if signedIn() && resource.data.uid == me();
     }
 
     // 코드 → 그룹 id. 로그인한 사람은 코드로 찾을 수 있고, 만든 사람만 한 번 만든다

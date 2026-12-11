@@ -1,18 +1,21 @@
 /**
  * 닉네임과 친구 그룹 (12-1, 12-2, 12-4장).
- *   users/{uid}        { nickname, groupId }
+ *   users/{uid}        { nickname, nickKey, groupId }
+ *   nicknames/{키}     { uid, name }   닉네임은 게임 전체에서 한 사람만 (키 = 소문자)
  *   groups/{groupId}   { code, ownerUid, memberUids[], names{uid: 닉네임}, createdAt }
  *   groupCodes/{code}  { groupId }
- * names는 그룹 안 닉네임 중복 확인과 랭킹 표시용으로 그룹 문서에 같이 둔다.
- * 오류는 code 가 붙은 Error로 던진다: no-group / full / name-taken / bad-code / already-in-group / timeout / 그 외 Firebase 코드
+ * names는 랭킹 등 표시용으로 그룹 문서에 같이 둔다.
+ * 오류는 code 가 붙은 Error로 던진다: no-group / full / name-taken(닉네임) / bad-code / already-in-group / timeout / 그 외 Firebase 코드
  */
 import { ONLINE } from '../config/balance';
-import { cleanNickname, isValidGroupCode, makeGroupCode, nicknameTaken, normalizeGroupCode } from '../core/profile';
+import { cleanNickname, isValidGroupCode, makeGroupCode, nicknameKey, normalizeGroupCode } from '../core/profile';
 import { getDb, withTimeout } from './firebase';
 
 export interface Profile {
   uid: string;
   nickname: string;
+  /** 전체 닉네임 목록에 등록된 키. 비어 있으면 아직 등록 전 (4-2 초기 버전에서 만든 닉네임) */
+  nickKey: string;
   groupId: string | null;
 }
 
@@ -53,6 +56,7 @@ export async function loadProfile(uid: string): Promise<Profile> {
   cached = {
     uid,
     nickname: typeof d.nickname === 'string' ? d.nickname : '',
+    nickKey: typeof d.nickKey === 'string' ? d.nickKey : '',
     groupId: typeof d.groupId === 'string' && d.groupId ? d.groupId : null,
   };
   if (!cached.groupId) cachedGroup = null;
@@ -74,28 +78,34 @@ export async function loadGroup(groupId: string): Promise<GroupInfo | null> {
   return cachedGroup;
 }
 
-/** 닉네임 정하기·바꾸기. 그룹에 있으면 그룹 안 중복을 확인하고 그룹 표시 이름도 바꾼다 */
+/** 닉네임 정하기·바꾸기. 다른 사람이 쓰는 이름이면 name-taken. 그룹에 있으면 그룹 표시 이름도 바꾼다 */
 export async function saveNickname(uid: string, raw: string): Promise<void> {
   const nick = cleanNickname(raw);
+  const key = nicknameKey(nick);
   const [db, m] = await Promise.all([getDb(), fs()]);
   const userRef = m.doc(db, 'users', uid);
+  const nameRef = m.doc(db, 'nicknames', key);
+  let groupId: string | null = null;
   await withTimeout(
     m.runTransaction(db, async (tx) => {
+      // 읽기를 먼저 모두 하고 나서 쓰기
       const u = await tx.get(userRef);
-      const groupId = u.exists() && typeof u.data().groupId === 'string' ? (u.data().groupId as string) : '';
-      if (groupId) {
-        const gRef = m.doc(db, 'groups', groupId);
-        const g = await tx.get(gRef);
-        if (g.exists()) {
-          if (nicknameTaken(nick, g.data().names ?? {}, uid)) throw fail('name-taken');
-          tx.update(gRef, { [`names.${uid}`]: nick });
-        }
-      }
-      tx.set(userRef, { nickname: nick, updatedAt: m.serverTimestamp() }, { merge: true });
+      const n = await tx.get(nameRef);
+      if (n.exists() && n.data().uid !== uid) throw fail('name-taken');
+      const ud = u.exists() ? u.data() : {};
+      groupId = typeof ud.groupId === 'string' && ud.groupId ? ud.groupId : null;
+      const gRef = groupId ? m.doc(db, 'groups', groupId) : null;
+      const g = gRef ? await tx.get(gRef) : null;
+      const oldKey = typeof ud.nickKey === 'string' ? ud.nickKey : '';
+      if (oldKey && oldKey !== key) tx.delete(m.doc(db, 'nicknames', oldKey));
+      tx.set(nameRef, { uid, name: nick });
+      tx.set(userRef, { nickname: nick, nickKey: key, updatedAt: m.serverTimestamp() }, { merge: true });
+      if (gRef && g?.exists()) tx.update(gRef, { [`names.${uid}`]: nick });
     }),
     T,
   );
-  cached = { uid, nickname: nick, groupId: cached?.uid === uid ? cached.groupId : null };
+  cached = { uid, nickname: nick, nickKey: key, groupId };
+  if (cachedGroup && cachedGroup.id === groupId) cachedGroup.names = { ...cachedGroup.names, [uid]: nick };
 }
 
 /** 그룹 만들기: 새 코드를 받아 돌려준다 */
@@ -129,7 +139,7 @@ export async function createGroup(uid: string, nickname: string): Promise<GroupI
       if ((e as { code?: string }).code === 'code-used') continue;
       throw e;
     }
-    cached = { uid, nickname, groupId: gRef.id };
+    cached = { uid, nickname, nickKey: cached?.nickKey ?? nicknameKey(nickname), groupId: gRef.id };
     cachedGroup = { id: gRef.id, code, ownerUid: uid, memberUids: [uid], names: { [uid]: nickname } };
     return cachedGroup;
   }
@@ -155,13 +165,12 @@ export async function joinGroup(uid: string, nickname: string, rawCode: string):
       if (cur && cur !== groupId) throw fail('already-in-group');
       const members: string[] = g.data().memberUids ?? [];
       if (!members.includes(uid) && members.length >= ONLINE.groupMaxMembers) throw fail('full');
-      if (nicknameTaken(nickname, g.data().names ?? {}, uid)) throw fail('name-taken');
       tx.update(gRef, { memberUids: m.arrayUnion(uid), [`names.${uid}`]: nickname });
       tx.set(userRef, { groupId, updatedAt: m.serverTimestamp() }, { merge: true });
     }),
     T,
   );
-  cached = { uid, nickname, groupId };
+  cached = { uid, nickname, nickKey: cached?.nickKey ?? nicknameKey(nickname), groupId };
   return (await loadGroup(groupId)) ?? { id: groupId, code, ownerUid: '', memberUids: [uid], names: { [uid]: nickname } };
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isValidGroupCode, makeGroupCode, nicknameError, nicknameTaken, normalizeGroupCode } from '../src/core/profile';
+import { isValidGroupCode, makeGroupCode, nicknameError, nicknameKey, normalizeGroupCode } from '../src/core/profile';
 
 describe('닉네임 규칙', () => {
   it('2~8자, 한글·영문·숫자·밑줄', () => {
@@ -12,11 +12,9 @@ describe('닉네임 규칙', () => {
     expect(nicknameError('nut!')).toBe('chars');
     expect(nicknameError('nut_01')).toBeNull();
   });
-  it('그룹 안 중복은 대소문자 무시, 내 이름은 제외', () => {
-    const names = { a: 'Nut', b: '햄찌' };
-    expect(nicknameTaken('nut', names, 'c')).toBe(true);
-    expect(nicknameTaken('nut', names, 'a')).toBe(false);
-    expect(nicknameTaken('너트', names, 'c')).toBe(false);
+  it('중복 확인 키는 대소문자 무시', () => {
+    expect(nicknameKey(' NutKing ')).toBe('nutking');
+    expect(nicknameKey('너트왕')).toBe('너트왕');
   });
 });
 

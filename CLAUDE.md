@@ -375,7 +375,7 @@ firestore.rules
 - 웹: Firebase Auth의 구글 로그인 (popup, 실패 시 redirect).
 - Android APK: WebView 안에서는 웹 방식 구글 로그인이 동작하지 않으므로, 네이티브 플러그인(`@capacitor-firebase/authentication` 등)으로 구현하고 `auth.ts`에서 웹/네이티브를 분기한다.
 - Android 구글 로그인에는 서명 키의 SHA-1 지문을 Firebase 콘솔에 등록해야 한다. 디버그 키와 릴리스 키 지문을 모두 등록하도록 안내한다.
-- 첫 로그인 시 닉네임(2~8자)을 정한다. 그룹 안에서 중복 불가.
+- 첫 로그인 시 닉네임(2~8자, 한글·영문·숫자·_)을 정한다. **게임 전체에서 중복 불가** (4-2에서 사용자 결정: 내 닉네임 하나를 보유하고 어느 그룹에 들어가든 그 이름으로 참가). 대소문자는 같은 이름으로 본다.
 
 ### 12-2. 친구 그룹
 - 그룹 만들기: 6자리 코드 생성 (헷갈리는 문자 0/O, 1/I 제외).
@@ -394,8 +394,9 @@ firestore.rules
 ### 12-4. Firestore 구조
 
 ```
-users/{uid}                       닉네임, groupId, save(11-1 구조), updatedAt
-groups/{groupId}                  code, ownerUid, memberUids[], names{uid: 닉네임}, createdAt  (names: 그룹 안 닉네임 중복 확인·표시용)
+users/{uid}                       닉네임, nickKey, groupId, save(11-1 구조), updatedAt
+nicknames/{닉네임 소문자}           uid, name  (전체 닉네임 중복 방지. 바꾸면 이전 이름은 풀림)
+groups/{groupId}                  code, ownerUid, memberUids[], names{uid: 닉네임}, createdAt  (names: 랭킹 등 표시용)
 groupCodes/{code}                 groupId  (코드로 그룹 찾기용)
 groups/{groupId}/stageBoard/{uid}           nickname, clearedStage, bestPercent, weapons[], updatedAt
 groups/{groupId}/endless_{weekKey}/{uid}    nickname, score, updatedAt
@@ -409,7 +410,7 @@ groups/{groupId}/raids/{weekKey}/hits/{uid} (6단계) nickname, damage, triesByD
 - 기록 조작은 서버에서 완벽히 막을 수 없다. 친구용이므로 앱이 보낸 기록을 믿되, 명백히 불가능한 값(음수, 한 판 최소 시간 미만 클리어, 이전 기록보다 50스테이지 이상 점프 등)은 앱과 규칙에서 거른다.
 - 보안 규칙 배포 방법을 안내한다.
 - 배포: Firebase 콘솔 → Firestore Database → 규칙 탭에 `firestore.rules` 내용을 붙여 넣고 게시. 규칙이 바뀔 때마다 다시 게시한다.
-- 확인: Firebase 에뮬레이터(Java 필요)로 허용·거부 29가지를 시험한다 (본인 문서만 쓰기, 남을 그룹에 넣기·빼기 금지, 남의 닉네임·코드 변경 금지, 20명 제한, 비멤버는 그룹 기록 읽기 금지). 개발용 `VITE_FIREBASE_EMULATOR=1`로 빌드하면 앱이 에뮬레이터에 붙고 `window.__testSignIn(uid, 이름)`으로 가짜 계정 로그인이 된다.
+- 확인: Firebase 에뮬레이터(Java 필요)로 허용·거부 39가지를 시험한다 (본인 문서만 쓰기, 남의 닉네임 가로채기·지우기 금지, 등록 안 된 닉네임 사용 금지, 남을 그룹에 넣기·빼기 금지, 남의 닉네임·코드 변경 금지, 20명 제한, 비멤버는 그룹 기록 읽기 금지). 개발용 `VITE_FIREBASE_EMULATOR=1`로 빌드하면 앱이 에뮬레이터에 붙고 `window.__testSignIn(uid, 이름)`으로 가짜 계정 로그인이 된다.
 
 ### 12-6. 무료 한도 확인
 Firestore 무료 한도는 읽기 하루 50,000회, 쓰기 하루 20,000회다. 6명 기준으로 충분하지만, 랭킹 화면은 열 때마다 읽지 말고 1분 캐시를 둔다. 5단계 끝에 예상 사용량을 계산해 보고한다.
@@ -500,7 +501,7 @@ Firestore 무료 한도는 읽기 하루 50,000회, 쓰기 하루 20,000회다. 
 | 3-3c | 첫 판 안내, 효과음, 기록 복사, 저사양 모드, 8-6 경제 점검표 | 3단계 완료 기준 전체 |
 | 4. 온라인 | Firebase 연결, 구글 로그인(웹), 닉네임, 친구 그룹, 클라우드 저장, 무한 모드, 랭킹 2종, 주간 보상, 보안 규칙 | 웹에서 친구 2명 이상이 같은 그룹 랭킹을 볼 수 있음 |
 | 4-1 | Firebase 연결(.env, 설정이 없으면 오프라인으로 동작), 구글 로그인(웹 popup→redirect), 로그인 화면(Google로 로그인 / 로그인 없이 하기), 설정 화면 계정 줄(로그인·로그아웃) | 로그인하고 새로고침해도 로그인이 유지됨 |
-| 4-2 | 닉네임(2~8자, 한글·영문·숫자·_ , 그룹 안 중복 불가), 그룹 만들기(6자리 코드)·코드로 참가·나가기, 설정의 계정·그룹 줄, 상단 바 닉네임, 보안 규칙 1차 | 두 계정이 같은 그룹에 들어가 서로의 닉네임이 보임 |
+| 4-2 | 닉네임(2~8자, 한글·영문·숫자·_ , 게임 전체 중복 불가), 그룹 만들기(6자리 코드)·코드로 참가·나가기, 설정의 계정·그룹 줄, 상단 바 닉네임, 보안 규칙 1차 | 두 계정이 같은 그룹에 들어가 서로의 닉네임이 보임 |
 | 4-3 ~ 4-4 | 클라우드 저장 → 랭킹·무한 모드·주간 보상 | 4단계 완료 기준 |
 | 5. APK 배포 | Capacitor, 네이티브 구글 로그인, 아이콘·시작 화면, 서명, 로컬 빌드 안내, GitHub Actions, 웹 버전 Hosting, 설치 안내문 | 친구 폰에 APK 설치 → 로그인 → 랭킹 확인까지 성공 |
 | 6. 공동 레이드 | 13장 전체 | 그룹이 같이 보스 체력을 깎는 게 보임 |

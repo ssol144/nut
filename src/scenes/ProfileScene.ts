@@ -34,6 +34,8 @@ type Mode = 'setup' | 'nickname' | 'group';
 
 interface ProfileData {
   mode?: Mode;
+  /** 닉네임 화면에 처음부터 띄울 안내 */
+  message?: string;
   next?: string;
   nextData?: object;
 }
@@ -60,6 +62,17 @@ export async function routeAfterLogin(scene: Phaser.Scene, next: string, nextDat
       scene.scene.start('Profile', { mode: 'setup', next, nextData });
       return;
     }
+    if (!p.nickKey) {
+      // 전체 닉네임 목록에 아직 없는 이름 (이전 버전) → 등록. 다른 사람이 먼저 쓰면 바꾸게 한다
+      try {
+        await saveNickname(acc.uid, p.nickname);
+      } catch (e) {
+        if ((e as { code?: string }).code === 'name-taken') {
+          scene.scene.start('Profile', { mode: 'setup', next, nextData, message: errorText(e) });
+          return;
+        }
+      }
+    }
   } catch (e) {
     console.warn('profile load failed', e);
   }
@@ -72,6 +85,7 @@ export class ProfileScene extends Phaser.Scene {
   private nextData?: object;
   private busy = false;
   private nick = '';
+  private message = '';
   private layer?: Phaser.GameObjects.Container;
 
   constructor() {
@@ -82,6 +96,7 @@ export class ProfileScene extends Phaser.Scene {
     this.mode = data.mode ?? 'setup';
     this.next = data.next ?? 'Lobby';
     this.nextData = data.nextData;
+    this.message = data.message ?? '';
     this.busy = false;
     this.nick = cachedProfile()?.nickname ?? '';
     if (!this.nick && this.mode === 'setup') this.nick = defaultNick(currentAccount()?.name ?? '');
@@ -96,7 +111,7 @@ export class ProfileScene extends Phaser.Scene {
       const gid = cachedProfile()?.groupId;
       // 최신 멤버로 다시 그림
       if (gid) void loadGroup(gid).then(() => this.scene.isActive() && !this.busy && this.drawGroupStep()).catch(() => null);
-    } else this.drawNickStep();
+    } else this.drawNickStep(this.message);
   }
 
   private uid(): string {
@@ -174,7 +189,7 @@ export class ProfileScene extends Phaser.Scene {
     try {
       await saveNickname(this.uid(), this.nick);
       err.setText('');
-      if (this.mode === 'setup' || this.mode === 'group') {
+      if (this.mode === 'setup') {
         this.busy = false;
         if (cachedProfile()?.groupId) this.finish();
         else this.drawGroupStep();
@@ -268,12 +283,6 @@ export class ProfileScene extends Phaser.Scene {
       this.drawGroupInfo(g, false);
       return;
     } catch (e) {
-      if ((e as { code?: string }).code === 'name-taken') {
-        // 닉네임을 바꾼 뒤 다시 그룹 단계로
-        this.busy = false;
-        this.drawNickStep(errorText(e));
-        return;
-      }
       err.setText(errorText(e));
       label.setText(old);
     }

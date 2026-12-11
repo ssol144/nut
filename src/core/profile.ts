@@ -20,10 +20,9 @@ export function nicknameError(raw: string): NicknameError | null {
   return null;
 }
 
-/** 같은 그룹 안 중복 확인 (대소문자 무시) */
-export function nicknameTaken(nick: string, names: Record<string, string>, myUid: string): boolean {
-  const n = cleanNickname(nick).toLowerCase();
-  return Object.entries(names).some(([uid, name]) => uid !== myUid && name.toLowerCase() === n);
+/** 전체 중복 확인용 키 (대소문자 무시). nicknames/{키} 문서 id */
+export function nicknameKey(nick: string): string {
+  return cleanNickname(nick).toLowerCase();
 }
 
 /** 6자리 그룹 코드 생성. rand는 0 이상 1 미만 */

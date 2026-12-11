@@ -216,7 +216,7 @@ export const text: ThemeText = {
   },
   profile: {
     nickTitle: '닉네임 정하기',
-    nickDesc: '랭킹에 보이는 이름이에요. 한글·영문·숫자 2~8자',
+    nickDesc: '랭킹에 보이는 내 이름이에요 (한글·영문·숫자 2~8자)\n다른 사람과 같은 이름은 쓸 수 없어요',
     nickTap: '눌러서 입력',
     nickDialog: '닉네임 (2~8자)',
     nickPlaceholder: '예: 너트왕',
@@ -250,7 +250,7 @@ export const text: ThemeText = {
     cancel: '취소',
     working: '잠시만요...',
     errors: {
-      'name-taken': '그룹에 같은 닉네임이 있어요. 닉네임을 바꿔 주세요',
+      'name-taken': '이미 다른 사람이 쓰는 닉네임이에요. 다른 이름을 골라 주세요',
       'no-group': '그 코드의 그룹이 없어요',
       'bad-code': '코드는 6자리예요 (0, O, 1, I는 쓰지 않아요)',
       full: '그룹이 가득 찼어요 (최대 20명)',
