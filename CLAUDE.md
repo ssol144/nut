@@ -469,6 +469,7 @@ Firestore 무료 한도는 읽기 하루 50,000회, 쓰기 하루 20,000회다. 
   2. GitHub Actions: 코드를 GitHub에 올리면 서명된 APK를 자동으로 만들어 다운로드할 수 있는 워크플로 (Android Studio 없이 가능).
 - 업데이트할 때마다 `versionCode`를 1씩 올린다.
 - 아이폰 사용자용 웹 버전을 Firebase Hosting(무료)에 올리는 방법도 안내한다. 웹 도메인을 Firebase Auth 허용 도메인에 등록한다.
+- 4단계 동안의 테스트 사이트는 GitHub Pages(`https://ssol144.github.io/nut/`, `.github/workflows/pages.yml`, main에 올릴 때마다 갱신). Firebase 설정값은 저장소 Actions Variables에 둔다. 5단계에서 Firebase Hosting으로 옮긴다.
 - 친구들에게 APK 설치법 안내문(출처를 알 수 없는 앱 허용, Play 프로텍트 경고 시 대처)을 `docs/설치안내.md`로 만든다.
 
 ---
