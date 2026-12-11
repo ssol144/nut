@@ -3,6 +3,7 @@
  * 웹: 팝업으로 로그인, 팝업이 막히면 페이지 이동(redirect) 방식.
  * Android APK(5단계): WebView에서는 웹 방식이 안 되므로 네이티브 플러그인으로 분기한다 (여기에 추가).
  */
+import { Capacitor } from '@capacitor/core';
 import type { Auth, User } from 'firebase/auth';
 import { getFirebaseApp, isOnlineConfigured, useEmulator } from './firebase';
 
@@ -92,6 +93,8 @@ export function onAccountChanged(fn: (a: Account | null) => void): () => void {
 
 /** 로그인 성공 시 계정, 취소·실패 시 오류 코드를 던진다 */
 export async function signInWithGoogle(): Promise<Account | null> {
+  // 앱(APK) 안의 WebView에서는 웹 방식 구글 로그인이 안 된다 (12-1장). 앱 전용 로그인은 5-2에서
+  if (Capacitor.isNativePlatform()) throw Object.assign(new Error('native login pending'), { code: 'app/native-login-pending' });
   const a = await getAuthInstance();
   const m = await import('firebase/auth');
   const provider = new m.GoogleAuthProvider();

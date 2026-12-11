@@ -484,6 +484,12 @@ Firestore 무료 한도는 읽기 하루 50,000회, 쓰기 하루 20,000회다. 
   1. 내 PC에서 빌드: Android Studio 설치 → `npm run build` → `npx cap sync android` → Gradle로 APK 생성. 설치 항목과 명령을 순서대로 안내한다.
   2. GitHub Actions: 코드를 GitHub에 올리면 서명된 APK를 자동으로 만들어 다운로드할 수 있는 워크플로 (Android Studio 없이 가능).
 - 업데이트할 때마다 `versionCode`를 1씩 올린다.
+- 5-1 구현 (사용자 결정: GitHub 자동 빌드만 실제로 사용):
+  - Capacitor 8 (`capacitor.config.ts`, `android/`). 5-2의 구글 로그인 플러그인이 8 기준이라 9 대신 8.
+  - `.github/workflows/android.yml`: main에 올릴 때마다 테스트 → 웹 빌드 → `cap sync` → 서명 APK. 결과는 Actions 실행 화면의 Artifacts `nut-cracker-apk` (30일 보관). 실행 로그에 서명 SHA-1·SHA-256 지문이 찍힌다 (5-2에서 Firebase에 등록).
+  - 버전 이름은 `src/config/version.ts`, versionCode는 GitHub Actions 실행 번호 (빌드마다 1씩 오름).
+  - 서명 키: PKCS12 키스토어, 별칭 `nutcracker`, 키·저장소 비밀번호 같음. 저장소 Secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`. Secrets가 없으면 테스트용 디버그 APK를 만든다 (빌드마다 서명이 달라 업데이트 설치 불가).
+  - 앱 안 진동은 Capacitor Haptics, 웹은 브라우저 진동 (`platform/haptics.ts`).
 - 아이폰 사용자용 웹 버전을 Firebase Hosting(무료)에 올리는 방법도 안내한다. 웹 도메인을 Firebase Auth 허용 도메인에 등록한다.
 - 4단계 동안의 테스트 사이트는 GitHub Pages(`https://ssol144.github.io/nut/`, `.github/workflows/pages.yml`, main에 올릴 때마다 갱신). Firebase 설정값은 저장소 Actions Variables에 둔다. 5단계에서 Firebase Hosting으로 옮긴다.
 - 친구들에게 APK 설치법 안내문(출처를 알 수 없는 앱 허용, Play 프로텍트 경고 시 대처)을 `docs/설치안내.md`로 만든다.
@@ -518,5 +524,9 @@ Firestore 무료 한도는 읽기 하루 50,000회, 쓰기 하루 20,000회다. 
 | 4-3 | 클라우드 저장(11-2장), 기기 간 이어하기, "어느 기록을 쓸까요?" 창, 계정 바꿈 처리 | 다른 기기에서 로그인하면 진행이 이어짐 |
 | 4-4 | 랭킹 2종, 무한 모드(5-6장 수치), 주간 보상, 결과 화면 순위 변화, 랭킹 보안 규칙 | 4단계 완료 기준 |
 | 5. APK 배포 | Capacitor, 네이티브 구글 로그인, 아이콘·시작 화면, 서명, 로컬 빌드 안내, GitHub Actions, 웹 버전 Hosting, 설치 안내문 | 친구 폰에 APK 설치 → 로그인 → 랭킹 확인까지 성공 |
+| 5-1 | Capacitor 8 Android 프로젝트(세로 고정), 릴리스 서명 키, GitHub Actions 서명 APK, 진동(Capacitor Haptics). 앱 안 구글 로그인 버튼은 "다음 업데이트" 안내만 | 폰에 APK를 설치해 로그인 없이 1판을 할 수 있음 |
+| 5-2 | 네이티브 구글 로그인(`@capacitor-firebase/authentication`), Firebase Android 앱 등록·SHA-1 | 앱에서 로그인 → 웹과 같은 기록·랭킹이 보임 |
+| 5-3 | 앱 아이콘·시작 화면 (테마 코드로 그려 PNG로) | 홈 화면 아이콘이 햄스터 |
+| 5-4 | 웹 버전 Firebase Hosting 이전, 설치 안내문(`docs/설치안내.md`), 내 PC 빌드 안내, 무료 한도 사용량 계산 | 5단계 완료 기준 |
 | 6. 공동 레이드 | 13장 전체 | 그룹이 같이 보스 체력을 깎는 게 보임 |
 | 7. 이후 | 16장 항목 중 선택 | 별도 논의 |

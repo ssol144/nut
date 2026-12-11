@@ -8,3 +8,6 @@ dist/
 keystore.properties
 android/app/google-services.json
 .DS_Store
+
+# 릴리스 서명 키 (git에 올리지 않음, 따로 백업)
+android-signing/
