@@ -24,6 +24,8 @@ export interface SimOptions {
   hpGrowth?: number;
   perIndexHp?: number;
   endless?: boolean;
+  /** 무한 모드 체력 증가율 시험값 (eg=1.3) */
+  endlessGrowth?: number;
 }
 export function simFromHash(): SimOptions | null {
   const h = window.location.hash;
@@ -38,6 +40,7 @@ export function simFromHash(): SimOptions | null {
   if (!(stage >= 1)) return null;
   return {
     endless,
+    endlessGrowth: kv.eg ? Number(kv.eg) : undefined,
     stage,
     cardLevel: Number(kv.lv ?? 1),
     speed: Number(kv.spd ?? 8),
