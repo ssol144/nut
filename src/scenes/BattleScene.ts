@@ -897,7 +897,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.guarded.forEach((o, i) => (o.x = this.guardedBaseX[i] + dx));
   }
 
-  /** 패배: 창고의 너트가 열차 머리 쪽으로 빨려 간다 */
+  /** 패배: 창고의 해바라기씨가 열차 머리 쪽으로 빨려 간다 */
   private stealNuts(): void {
     const front = this.views.find((v) => v.seg.alive);
     const src = this.guarded[0];
@@ -907,7 +907,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     for (let i = 0; i < DEFENSE_FX.stolenNuts; i++) {
       const x = src.x + Phaser.Math.Between(-120, 120);
       const y = src.y - (this.layout.kind === 'bottom' ? 50 : 0) + Phaser.Math.Between(-20, 20);
-      const n = this.add.image(x, y, TEX.icon('goldNut')).setScale(0.6).setDepth(950);
+      const n = this.add.image(x, y, TEX.icon('seed')).setScale(0.6).setRotation(Math.random() * Math.PI * 2).setDepth(950);
       this.tweens.add({
         targets: n,
         x: tx,

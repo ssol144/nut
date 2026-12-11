@@ -109,7 +109,7 @@ export class BootScene extends Phaser.Scene {
       make(TEX.projectile(w), (g) => theme.drawProjectile(g, w));
       make(TEX.icon(w), (g) => theme.drawIcon(g, w));
     }
-    const icons = ['pause', 'common.attack', 'common.rate', 'common.crit', 'goldNut', 'coin', 'chest', 'chestOpen', 'lock', 'smoke', 'aimArrow', 'capsule', 'gear', 'check', 'hand'];
+    const icons = ['pause', 'common.attack', 'common.rate', 'common.crit', 'goldNut', 'seed', 'coin', 'chest', 'chestOpen', 'lock', 'smoke', 'aimArrow', 'capsule', 'gear', 'check', 'hand'];
     for (const tab of ['shop', 'cards', 'battle', 'quest', 'ranking']) icons.push(`tab.${tab}`);
     for (const id of icons) {
       make(TEX.icon(id), (g) => theme.drawIcon(g, id));

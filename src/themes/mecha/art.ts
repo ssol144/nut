@@ -3,6 +3,7 @@
  */
 import type { G, Size } from '../types';
 import { COLORS as C } from './palette';
+import { drawSeed } from './seed';
 
 
 export function hexagon(cx: number, cy: number, r: number, rot = 0): { x: number; y: number }[] {
@@ -456,6 +457,10 @@ export function drawIcon(g: G, iconId: string): Size {
       g.fillStyle(C.outline, 1);
       g.fillCircle(32, 41, 2);
       return { w: S, h: S };
+    }
+    case 'seed': {
+      drawSeed(g, 24, 24, 40, -Math.PI / 4, 2.5);
+      return { w: 48, h: 48 };
     }
     case 'smoke': {
       g.fillStyle(0xdfe5f0, 0.85);
