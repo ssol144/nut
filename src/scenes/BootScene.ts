@@ -14,7 +14,7 @@ import type { G, Size, StageLook } from '../themes/types';
 
 /** 주소 끝에 #stage5 처럼 붙이면 로비를 건너뛰고 그 스테이지로 바로 시작 (테스트용). 없으면 0 */
 /**
- * 개발용 자동 전투 (난이도 측정): #sim=38,lv=10,spd=8  (무한 모드: #sim=endless,lv=16)
+ * 개발용 자동 전투 (난이도 측정): #sim=38,lv=10,spd=8  (무한 모드: #sim=endless,lv=16, 레이드 90초 피해: #sim=raid,st=20,lv=7)
  * 화면 없이 돌리는 대신 실제 전투를 자동으로 빠르게 진행하고 결과를 window.__sim 에 남긴다.
  */
 export interface SimOptions {
@@ -26,6 +26,8 @@ export interface SimOptions {
   endless?: boolean;
   /** 무한 모드 체력 증가율 시험값 (eg=1.3) */
   endlessGrowth?: number;
+  /** 레이드 레벨 (st=) */
+  raidLevel?: number;
 }
 export function simFromHash(): SimOptions | null {
   const h = window.location.hash;
@@ -36,11 +38,13 @@ export function simFromHash(): SimOptions | null {
     kv[k] = v;
   });
   const endless = kv.sim === 'endless';
-  const stage = endless ? STAGE_FORMULA.stagesPerWorld * STAGE_FORMULA.worlds : Number(kv.sim);
+  const raidLevel = kv.sim === 'raid' ? Number(kv.st ?? 1) : undefined;
+  const stage = endless ? STAGE_FORMULA.stagesPerWorld * STAGE_FORMULA.worlds : raidLevel ?? Number(kv.sim);
   if (!(stage >= 1)) return null;
   return {
     endless,
     endlessGrowth: kv.eg ? Number(kv.eg) : undefined,
+    raidLevel,
     stage,
     cardLevel: Number(kv.lv ?? 1),
     speed: Number(kv.spd ?? 8),

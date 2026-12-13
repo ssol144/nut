@@ -39,6 +39,8 @@ export interface SaveData {
   stats: { segmentsDestroyed: number; perfectClears: number; runs: number; clears: number };
   endless: { bestScore: number; weekKey: string; weekBest: number };
   weeklyRewardsClaimed: string[];
+  /** 보상 받은 레이드 주간 id (13장) */
+  raidRewardsClaimed: string[];
   tutorialDone: boolean;
   settings: { speed2x: boolean; sound: boolean; vibration: boolean; lowSpec: boolean };
 }
@@ -64,6 +66,7 @@ export function createDefaultSave(now = 0): SaveData {
     stats: { segmentsDestroyed: 0, perfectClears: 0, runs: 0, clears: 0 },
     endless: { bestScore: 0, weekKey: '', weekBest: 0 },
     weeklyRewardsClaimed: [],
+    raidRewardsClaimed: [],
     tutorialDone: false,
     settings: { speed2x: false, sound: true, vibration: true, lowSpec: false },
   };
@@ -154,6 +157,7 @@ function normalize(raw: Obj): SaveData {
     };
   }
   d.weeklyRewardsClaimed = strArr(raw.weeklyRewardsClaimed);
+  d.raidRewardsClaimed = strArr(raw.raidRewardsClaimed);
   d.tutorialDone = bool(raw.tutorialDone, false);
   if (isObj(raw.settings)) {
     const s = raw.settings;

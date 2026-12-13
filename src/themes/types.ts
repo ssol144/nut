@@ -128,10 +128,48 @@ export interface ThemeText {
     endlessBest: (score: string) => string;
     weeklyReward: (rank: number, nuts: number) => string;
   };
+  /** 공동 레이드 (13장) */
+  raid: {
+    title: string;
+    lobbyButton: string;
+    bossAppears: string;
+    battleTitle: (boss: string) => string;
+    story: (seconds: number) => string;
+    hud: (secondsLeft: number, damage: string) => string;
+    pushedBack: string;
+    killedBanner: string;
+    stop: string;
+    resultTitle: string;
+    killedTitle: string;
+    runDamage: (v: string) => string;
+    saving: string;
+    saveFailed: string;
+    groupKilled: string;
+    bossLeft: (percent: number) => string;
+    myTotal: (v: string) => string;
+    myRank: (rank: number) => string;
+    backToRaid: string;
+    share: (boss: string, damage: string, rank?: number) => string;
+    hpLine: (left: string, max: string, percent: number) => string;
+    triesLeft: (left: number, max: number) => string;
+    challenge: string;
+    noTries: string;
+    killed: string;
+    starting: string;
+    startFailed: string;
+    rewardInfo: (kill: number, bonus: readonly number[]) => string;
+    contributors: string;
+    noContributors: string;
+    contributionRow: (damage: string, percent: number) => string;
+    levelLine: (level: number, members: number) => string;
+    rewardClaimed: (nuts: number) => string;
+    loading: string;
+  };
   ranking: {
     title: string;
     tabStage: string;
     tabEndless: string;
+    tabRaid: string;
     needLogin: string;
     needGroup: string;
     login: string;

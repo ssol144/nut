@@ -1,15 +1,17 @@
 /**
- * 랭킹 (12-3장). 탭 2개: 스테이지 진행 / 주간 무한 모드.
+ * 랭킹 (12-3장). 탭 3개: 스테이지 진행 / 주간 무한 모드 / 레이드 기여도 (13장).
  * 로그인 + 그룹이 있어야 보인다. 읽기는 leaderboard.ts의 1분 캐시를 쓴다.
  */
 import Phaser from 'phaser';
-import { SCREEN, STAGE_FORMULA, WEEKLY_REWARD } from '../config/balance';
+import { RAID, SCREEN, STAGE_FORMULA, WEEKLY_REWARD } from '../config/balance';
 import { buildStage } from '../config/stages';
 import { msUntilWeekEnd, sortEndless, sortStage, type EndlessEntry, type StageEntry } from '../core/ranking';
 import { currentAccount } from '../online/auth';
 import { isOnlineConfigured } from '../online/firebase';
 import { cachedProfile } from '../online/groups';
 import { isRankingAvailable, loadEndlessBoard, loadStageBoard } from '../online/leaderboard';
+import { loadRaid } from '../online/raid';
+import { sortHits, type RaidHit } from '../core/raid';
 import { now } from '../platform/clock';
 import { theme, TEX } from '../themes';
 import { ensureWorldTextures } from './BootScene';
@@ -21,7 +23,7 @@ const T = theme.text;
 const R = T.ranking;
 const P = theme.palette;
 
-type Tab = 'stage' | 'endless';
+type Tab = 'stage' | 'endless' | 'raid';
 const LIST_TOP = TOP_BAR_H + 200;
 const ROW_H = 74;
 const REFRESH_Y = H - TAB_BAR_H - 60;
@@ -61,17 +63,21 @@ export class RankingScene extends Phaser.Scene {
       this.updateEnds();
       this.time.addEvent({ delay: 30_000, loop: true, callback: () => this.updateEnds() });
     }
+    if (this.tab === 'raid') {
+      makeText(this, W / 2, TOP_BAR_H + 146, T.raid.rewardInfo(RAID.killNuts, RAID.rankBonusNuts), 18, P.css.gold, '700', false);
+    }
     makeButton(this, W / 2, REFRESH_Y, R.refresh, () => this.scene.restart({ tab: this.tab, force: true }), { w: 240, h: 72, size: 26 });
     void this.fetchBoard();
   }
 
   private drawTabs(): void {
-    const bw = 300;
-    (['stage', 'endless'] as Tab[]).forEach((t, i) => {
+    const bw = 212;
+    const label = { stage: R.tabStage, endless: R.tabEndless, raid: R.tabRaid };
+    (['stage', 'endless', 'raid'] as Tab[]).forEach((t, i) => {
       const on = t === this.tab;
-      makeButton(this, W / 2 + (i - 0.5) * (bw + 12), TOP_BAR_H + 56, t === 'stage' ? R.tabStage : R.tabEndless, () => {
+      makeButton(this, W / 2 + (i - 1) * (bw + 12), TOP_BAR_H + 56, label[t], () => {
         if (!on) this.scene.restart({ tab: t });
-      }, { w: bw, h: 72, size: 26, fill: on ? P.hex.rarity.rare : P.hex.button, edge: on ? 0xffffff : P.hex.buttonEdge });
+      }, { w: bw, h: 72, size: 24, fill: on ? P.hex.rarity.rare : P.hex.button, edge: on ? 0xffffff : P.hex.buttonEdge });
     });
   }
 
@@ -116,11 +122,16 @@ export class RankingScene extends Phaser.Scene {
         if (!this.scene.isActive() || this.tab !== tab) return;
         status.destroy();
         this.drawStageList(sortStage(list ?? []));
-      } else {
+      } else if (tab === 'endless') {
         const list = await loadEndlessBoard(undefined, this.force);
         if (!this.scene.isActive() || this.tab !== tab) return;
         status.destroy();
         this.drawEndlessList(sortEndless(list ?? []));
+      } else {
+        const st = await loadRaid(this.force);
+        if (!this.scene.isActive() || this.tab !== tab) return;
+        status.destroy();
+        this.drawRaidList(sortHits(st?.hits ?? []));
       }
     } catch {
       if (this.scene.isActive()) status.setText(R.failed);
@@ -182,6 +193,26 @@ export class RankingScene extends Phaser.Scene {
         if (!this.textures.exists(key)) return;
         c.add(this.add.image(W / 2 - 60 - k * 34, 18, key).setScale(0.36));
       });
+    });
+  }
+
+  /** 이번 주 레이드: 피해, 그룹 안 비율 */
+  private drawRaidList(sorted: RaidHit[]): void {
+    if (sorted.length === 0) return this.drawEmpty();
+    const total = Math.max(1, sorted.reduce((a, h) => a + h.damage, 0));
+    this.visible(sorted).forEach(({ e, rank }, i) => {
+      const c = this.row(LIST_TOP + i * ROW_H, rank, e.uid, e.nickname);
+      const pct = Math.round((e.damage / total) * 1000) / 10;
+      c.add(
+        this.add
+          .text(W / 2 - 44, 0, T.raid.contributionRow(T.formatNumber(e.damage), pct), {
+            fontFamily: FONT,
+            fontSize: '26px',
+            fontStyle: '900',
+            color: P.css.gold,
+          })
+          .setOrigin(1, 0.5),
+      );
     });
   }
 

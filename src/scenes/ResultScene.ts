@@ -11,6 +11,7 @@ import type { EndlessRewards } from '../core/endless';
 import type { RunRewards } from '../core/progression';
 import { maxPlayableStage } from '../core/save';
 import { isRankingAvailable, pendingRankChange } from '../online/leaderboard';
+import { pendingRaidResult, type RaidRun } from '../online/raid';
 import { getSave } from '../platform/storage';
 import { theme, TEX } from '../themes';
 import { ensureWorldTextures } from './BootScene';
@@ -34,6 +35,8 @@ export interface ResultData {
   rewards: RunRewards;
   /** 무한 모드 판이면 */
   endless?: EndlessRewards;
+  /** 공동 레이드 판이면 (이번 판 보스 피해, 이번 판에 처치했는지) */
+  raid?: { run: RaidRun; damage: number; killed: boolean };
 }
 
 /** 결과 패널 높이와 아래 버튼 두 줄 (버튼 높이 86, 패널 아래 테두리와 약 25 띄움) */
@@ -70,6 +73,10 @@ export class ResultScene extends Phaser.Scene {
   }
 
   create(): void {
+    if (this.d.raid) {
+      this.createRaid(this.d.raid);
+      return;
+    }
     if (this.d.endless) {
       this.createEndless(this.d.endless);
       return;
@@ -234,6 +241,57 @@ export class ResultScene extends Phaser.Scene {
     });
     makeButton(this, W / 2 - 140, BUTTON_Y2, T.ui.lobby, () => this.scene.start('Lobby', {}), { w: 250 });
     makeButton(this, W / 2 + 140, BUTTON_Y2, T.result.copy, () => void this.copyText(this.endlessShare(e)), { w: 250 });
+  }
+
+  /** 레이드 결과: 이번 판 피해, 내 누적 기여, 보스 남은 체력, 기여도 순위 */
+  private createRaid(r: NonNullable<ResultData['raid']>): void {
+    const d = this.d;
+    const R = T.raid;
+    ensureWorldTextures(this, r.run.bossWorld);
+    this.add.image(0, 0, TEX.background(r.run.bossWorld)).setOrigin(0, 0);
+    this.add.rectangle(0, 0, W, H, P.hex.overlay, 0.55).setOrigin(0, 0);
+    this.add.rectangle(W / 2, H / 2, 620, RESULT_PANEL_H, P.hex.panel, 0.96).setStrokeStyle(4, P.hex.panelEdge, 0.7);
+    makeText(this, W / 2, 180, r.killed ? R.killedTitle : R.resultTitle, 56, r.killed ? P.css.gold : P.css.title, '900');
+    makeText(this, W / 2, 250, T.bossNames[r.run.bossWorld - 1] ?? '', 28, P.css.hudText);
+    this.add.image(W / 2, 360, TEX.boss(r.run.bossWorld)).setScale(0.9);
+    makeText(this, W / 2, 480, R.runDamage(T.formatNumber(r.damage)), 52, P.css.gold, '900');
+    makeText(this, W / 2, 540, T.result.endlessStats(d.destroyed, d.seconds, d.level), 24, P.css.subText, '700', false);
+
+    // 그룹 합계는 올린 뒤 다시 읽어서 보여준다
+    const status = makeText(this, W / 2, 640, R.saving, 26, P.css.subText, '800', false);
+    const bar = { x: W / 2 - 240, y: 700, w: 480 };
+    void pendingRaidResult().then((res) => {
+      if (!status.active) return;
+      if (!res) {
+        status.setText(R.saveFailed).setColor(P.css.danger);
+        return;
+      }
+      const ratio = res.maxHp > 0 ? Math.min(1, res.damageTotal / res.maxHp) : 0;
+      status.setText(res.killed ? R.groupKilled : R.bossLeft(Math.ceil((1 - ratio) * 1000) / 10));
+      this.add.rectangle(bar.x, bar.y, bar.w, 26, 0xffffff, 0.12).setOrigin(0, 0.5);
+      this.add.rectangle(bar.x, bar.y, Math.max(2, bar.w * (1 - ratio)), 26, P.hex.danger, 1).setOrigin(0, 0.5);
+      makeText(this, W / 2, 760, R.myTotal(T.formatNumber(res.myTotal)), 28, P.css.title, '800', false);
+      if (res.rank > 0) {
+        this.rank = res.rank;
+        makeText(this, W / 2, 810, R.myRank(res.rank), 28, P.css.good, '800', false);
+      }
+    });
+
+    makeText(this, W / 2, 880, T.result.build, 22, P.css.subText, '800');
+    d.weapons.forEach((w, i) => {
+      const x = W / 2 + (i - (d.weapons.length - 1) / 2) * 88;
+      this.add.circle(x, 935, 36, P.hex.button, 1).setStrokeStyle(3, P.hex.buttonEdge, 0.6);
+      this.add.image(x, 935, TEX.icon(w)).setScale(0.85);
+    });
+
+    makeButton(this, W / 2, BUTTON_Y1, R.backToRaid, () => this.scene.start('Raid', {}), {
+      w: 520,
+      fill: P.hex.danger,
+      edge: 0xffffff,
+    });
+    makeButton(this, W / 2 - 140, BUTTON_Y2, T.ui.lobby, () => this.scene.start('Lobby', {}), { w: 250 });
+    makeButton(this, W / 2 + 140, BUTTON_Y2, T.result.copy, () =>
+      void this.copyText(R.share(T.bossNames[r.run.bossWorld - 1] ?? '', T.formatNumber(r.damage), this.rank || undefined)), { w: 250 });
   }
 
   private endlessShare(e: EndlessRewards): string {

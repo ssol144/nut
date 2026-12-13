@@ -19,6 +19,7 @@ import {
   MAX_FRAME,
   PLAYER,
   PUSH_BACK,
+  RAID,
   REVIVE,
   ROLLER,
   SCREEN,
@@ -31,6 +32,7 @@ import type { WeaponId } from '../config/weapons';
 import { Chain, type Segment } from '../core/chain';
 import { applyEndlessResult, endlessSegments, endlessSpeedMul, endlessStageDef } from '../core/endless';
 import type { ChainPath } from '../core/chainPath';
+import { applyRaidRunLocal, raidEscortHp, raidSegments, raidStageDef } from '../core/raid';
 import { buildLayout, type Layout, type LayoutKind } from '../core/layouts';
 import { findInRadius, rollDamage } from '../core/combat';
 import { Surge, surgeParamsForStage } from '../core/surge';
@@ -64,6 +66,7 @@ import type { SegView, Target, TintKey, WeaponHost } from './battle/types';
 import { WeaponSystem } from './battle/WeaponSystem';
 import { showDevMenu } from './DevMenu';
 import { submitEndlessRun, submitStageRun } from '../online/leaderboard';
+import { submitRaidDamage, type RaidRun } from '../online/raid';
 import type { ResultData } from './ResultScene';
 import { FONT } from './ui';
 import { showUpgradeOverlay } from './UpgradeOverlay';
@@ -115,6 +118,12 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   private endless = false;
   private score = 0;
   private deadSincePrune = 0;
+  /** 공동 레이드 (13장): 보스 + 끝없는 호위칸, 90초 동안 보스에게 넣은 피해를 기록 */
+  private raid: RaidRun | null = null;
+  private raidDamage = 0;
+  /** 보스 피해를 경험치로 바꾸고 남은 양 */
+  private raidXpCarry = 0;
+  private raidEscortHp = 1;
   /** 지키는 대상 그림 (창고·너트 더미). 열차가 가까우면 들썩이고, 지면 너트가 빨려 감 */
   private guarded: (Phaser.GameObjects.Image | Phaser.GameObjects.Text)[] = [];
   private guardedBaseX: number[] = [];
@@ -165,14 +174,24 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     super('Battle');
   }
 
-  init(data: { stage?: number; sim?: SimOptions; endless?: boolean }): void {
+  init(data: { stage?: number; sim?: SimOptions; endless?: boolean; raid?: RaidRun }): void {
     this.sim = data.sim ?? null;
+    this.raid = data.raid ?? null;
+    if (this.sim?.raidLevel) {
+      // 개발용 측정: 끝없이 버티는 보스로 90초 피해를 잰다
+      const level = this.sim.raidLevel;
+      this.raid = { groupId: '', week: '', bossWorld: Math.ceil(level / 10), level, bossHp: 1e15, maxHp: 1e15 };
+    }
+    this.raidDamage = 0;
+    this.raidXpCarry = 0;
     // 개발용 측정: 무한 모드 체력 증가율 바꿔 보기
     if (this.sim?.endlessGrowth) (ENDLESS as { hpGrowth: number }).hpGrowth = this.sim.endlessGrowth;
     this.endless = data.endless === true;
     this.score = 0;
     this.deadSincePrune = 0;
-    this.stage = this.endless
+    this.stage = this.raid
+      ? raidStageDef(this.raid, this.raid.bossHp)
+      : this.endless
       ? endlessStageDef()
       : buildStage(data.stage ?? 1, {
           withSupply: true,
@@ -216,10 +235,12 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.lowSpec = save.settings.lowSpec;
     this.popupCount = 0;
     this.tutorial = undefined;
-    this.firstRun = !save.tutorialDone && !data.sim;
+    this.firstRun = !save.tutorialDone && !data.sim && !this.raid;
+    if (this.raid) this.raidEscortHp = raidEscortHp(this.raid.level);
     if (this.sim) {
       // 그 스테이지에 도달했을 때 해금돼 있을 무기, 모든 카드 같은 레벨
-      const fake = applyUnlocks({ ...createDefaultSave(), clearedStage: this.stage.id - 1 }).save;
+      const reached = this.raid ? this.raid.level : this.stage.id;
+      const fake = applyUnlocks({ ...createDefaultSave(), clearedStage: reached - 1 }).save;
       this.available = unlockedWeapons(fake);
       this.cardMuls = {};
       for (const w of this.available) this.cardMuls[w] = cardDamageMul(this.sim.cardLevel);
@@ -229,7 +250,8 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
 
   create(): void {
     ensureWorldTextures(this, this.stage.world);
-    this.add.image(0, 0, TEX.background(this.stage.world)).setOrigin(0, 0);
+    ensureWorldTextures(this, this.bossWorld);
+    this.add.image(0, 0, TEX.background(this.bossWorld)).setOrigin(0, 0);
 
     this.look = theme.stageLook(this.stage.id, this.stage.world, this.stage.indexInWorld);
     ensureStageTextures(this, this.look);
@@ -272,7 +294,8 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.createDebris();
     this.createHud();
 
-    this.surge = new Surge(surgeParamsForStage(this.endless ? ENDLESS.startStage : this.stage.id, SURGE));
+    const surgeStage = this.raid ? this.raid.level : this.endless ? ENDLESS.startStage : this.stage.id;
+    this.surge = new Surge(surgeParamsForStage(surgeStage, SURGE));
     this.surgeMark = this.add
       .text(0, 0, T.ui.surgeMark, {
         fontFamily: FONT,
@@ -348,7 +371,9 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     const v = t.view;
     if (!v.seg.alive || this.state !== 'playing') return;
     const { amount, crit } = rollDamage(baseDamage, this.stats.damageMul, this.stats.critChance, CRIT_MULTIPLIER);
+    const before = v.seg.hp;
     const destroyed = this.chain.damage(v.seg, amount);
+    if (this.raid && v.seg.type === 'boss') this.onRaidBossHit(before - v.seg.hp);
     this.showPopup(t.x + Phaser.Math.Between(-14, 14), t.y - 22, amount, crit);
     if (destroyed) {
       this.onDestroyed(v);
@@ -356,7 +381,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     }
     this.refreshLabel(v);
     v.flashUntil = this.time.now + FX.hitFlashMs;
-    if (v.seg.type === 'boss' && !this.rageTriggered && v.seg.hp <= v.seg.maxHp * BOSS.rageAt) {
+    if (v.seg.type === 'boss' && !this.raid && !this.rageTriggered && v.seg.hp <= v.seg.maxHp * BOSS.rageAt) {
       this.rageTriggered = true;
       this.surge.trigger(BOSS.ragePeak, BOSS.rageHold, BOSS.rageWarn);
       this.showBanner(T.ui.bossRage, P.css.danger);
@@ -400,7 +425,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
 
   /** 칸 그림·숫자의 겹침 순서: 앞 칸이 위. 무한 모드는 칸 번호가 끝없이 커지므로 작은 간격으로 */
   private segDepth(index: number, label: boolean): number {
-    if (this.endless) return (label ? 299 : 199) - index * 1e-4;
+    if (this.endless || this.raid) return (label ? 299 : 199) - index * 1e-4;
     return (label ? 200 : 10) + (this.chain.total - index);
   }
 
@@ -413,7 +438,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
         seg.type === 'head'
           ? TEX.head(this.look.key)
           : isBoss
-            ? TEX.boss(this.stage.world)
+            ? TEX.boss(this.bossWorld)
             : seg.type === 'supply'
               ? TEX.supply
               : TEX.segment(this.look.key, pat[(seg.index - 1) % pat.length]);
@@ -565,8 +590,8 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       .setDepth(906)
       .setVisible(devState.showFps);
 
-    if (this.endless) {
-      // 진행률 대신 점수
+    if (this.endless || this.raid) {
+      // 진행률 대신 점수 (레이드: 남은 시간·보스 피해)
       barBg.setVisible(false);
       this.progressBar.setVisible(false);
       this.progressText.setPosition(W / 2, 70).setOrigin(0.5).setColor(P.css.gold);
@@ -662,7 +687,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.state = 'playing';
     if (this.firstRun && this.layout.kind === 'bottom') this.showTutorial();
     if (this.stage.isBoss) {
-      this.showBanner(`${T.ui.bossWarning}\n${T.bossNames[this.stage.world - 1] ?? ''}`, P.css.danger, BOSS.introTime);
+      this.showBanner(`${this.raid ? T.raid.bossAppears : T.ui.bossWarning}\n${T.bossNames[this.bossWorld - 1] ?? ''}`, P.css.danger, BOSS.introTime);
       playSound('boss');
       vibrate(HAPTICS.boss);
     }
@@ -683,8 +708,8 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.state = 'ended';
     this.dragging = false;
     for (const w of this.weapons) w.clear();
-    playSound(cleared ? 'clear' : 'defeat');
-    if (!cleared) {
+    playSound(cleared || this.raid ? 'clear' : 'defeat');
+    if (!cleared && !this.raid) {
       vibrate(HAPTICS.defeat);
       if (!this.sim) this.stealNuts();
     }
@@ -701,7 +726,26 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
         weapons: [...this.build.weapons],
         score: this.score,
         destroyed,
+        raidDamage: Math.round(this.raidDamage),
       };
+      return;
+    }
+    if (this.raid) {
+      const run = this.raid;
+      updateSave((sv) => applyRaidRunLocal(sv, destroyed, now()));
+      submitRaidDamage(run, this.raidDamage);
+      const data: ResultData = {
+        stage: this.stage.id,
+        cleared,
+        destroyed,
+        total: destroyed,
+        seconds: Math.round(this.now),
+        level: this.xp.level,
+        weapons: [...this.build.weapons],
+        rewards: emptyRunRewards(),
+        raid: { run, damage: Math.round(this.raidDamage), killed: cleared },
+      };
+      this.time.delayedCall(cleared ? 1200 : 700, () => this.scene.start('Result', data));
       return;
     }
     if (this.endless) {
@@ -768,6 +812,36 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.scene.start('Lobby', this.endless ? {} : { stage: this.stage.id });
   }
 
+  // ───────────────────────── 공동 레이드 (13장) ─────────────────────────
+
+  /** 보스 그림·배경 월드 (레이드는 주마다 바뀌는 보스) */
+  private get bossWorld(): number {
+    return this.raid ? this.raid.bossWorld : this.stage.world;
+  }
+
+  /** 보스에게 실제로 깎은 체력만 기록. 호위칸 1칸 체력만큼 깎을 때마다 호위칸 1칸 경험치 */
+  private onRaidBossHit(dealt: number): void {
+    if (dealt <= 0) return;
+    this.raidDamage += dealt;
+    this.raidXpCarry += dealt * RAID.bossXpPerEscortHp;
+    let gained = 0;
+    while (this.raidXpCarry >= this.raidEscortHp) {
+      this.raidXpCarry -= this.raidEscortHp;
+      const r = addXp(this.xp, xpForSegment('normal'));
+      this.xp = r.state;
+      gained += r.levelsGained;
+    }
+    for (let i = 0; i < gained; i++) this.pickQueue.push('levelUp');
+    this.updateXpBar();
+    this.updateProgress();
+  }
+
+  private topUpRaid(): void {
+    if (!this.raid || this.chain.aliveCount >= RAID.keepAlive) return;
+    const added = this.chain.append(raidSegments(this.chain.nextSegmentIndex, RAID.batch, this.raid.level, 0));
+    this.createSegments(added);
+  }
+
   // ───────────────────────── 무한 모드 ─────────────────────────
 
   /** 살아있는 칸이 줄면 꼬리 뒤에 새 칸 (지금 시간 기준 체력) */
@@ -819,11 +893,26 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     const endlessMul = this.endless ? endlessSpeedMul(this.now) : 1;
     this.chain.update(dt, this.stage.speed * this.surge.multiplier * endlessMul);
     if (this.endless) this.topUpEndless();
+    if (this.raid) this.topUpRaid();
     this.layoutSegments();
     if (this.sim) this.simMove(dt);
     for (const w of this.weapons) w.update(dt);
+    if (this.state !== 'playing') return;
     if (this.endless && this.deadSincePrune >= ENDLESS.pruneEvery) this.pruneEndless();
+    if (this.raid && this.deadSincePrune >= RAID.pruneEvery) this.pruneEndless();
 
+    if (this.raid) {
+      if (this.now >= RAID.runSeconds) {
+        this.endBattle(false);
+      } else if (this.chain.hasBreached(this.path.length)) {
+        // 레이드는 지지 않는다: 열차를 뒤로 밀어낸다
+        this.chain.pushBack(RAID.pushBack);
+        this.showBanner(T.raid.pushedBack, P.css.gold, 0.9);
+        this.layoutSegments();
+      }
+      if (Math.floor(this.now * 4) !== Math.floor((this.now - dt) * 4)) this.updateProgress();
+      return;
+    }
     if (!this.endless && this.chain.isCleared()) {
       this.endBattle(true);
     } else if (this.chain.hasBreached(this.path.length)) {
@@ -1006,6 +1095,16 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     if (this.endless) {
       this.score += v.seg.maxHp;
       this.deadSincePrune++;
+    }
+    if (this.raid) {
+      this.deadSincePrune++;
+      if (v.seg.type === 'boss' && this.state === 'playing') {
+        // 그룹 보스 처치! (이번 판이 마지막 체력을 깎음)
+        this.showBanner(T.raid.killedBanner, P.css.gold, 1.2);
+        vibrate(HAPTICS.boss);
+        this.endBattle(true);
+        return;
+      }
     }
     this.updateProgress();
 
@@ -1231,11 +1330,17 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   }
 
   private stageTitle(): string {
+    if (this.raid) return T.raid.battleTitle(T.bossNames[this.bossWorld - 1] ?? '');
     if (this.endless) return T.ui.endlessName;
     return T.stageName(this.stage.id, this.stage.world, this.stage.indexInWorld, this.stage.isBoss);
   }
 
   private updateProgress(): void {
+    if (this.raid) {
+      const left = Math.max(0, Math.ceil(RAID.runSeconds - this.now));
+      this.progressText.setText(T.raid.hud(left, T.formatNumber(Math.round(this.raidDamage))));
+      return;
+    }
     if (this.endless) {
       this.progressText.setText(T.ui.endlessScore(T.formatNumber(this.score)));
       return;
@@ -1365,7 +1470,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       32,
       P.css.hudText,
     );
-    this.addText(c, top + 200, T.ui.story, 26, P.css.gold, '800');
+    this.addText(c, top + 200, this.raid ? T.raid.story(RAID.runSeconds) : T.ui.story, 26, P.css.gold, '800');
     this.addText(c, top + 252, this.layout.kind === 'bottom' ? T.ui.dragHint : T.ui.autoAimHint, 24, P.css.subText, '700');
     const tap = this.addText(c, top + 340, T.ui.tapToStart, 32, P.css.good, '800');
     this.tweens.add({ targets: tap, alpha: 0.35, duration: 700, yoyo: true, repeat: -1 });
@@ -1378,6 +1483,15 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.makeDevTrigger(title, true);
     this.addText(c, top + 160, T.ui.tapToResume, 28, P.css.subText, '700');
     this.addButton(c, W / 2, top + 280, T.ui.resume, () => this.resume());
+    if (this.raid) {
+      // 레이드는 다시 하기가 없다 (도전 횟수). 그만하면 지금까지 피해를 기록
+      this.addButton(c, W / 2, top + 400, T.raid.stop, () => {
+        if (this.state !== 'paused') return;
+        this.closeOverlay();
+        this.endBattle(false);
+      });
+      return;
+    }
     this.addButton(c, W / 2 - 125, top + 400, T.ui.retry, () => this.restart());
     this.addButton(c, W / 2 + 125, top + 400, T.ui.lobby, () => this.goToLobby());
   }

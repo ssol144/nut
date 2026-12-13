@@ -8,6 +8,7 @@ import { buildStage } from '../config/stages';
 import { isEndlessUnlocked } from '../core/endless';
 import { maxPlayableStage, stageRecord, type SaveData } from '../core/save';
 import { claimWeeklyReward, syncMyBoardEntries } from '../online/leaderboard';
+import { claimRaidReward } from '../online/raid';
 import { playSound } from '../platform/sound';
 import { getSave } from '../platform/storage';
 import { theme, TEX } from '../themes';
@@ -69,6 +70,7 @@ export class LobbyScene extends Phaser.Scene {
       edge: 0xffffff,
     });
     this.endlessButton();
+    this.raidButton();
     createTabBar(this, 'battle');
     this.refresh();
     // 온라인: 내 랭킹 항목 맞추기, 지난주 무한 모드 보상 (12-3장)
@@ -78,6 +80,24 @@ export class LobbyScene extends Phaser.Scene {
       this.topBar.refresh();
       playSound('reward');
       toast(this, T.lobby.weeklyReward(r.rank, r.nuts), 640, 3500);
+    });
+    // 공동 레이드: 보스를 잡았거나 지난주 레이드가 끝났으면 보상 (13장)
+    void claimRaidReward().then((r) => {
+      if (!r || !this.scene.isActive()) return;
+      this.topBar.refresh();
+      playSound('reward');
+      toast(this, T.raid.rewardClaimed(r.nuts), 720, 3500);
+    });
+  }
+
+  /** 공동 레이드 입구 (13장). 제목 오른쪽 */
+  private raidButton(): void {
+    makeButton(this, W - 82, 168, T.raid.lobbyButton, () => this.scene.start('Raid', {}), {
+      w: 132,
+      h: 64,
+      size: 26,
+      fill: P.hex.danger,
+      edge: 0xffffff,
     });
   }
 

@@ -518,3 +518,41 @@ export const RANKING = {
   /** 랭킹을 다시 읽기 전 최소 간격 (ms) */
   cacheMs: 60_000,
 } as const;
+
+/** 공동 레이드 (13장, 6단계). 6단계 시작값: 친구들이 해본 뒤 조정 */
+export const RAID = {
+  /** 한 판 제한 시간 (초, 게임 시간) */
+  runSeconds: 90,
+  /** 하루 도전 횟수 (05:00 초기화) */
+  triesPerDay: 3,
+  /** 보스 체력 = 예상 1판 데미지 × 인원 × 하루 도전 × daysToKill */
+  daysToKill: 4,
+  /**
+   * 예상 1판 데미지 = 레이드 레벨 기본 체력 × 레이드 레벨이 속한 월드의 값.
+   * 6단계 자동 전투 측정 (#sim=raid, 카드 Lv = 1 + 0.3 × (레벨 − 1), 레벨마다 2~3판 중간값).
+   * 월드 4·5는 로봇이 2·3대라 크게 뛴다
+   */
+  expectedDamageMulByWorld: [95, 150, 160, 550, 950],
+  /** 레이드 레벨 = 그룹원 도전 스테이지(클리어 + 1) 평균. 이 범위로 자름 */
+  minLevel: 1,
+  maxLevel: 50,
+  /** 호위칸 체력 = 레이드 레벨 기본 체력 × escortHpMul */
+  escortHpMul: 2,
+  supplyEvery: 12,
+  /** 처음 칸 수 (보스 포함), 살아있는 칸이 keepAlive보다 적으면 batch개를 뒤에 붙임 */
+  initialSegments: 40,
+  keepAlive: 30,
+  batch: 15,
+  pruneEvery: 60,
+  /** 이동 속도 = 레이드 레벨 속도 × speedMul */
+  speedMul: 1,
+  /** 보스가 방어선에 닿으면 행렬 전체를 이만큼 뒤로 (패배 없음) */
+  pushBack: 900,
+  /** 보스에게 호위칸 1칸 체력만큼 피해를 줄 때마다 호위칸 1칸 경험치 */
+  bossXpPerEscortHp: 1,
+  /** 보상 (사용자 결정 "추천안"): 처치 시 전원 killNuts, 기여도 1~3위 추가. 못 잡으면 깎은 비율만큼 */
+  killNuts: 200,
+  rankBonusNuts: [150, 100, 70],
+  /** 그룹 문서에서 레이드 상태를 다시 읽기 전 최소 간격 (ms) */
+  cacheMs: 30_000,
+} as const;
