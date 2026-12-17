@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SURGE } from '../src/config/balance';
-import { Surge, surgeParamsForStage, type SurgeParams } from '../src/core/surge';
+import { Surge, openingMul, surgeParamsForStage, type SurgeParams } from '../src/core/surge';
 
 const params: SurgeParams = {
   peak: 3,
@@ -116,5 +116,16 @@ describe('Surge 강제 돌진 (보스 폭주)', () => {
     step(s, 4 + 0.5 + 0.3);
     expect(s.phase).toBe('hold');
     expect(s.multiplier).toBe(3);
+  });
+});
+
+describe('출발 감속', () => {
+  it('처음엔 느리고 서서히 원래 속도로', () => {
+    const o = { mul: 0.6, holdSec: 15, rampSec: 10 };
+    expect(openingMul(0, o)).toBeCloseTo(0.6);
+    expect(openingMul(15, o)).toBeCloseTo(0.6);
+    expect(openingMul(20, o)).toBeCloseTo(0.8);
+    expect(openingMul(25, o)).toBe(1);
+    expect(openingMul(100, o)).toBe(1);
   });
 });

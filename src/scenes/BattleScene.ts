@@ -27,6 +27,7 @@ import {
   SIM_STEP,
   SPEED_2X,
   SURGE,
+  OPENING,
 } from '../config/balance';
 import { buildStage, type StageDef } from '../config/stages';
 import type { WeaponId } from '../config/weapons';
@@ -37,7 +38,7 @@ import { applyRaidRunLocal, raidEscortHp, raidSegments, raidStageDef } from '../
 import { buildLayout, type Layout, type LayoutKind } from '../core/layouts';
 import { splitSegments } from '../core/twin';
 import { findInRadius, rollDamage } from '../core/combat';
-import { Surge, surgeParamsForStage } from '../core/surge';
+import { Surge, openingMul, surgeParamsForStage } from '../core/surge';
 import {
   addXp,
   applyCard,
@@ -1090,7 +1091,9 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     const inSafeZone = this.maxFrontRatio() >= SURGE.safeZoneRatio;
     this.surge.update(dt, inSafeZone);
     const endlessMul = this.endless ? endlessSpeedMul(this.now) : 1;
-    for (const t of this.trains) t.chain.update(dt, this.stage.speed * t.speedMul * this.surge.multiplier * endlessMul);
+    const openMul = this.raid ? 1 : openingMul(this.now, OPENING);
+    for (const t of this.trains)
+      t.chain.update(dt, this.stage.speed * t.speedMul * this.surge.multiplier * endlessMul * openMul);
     if (this.endless) this.topUpEndless();
     if (this.raid) this.topUpRaid();
     this.layoutSegments();

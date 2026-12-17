@@ -61,7 +61,8 @@ export const COLUMN_PATH = {
  * dive: 왼쪽 위에서 바닥 근처까지 쭉 내려왔다가 다시 올라가, 오른쪽 넓은 칸을 지그재그로 내려옴
  */
 export const SIDE_PATH = { entryX: -80, left: 80, right: 640, topY: 250, bottomY: 880, rows: 8 } as const;
-export const CLIMB_PATH = { entryX: -80, left: 80, right: 540, bottomY: 880, topY: 240, rows: 9, dropX: 670, cornerRadius: 60 } as const;
+/** 8-3 사용자 요청 "옆 빈 공간이 남는다": 줄을 내리꽂는 기둥 바로 옆까지 넓힘 (right 540 → 585, 기둥 670 → 688) */
+export const CLIMB_PATH = { entryX: -80, left: 80, right: 585, bottomY: 880, topY: 240, rows: 9, dropX: 688, cornerRadius: 50 } as const;
 /**
  * 8-2 열차 두 대 (사용자 결정 "추천안대로"): 월드 4·5의 3·6·8번째 판 (보스·중앙형 판 제외).
  * 처음엔 월드 3도 2판이었으나, 로봇 1대로 양쪽 열차를 오가며 막기 너무 어려워 사용자 결정으로 뺌.
@@ -161,6 +162,16 @@ export const CHAIN = {
  * 돌진 (5-2-1장). 스테이지 n의 값 = 시작값 + 스테이지당 변화 × (n − 1)
  * 스테이지 1: 최고 ×2.5, 대기 7~10초 / 스테이지 50: 최고 ×3.7, 대기 약 4.5~7초
  */
+/**
+ * 출발 감속 (8-3 사용자 요청 "초반이 너무 어려워 카드가 나올 새가 없다"):
+ * 판 시작 후 holdSec 동안 속도 ×mul, 이어서 rampSec 동안 원래 속도로 돌아옴. 레이드는 제외
+ */
+export const OPENING = {
+  mul: 0.6,
+  holdSec: 15,
+  rampSec: 10,
+} as const;
+
 export const SURGE = {
   peakBase: 2.5,
   peakPerStage: 0.025,

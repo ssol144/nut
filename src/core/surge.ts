@@ -157,3 +157,10 @@ export class Surge {
     }
   }
 }
+
+/** 출발 감속 배수: 처음 holdSec은 mul, 그 뒤 rampSec 동안 1까지 일정하게 올라감 */
+export function openingMul(t: number, o: { mul: number; holdSec: number; rampSec: number }): number {
+  if (t <= o.holdSec) return o.mul;
+  if (o.rampSec <= 0 || t >= o.holdSec + o.rampSec) return 1;
+  return o.mul + ((1 - o.mul) * (t - o.holdSec)) / o.rampSec;
+}
