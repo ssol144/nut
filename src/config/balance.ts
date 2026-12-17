@@ -437,6 +437,9 @@ export const SUPPLY_FX = {
   /** 떠 있는 카드 표시: 칸 중심 위 거리, 위아래로 흔들리는 폭 */
   badgeY: 44,
   badgeBob: 6,
+  /** 선물 상자 리본: 칸 중심 위 거리, 좌우로 살랑이는 각도 */
+  bowY: 30,
+  bowSway: 0.12,
   /** 금빛 크기 (빛 그림 64px 기준 배수), 숨 쉬는 폭, 주기 */
   auraScale: 1.5,
   auraPulse: 0.25,

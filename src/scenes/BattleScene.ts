@@ -36,7 +36,7 @@ import type { ChainPath } from '../core/chainPath';
 import { applyRaidRunLocal, raidEscortHp, raidSegments, raidStageDef } from '../core/raid';
 import { buildLayout, type Layout, type LayoutKind } from '../core/layouts';
 import { splitSegments } from '../core/twin';
-import { drawSupplyBadge } from '../themes/mecha/trains';
+import { drawSupplyBadge, drawSupplyBow } from '../themes/mecha/trains';
 import { findInRadius, rollDamage } from '../core/combat';
 import { Surge, surgeParamsForStage } from '../core/surge';
 import {
@@ -596,9 +596,10 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
         sprite.setScale(SUPPLY_FX.carScale);
         shadow?.setScale(SUPPLY_FX.carScale);
       }
+      const bow = /supply=[24]/.test(location.hash);
       const badge =
-        seg.type === 'supply' && /supply=3/.test(location.hash)
-          ? this.add.image(0, 0, this.supplyBadgeKey()).setDepth(this.segDepth(seg.index, true) + 0.5)
+        seg.type === 'supply' && (bow || /supply=3/.test(location.hash))
+          ? this.add.image(0, 0, this.supplyBadgeKey()).setDepth(this.segDepth(seg.index, true) - 0.5)
           : undefined;
       const aura =
         seg.type === 'supply'
@@ -1285,7 +1286,9 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       if (v.aura) {
         // 보급 상자: 금빛이 숨 쉬듯 커졌다 작아짐 (부수면 카드가 나온다는 표시)
         const k = 0.5 + 0.5 * Math.sin((this.time.now / SUPPLY_FX.pulseMs) * Math.PI * 2);
-        v.badge?.setPosition(pose.x, pose.y - SUPPLY_FX.badgeY - SUPPLY_FX.badgeBob * k);
+        if (v.badge?.texture.key.startsWith('supplyBow'))
+          v.badge.setPosition(pose.x, pose.y - SUPPLY_FX.bowY).setRotation(Math.sin((this.time.now / SUPPLY_FX.pulseMs) * Math.PI) * SUPPLY_FX.bowSway);
+        else v.badge?.setPosition(pose.x, pose.y - SUPPLY_FX.badgeY - SUPPLY_FX.badgeBob * k);
         v.aura.setPosition(pose.x, pose.y).setScale(SUPPLY_FX.auraScale * (1 + SUPPLY_FX.auraPulse * k)).setAlpha(SUPPLY_FX.auraAlpha * (0.7 + 0.3 * k));
       }
       v.label.setPosition(pose.x, pose.y);
@@ -1297,10 +1300,12 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   }
 
   private supplyBadgeKey(): string {
-    const key = 'supplyBadgePreview';
+    const red = /supply=4/.test(location.hash);
+    const bow = red || /supply=2/.test(location.hash);
+    const key = bow ? (red ? 'supplyBowRed' : 'supplyBowWhite') : 'supplyBadgePreview';
     if (!this.textures.exists(key)) {
       const g = this.make.graphics({ x: 0, y: 0 }, false);
-      const size = drawSupplyBadge(g);
+      const size = bow ? (red ? drawSupplyBow(g, 0xe8364b, 0xa8202f) : drawSupplyBow(g, 0xffffff, 0xc9cfe0)) : drawSupplyBadge(g);
       g.generateTexture(key, size.w, size.h);
       g.destroy();
     }

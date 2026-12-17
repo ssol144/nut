@@ -256,6 +256,7 @@ export function drawSupplyCar(g: G): Size {
   if (style === 1) return drawSupplyCards(g);
   if (style === 2) return drawSupplyGift(g);
   if (style === 3) return drawSupplyStar(g);
+  if (style === 4) return drawSupplyGiftRed(g);
   const cy = CAR_H / 2;
   coupler(g, 0, cy);
   coupler(g, CAR_W - 8, cy);
@@ -332,20 +333,57 @@ function drawSupplyGift(g: G): Size {
   g.fillStyle(0xffffff, 1);
   g.fillRect(cx - 4, 10, 8, CAR_H - 20);
   g.fillRect(9, cy - 4, CAR_W - 18, 8);
-  g.fillStyle(0xffd23f, 1);
-  g.fillCircle(cx - 7, cy - 6, 6);
-  g.fillCircle(cx + 7, cy - 6, 6);
-  g.fillCircle(cx - 7, cy + 6, 6);
-  g.fillCircle(cx + 7, cy + 6, 6);
-  g.fillStyle(C.supply, 1);
-  g.fillCircle(cx - 7, cy - 6, 2.5);
-  g.fillCircle(cx + 7, cy - 6, 2.5);
-  g.fillCircle(cx - 7, cy + 6, 2.5);
-  g.fillCircle(cx + 7, cy + 6, 2.5);
+  star(g, 15, 15, 4, 0xffffff, 4, 0.3);
+  star(g, CAR_W - 15, CAR_H - 15, 4, 0xffffff, 4, 0.3);
+  return { w: CAR_W, h: CAR_H };
+}
+
+/** 시안 B용: 선물 상자 위에 얹는 리본 매듭 (똑바로 선 그림, 고리 2개 + 꼬리 2개 + 매듭) */
+export function drawSupplyBow(g: G, color: number, shade: number): Size {
+  const cx = 30;
+  const cy = 20;
+  // 꼬리
   g.fillStyle(C.outline, 1);
-  g.fillCircle(cx, cy, 5.5);
-  g.fillStyle(0xffe680, 1);
-  g.fillCircle(cx, cy, 4);
+  g.fillTriangle(cx - 3, cy, cx - 15, cy + 20, cx - 5, cy + 22);
+  g.fillTriangle(cx + 3, cy, cx + 15, cy + 20, cx + 5, cy + 22);
+  g.fillStyle(shade, 1);
+  g.fillTriangle(cx - 3, cy + 2, cx - 12, cy + 18, cx - 6, cy + 19);
+  g.fillTriangle(cx + 3, cy + 2, cx + 12, cy + 18, cx + 6, cy + 19);
+  // 고리
+  for (const sgn of [-1, 1]) {
+    const pts = [
+      { x: cx, y: cy },
+      { x: cx + sgn * 24, y: cy - 13 },
+      { x: cx + sgn * 26, y: cy + 1 },
+      { x: cx + sgn * 20, y: cy + 9 },
+    ];
+    g.fillStyle(C.outline, 1);
+    g.fillPoints(pts.map((q) => ({ x: cx + (q.x - cx) * 1.13, y: cy + (q.y - cy) * 1.3 })), true);
+    g.fillStyle(color, 1);
+    g.fillPoints(pts, true);
+    g.fillStyle(shade, 1);
+    g.fillTriangle(cx, cy, cx + sgn * 18, cy - 3, cx + sgn * 16, cy + 6);
+  }
+  // 매듭
+  g.fillStyle(C.outline, 1);
+  g.fillRoundedRect(cx - 8, cy - 8, 16, 16, 5);
+  g.fillStyle(color, 1);
+  g.fillRoundedRect(cx - 5.5, cy - 5.5, 11, 11, 3);
+  g.fillStyle(0xffffff, 0.55);
+  g.fillRect(cx - 3, cy - 4, 3, 4);
+  return { w: 60, h: 46 };
+}
+
+/** 시안 B 빨강: 빨간 리본 선물 상자 */
+function drawSupplyGiftRed(g: G): Size {
+  supplyBase(g);
+  const cx = CAR_W / 2;
+  const cy = CAR_H / 2;
+  g.fillStyle(0xe8364b, 1);
+  g.fillRect(cx - 4, 10, 8, CAR_H - 20);
+  g.fillRect(9, cy - 4, CAR_W - 18, 8);
+  g.fillStyle(0xffffff, 0.35);
+  g.fillRect(cx - 4, 10, 2, CAR_H - 20);
   star(g, 15, 15, 4, 0xffffff, 4, 0.3);
   star(g, CAR_W - 15, CAR_H - 15, 4, 0xffffff, 4, 0.3);
   return { w: CAR_W, h: CAR_H };
