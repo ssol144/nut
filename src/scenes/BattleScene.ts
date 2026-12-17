@@ -45,6 +45,7 @@ import {
   computeStats,
   isNewWeaponCard,
   drawCards,
+  rareWeight,
   newBuild,
   xpForSegment,
   xpToNext,
@@ -1375,15 +1376,19 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.showPick(reason);
   }
 
-  private showPick(reason: PickReason): void {
+  /** refreshed: 새로고침으로 다시 뽑는 중 (특별 카드 후보) */
+  private showPick(reason: PickReason, refreshed = false): void {
     const favored = CARD_WEIGHT.centerFavored as readonly string[];
     const center = this.layout.kind === 'center';
+    const special = reason === 'supply' || refreshed;
     const cards = drawCards(this.build, this.available, Math.random, undefined, (card) => {
       const w = cardWeapon(card);
-      return center && w && favored.includes(w) ? CARD_WEIGHT.centerBonus : 1;
+      const base = center && w && favored.includes(w) ? CARD_WEIGHT.centerBonus : 1;
+      return base * rareWeight(card, special);
     });
     if (cards.length === 0) {
-      this.pickQueue.length = 0; // 더 강화할 것이 없음
+      // 더 강화할 것이 없음 (레벨업은 특별 카드만 남았을 수 있어 다음 보급 상자 선택은 그대로 진행)
+      if (this.pickQueue.length > 0) this.openPick();
       return;
     }
     if (this.sim) {
@@ -1422,7 +1427,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
           });
           c.destroy(true);
           if (paid) this.refreshCount++;
-          this.showPick(reason);
+          this.showPick(reason, paid || refreshed);
         },
       },
     });

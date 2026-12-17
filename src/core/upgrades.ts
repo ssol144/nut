@@ -13,6 +13,7 @@ import {
   LASER,
   MAX_WEAPONS,
   MISSILE,
+  RARE_CARDS,
   ORBITAL,
   PULSE,
   ROLLER,
@@ -60,6 +61,17 @@ export function cardRarity(card: CardId): Rarity {
   return w ? WEAPONS[w].rarity : 'common';
 }
 
+/** 특별 카드 (보급 상자·새로고침에서만, 금색 테두리) */
+export function isRareCard(card: CardId): boolean {
+  return (RARE_CARDS.ids as readonly string[]).includes(card);
+}
+
+/** 특별 카드 가중치 배수: special(보급 상자·새로고침)이 아니면 0 = 안 나옴 */
+export function rareWeight(card: CardId, special: boolean): number {
+  if (!isRareCard(card)) return 1;
+  return special ? RARE_CARDS.weight : 0;
+}
+
 /** 지금 뽑을 수 있는 카드 전체 */
 export function cardPool(build: RunBuild, available: readonly WeaponId[]): CardId[] {
   const pool: CardId[] = [];
@@ -88,7 +100,8 @@ export function drawCards(
   n: number = CARD_CHOICES,
   weight: (card: CardId) => number = () => 1,
 ): CardId[] {
-  const pool = cardPool(build, available);
+  // 가중치 0인 카드는 아예 후보에서 뺌 (특별 카드가 레벨업에 끼지 않게)
+  const pool = cardPool(build, available).filter((c) => weight(c) > 0);
   const out: CardId[] = [];
   while (out.length < n && pool.length > 0) {
     const ws = pool.map((c) => Math.max(0, weight(c)));
@@ -128,7 +141,7 @@ export interface BuildStats {
   /** 연사 배율: 발사 간격은 ÷, 회전 속도는 × */
   rateMul: number;
   critChance: number;
-  laser: { streams: number; fireRate: number };
+  laser: { streams: number; pierce: number; fireRate: number };
   drone: { count: number; angularSpeed: number };
   chain: { bounces: number; interval: number };
   frost: { slow: number; interval: number };
@@ -148,12 +161,12 @@ export function computeStats(build: RunBuild): BuildStats {
     damageMul: 1 + lv('common.attack'),
     rateMul,
     critChance: Math.min(1, lv('common.crit')),
-    laser: { streams: 1 + lv('laser.streams'), fireRate: LASER.fireRate * rateMul },
+    laser: { streams: 1 + lv('laser.streams'), pierce: lv('laser.pierce'), fireRate: LASER.fireRate * rateMul },
     drone: { count: DRONE.count + lv('drone.count'), angularSpeed: DRONE.angularSpeed * rateMul },
     chain: { bounces: CHAIN_LIGHTNING.bounces + lv('chain.bounce'), interval: CHAIN_LIGHTNING.interval / rateMul },
     frost: { slow: Math.min(0.9, FROST.slow + lv('frost.slow')), interval: FROST.interval / rateMul },
     roller: { bounces: ROLLER.bounces + lv('roller.bounce'), interval: ROLLER.interval / rateMul },
-    missile: { count: MISSILE.count + lv('missile.count'), pierce: MISSILE.pierce + lv('missile.pierce'), interval: MISSILE.interval / rateMul },
+    missile: { count: MISSILE.count + lv('missile.count'), pierce: MISSILE.pierce, interval: MISSILE.interval / rateMul },
     pulse: { radius: PULSE.radius + lv('pulse.radius'), interval: PULSE.interval / rateMul },
     blade: { angle: BLADE.angle + lv('blade.angle'), interval: BLADE.interval / rateMul },
     gacha: { interval: (GACHA.interval * (1 - GACHA.intervalCutPerLevel * lv('gacha.interval'))) / rateMul },
@@ -192,8 +205,8 @@ export function cardEffect(build: RunBuild, card: CardId): CardEffect | null {
       return { from: before.roller.bounces, to: after.roller.bounces, unit: 'count', level, max };
     case 'missile.count':
       return { from: before.missile.count, to: after.missile.count, unit: 'count', level, max };
-    case 'missile.pierce':
-      return { from: before.missile.pierce, to: after.missile.pierce, unit: 'count', level, max };
+    case 'laser.pierce':
+      return { from: before.laser.pierce + 1, to: after.laser.pierce + 1, unit: 'count', level, max };
     case 'pulse.radius':
       return { from: before.pulse.radius, to: after.pulse.radius, unit: 'count', level, max };
     case 'blade.angle':

@@ -4,7 +4,7 @@
  */
 import Phaser from 'phaser';
 import { SCREEN } from '../config/balance';
-import { cardEffect, cardRarity, cardWeapon, isNewWeaponCard, type CardId, type RunBuild } from '../core/upgrades';
+import { cardEffect, cardRarity, cardWeapon, isNewWeaponCard, isRareCard, type CardId, type RunBuild } from '../core/upgrades';
 import { theme, TEX } from '../themes';
 import { FONT, makeButton } from './ui';
 
@@ -64,14 +64,22 @@ export function showUpgradeOverlay(scene: Phaser.Scene, o: UpgradeOverlayOptions
   o.cards.forEach((card, i) => {
     const y = top + i * (cardH + gap) + cardH / 2;
     const rarity = cardRarity(card);
-    const color = P.hex.rarity[rarity];
+    const rare = isRareCard(card);
+    // 특별 카드(보급 상자·새로고침에서만)는 금색 테두리
+    const color = rare ? P.hex.gold : P.hex.rarity[rarity];
     const effect = cardEffect(o.build, card);
     const iconId = cardWeapon(card) ?? card;
 
     const g = scene.add.graphics();
     g.fillStyle(P.hex.panel, 1);
     g.fillRoundedRect(-cardW / 2, -cardH / 2, cardW, cardH, 26);
-    g.lineStyle(6, color, 1);
+    if (rare) {
+      g.fillStyle(P.hex.gold, 0.1);
+      g.fillRoundedRect(-cardW / 2, -cardH / 2, cardW, cardH, 26);
+      g.lineStyle(14, P.hex.gold, 0.25);
+      g.strokeRoundedRect(-cardW / 2 - 4, -cardH / 2 - 4, cardW + 8, cardH + 8, 30);
+    }
+    g.lineStyle(rare ? 8 : 6, color, 1);
     g.strokeRoundedRect(-cardW / 2, -cardH / 2, cardW, cardH, 26);
     // 아이콘 바탕
     g.fillStyle(color, 0.18);
@@ -81,9 +89,13 @@ export function showUpgradeOverlay(scene: Phaser.Scene, o: UpgradeOverlayOptions
 
     const icon = scene.add.image(-cardW / 2 + 100, 0, TEX.icon(iconId)).setScale(1.5);
     const tx = -cardW / 2 + 196;
-    const tag = isNewWeaponCard(card) ? `${T.ui.newWeapon} · ${T.rarityNames[rarity]}` : T.rarityNames[rarity];
+    const tag = rare
+      ? `★ ${T.ui.rareCard}`
+      : isNewWeaponCard(card)
+        ? `${T.ui.newWeapon} · ${T.rarityNames[rarity]}`
+        : T.rarityNames[rarity];
     const tagText = scene.add
-      .text(tx, -58, tag, { fontFamily: FONT, fontSize: '22px', fontStyle: '800', color: P.css.rarity[rarity] })
+      .text(tx, -58, tag, { fontFamily: FONT, fontSize: '22px', fontStyle: '800', color: rare ? P.css.gold : P.css.rarity[rarity] })
       .setOrigin(0, 0.5);
     const name = scene.add
       .text(tx, -14, T.cardTitle(card), { fontFamily: FONT, fontSize: '36px', fontStyle: '900', color: P.css.title })

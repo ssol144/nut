@@ -9,6 +9,8 @@ import {
   cardRarity,
   computeStats,
   drawCards,
+  isRareCard,
+  rareWeight,
   newBuild,
   xpToNext,
   type CardId,
@@ -17,14 +19,14 @@ import {
 const ALL = FIRST_WAVE_WEAPONS; // 1차 무기 기준 시험 (2차는 weapons2.test.ts)
 
 describe('카드 풀', () => {
-  it('처음에는 새 무기 6종 + 레이저 강화 + 공통 강화 3종', () => {
+  it('처음에는 새 무기 6종 + 레이저 강화 2종(연발·관통) + 공통 강화 3종', () => {
     const pool = cardPool(newBuild(), ALL);
     expect(pool).toContain('new:drone');
     expect(pool).not.toContain('new:laser');
     expect(pool).toContain('laser.streams');
     expect(pool).not.toContain('drone.count'); // 드론이 없으면 드론 강화는 안 나옴
     expect(pool).toContain('common.attack');
-    expect(pool).toHaveLength(6 + 1 + 3);
+    expect(pool).toHaveLength(6 + 2 + 3);
   });
 
   it('해금된 무기만 새 무기 카드로 나온다', () => {
@@ -58,7 +60,7 @@ describe('카드 풀', () => {
       expect(new Set(cards).size).toBe(3);
     }
     let b = newBuild();
-    for (const id of ['laser.streams', 'common.attack', 'common.rate', 'common.crit'] as const) {
+    for (const id of ['laser.streams', 'laser.pierce', 'common.attack', 'common.rate', 'common.crit'] as const) {
       for (let i = 0; i < UPGRADES[id].max; i++) b = applyCard(b, id);
     }
     expect(drawCards(b, ['laser'], rng)).toEqual([]);
@@ -117,7 +119,7 @@ describe('경험치', () => {
 });
 
 describe('가중치 뽑기', () => {
-  it('가중치 0인 카드는 다른 카드가 남아 있으면 뽑히지 않음', () => {
+  it('가중치 0인 카드는 뽑히지 않음', () => {
     for (let k = 0; k < 30; k++) {
       const cards = drawCards(newBuild(), ALL, Math.random, 3, (c) => (c.startsWith('common') ? 0 : 1));
       expect(cards.some((c) => c.startsWith('common'))).toBe(false);
@@ -137,5 +139,26 @@ describe('가중치 뽑기', () => {
     // 풀 11장 중 가중치 5 → 확률 5/15 ≈ 33%
     expect(hits / N).toBeGreaterThan(0.28);
     expect(hits / N).toBeLessThan(0.39);
+  });
+});
+
+describe('특별 카드 (레이저 관통)', () => {
+  it('레벨업 뽑기에는 안 나오고, 보급 상자·새로고침에서는 절반 확률', () => {
+    for (let i = 0; i < 300; i++) {
+      const cards = drawCards(newBuild(), ALL, Math.random, 3, (c) => rareWeight(c, false));
+      expect(cards).not.toContain('laser.pierce');
+    }
+    expect(rareWeight('laser.pierce', true)).toBe(0.5);
+    expect(rareWeight('laser.streams', false)).toBe(1);
+    expect(isRareCard('laser.pierce')).toBe(true);
+  });
+
+  it('관통 단계가 레이저 관통 수, 미사일 관통은 기본 2칸 고정', () => {
+    let b = newBuild();
+    expect(cardEffect(b, 'laser.pierce')).toMatchObject({ from: 1, to: 2, unit: 'count', level: 0, max: 3 });
+    for (let i = 0; i < 5; i++) b = applyCard(b, 'laser.pierce');
+    const s = computeStats(b);
+    expect(s.laser.pierce).toBe(3);
+    expect(s.missile.pierce).toBe(2);
   });
 });

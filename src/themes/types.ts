@@ -110,6 +110,7 @@ export interface ThemeText {
     levelUp: string;
     supplyBox: string;
     newWeapon: string;
+    rareCard: string;
     maxLevel: string;
     level: string;
     bossWarning: string;

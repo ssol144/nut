@@ -231,6 +231,8 @@ export const LASER = {
   muzzleOffsetY: -38,
   /** 연발 줄 사이 가로 간격 */
   streamGap: 16,
+  /** 관통 카드: 칸을 뚫을 때마다 피해 배수 (1 = 그대로) */
+  pierceFalloff: 1,
   /** 화면에 동시에 있을 수 있는 최대 탄 수 (오브젝트 풀 크기) */
   poolSize: 160,
 } as const;
@@ -405,6 +407,15 @@ export const CARD_WEIGHT = {
   centerBonus: 2,
 } as const;
 
+/**
+ * 특별 카드 (8-3 사용자 결정): 보급 상자 3장 선택과 새로고침에서만 후보가 되고,
+ * 다른 카드보다 weight배만큼 덜 나온다. 레벨업 3장 선택에는 나오지 않는다
+ */
+export const RARE_CARDS = {
+  ids: ['laser.pierce'],
+  weight: 0.5,
+} as const;
+
 /** 판 안 강화 카드 (7장). perLevel은 단계당 증가량, max는 최대 단계 */
 export const UPGRADES = {
   'laser.streams': { perLevel: 1, max: 4 },
@@ -413,7 +424,7 @@ export const UPGRADES = {
   'frost.slow': { perLevel: 0.1, max: 4 },
   'roller.bounce': { perLevel: 1, max: 4 },
   'missile.count': { perLevel: 1, max: 4 },
-  'missile.pierce': { perLevel: 1, max: 3 },
+  'laser.pierce': { perLevel: 1, max: 3 },
   'pulse.radius': { perLevel: 40, max: 4 },
   'blade.angle': { perLevel: 30, max: 3 },
   'gacha.interval': { perLevel: 1, max: 3 },

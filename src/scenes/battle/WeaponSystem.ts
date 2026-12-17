@@ -32,6 +32,11 @@ interface Shot {
   cooldown: Map<number, number>;
 }
 
+/** 관통 기억용 칸 번호 (열차 두 대면 칸 번호가 겹칠 수 있어 열차 번호를 붙임) */
+function segKey(t: Target): number {
+  return (t.view.train ?? 0) * 100000 + t.view.seg.index;
+}
+
 class ShotPool {
   readonly shots: Shot[] = [];
 
@@ -345,7 +350,8 @@ export class WeaponSystem {
             dy = (aim.y - sy) / len;
           }
         }
-        this.lasers.spawn(sx, sy, dx * LASER.bulletSpeed, dy * LASER.bulletSpeed, 0, true);
+        const shot = this.lasers.spawn(sx, sy, dx * LASER.bulletSpeed, dy * LASER.bulletSpeed, 0, true);
+        if (shot) shot.pierce = st.pierce;
       }
     }
     for (const s of this.lasers.shots) {
@@ -356,10 +362,15 @@ export class WeaponSystem {
         this.lasers.kill(s);
         continue;
       }
-      const t = this.firstHit(s.img.x, s.img.y, LASER.bulletRadius);
+      const t = this.firstHit(s.img.x, s.img.y, LASER.bulletRadius, (q) => s.hitSet.has(segKey(q)));
       if (t) {
-        this.lasers.kill(s);
-        this.hit(t, LASER.damage, 'laser');
+        // 관통 카드: 맞힌 칸은 기억하고 남은 관통 수만큼 계속 날아감
+        const dmg = LASER.damage * LASER.pierceFalloff ** s.hitSet.size;
+        if (s.pierce > 0) {
+          s.pierce--;
+          s.hitSet.add(segKey(t));
+        } else this.lasers.kill(s);
+        this.hit(t, dmg, 'laser');
       }
     }
   }
@@ -561,7 +572,7 @@ export class WeaponSystem {
       let best: Target | undefined;
       let bestD = Infinity;
       for (const t of targets) {
-        if (!t.view.seg.alive || s.hitSet.has(t.view.seg.index)) continue;
+        if (!t.view.seg.alive || s.hitSet.has(segKey(t))) continue;
         const d = (t.x - img.x) ** 2 + (t.y - img.y) ** 2;
         if (d < bestD) {
           bestD = d;
@@ -586,10 +597,10 @@ export class WeaponSystem {
         this.missiles.kill(s);
         continue;
       }
-      const t = this.firstHit(img.x, img.y, MISSILE.radius, (q) => s.hitSet.has(q.view.seg.index));
+      const t = this.firstHit(img.x, img.y, MISSILE.radius, (q) => s.hitSet.has(segKey(q)));
       if (!t) continue;
       // 관통: 맞힌 칸은 기억하고, 남은 관통 수가 있으면 다음 가까운 칸으로 다시 쫓아감
-      s.hitSet.add(t.view.seg.index);
+      s.hitSet.add(segKey(t));
       s.pierce--;
       if (s.pierce <= 0) this.missiles.kill(s);
       this.hit(t, MISSILE.damage, 'missile');
