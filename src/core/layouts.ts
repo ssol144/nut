@@ -228,9 +228,10 @@ function robotSlots(kind: LayoutKind, count: number): RobotSlot[] {
   });
 }
 
-export function buildLayout(stage: StageDef): Layout {
+/** forceVariant: 경로 종류를 직접 정함 (레이드는 가로 지그재그 고정) */
+export function buildLayout(stage: StageDef, forceVariant?: PathVariant): Layout {
   const kind = layoutKindFor(stage.indexInWorld);
-  const variant = variantFor(stage.id, stage.world, kind);
+  const variant = forceVariant ?? variantFor(stage.id, stage.world, kind);
   const path = buildPath(variant);
   const end = path.points[path.points.length - 1];
   return {

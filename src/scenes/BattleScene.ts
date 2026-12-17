@@ -34,7 +34,7 @@ import type { WeaponId } from '../config/weapons';
 import { Chain, type Segment } from '../core/chain';
 import { applyEndlessResult, endlessSegments, endlessSpeedMul, endlessStageDef } from '../core/endless';
 import type { ChainPath } from '../core/chainPath';
-import { applyRaidRunLocal, raidEscortHp, raidSegments, raidStageDef } from '../core/raid';
+import { applyRaidRunLocal, raidEscortHp, raidPathVariant, raidSegments, raidStageDef } from '../core/raid';
 import { buildLayout, type Layout, type LayoutKind } from '../core/layouts';
 import { splitSegments } from '../core/twin';
 import { findInRadius, rollDamage } from '../core/combat';
@@ -138,6 +138,8 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   /** 보스 피해를 경험치로 바꾸고 남은 양 */
   private raidXpCarry = 0;
   private raidEscortHp = 1;
+  /** 이번 레이드 판에서 연 카드 선택 수 (RAID.maxPicks까지) */
+  private raidPicks = 0;
   /** 지키는 대상 그림 (창고·너트 더미). 열차가 가까우면 들썩이고, 지면 너트가 빨려 감 */
   private guarded: (Phaser.GameObjects.Image | Phaser.GameObjects.Text)[] = [];
   private guardedBaseX: number[] = [];
@@ -201,6 +203,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     }
     this.raidDamage = 0;
     this.raidXpCarry = 0;
+    this.raidPicks = 0;
     // 개발용 측정: 무한 모드 체력 증가율 바꿔 보기
     if (this.sim?.endlessGrowth) (ENDLESS as { hpGrowth: number }).hpGrowth = this.sim.endlessGrowth;
     if (this.sim?.endlessHpMul) (ENDLESS as { normalHpMul: number }).normalHpMul = this.sim.endlessHpMul;
@@ -283,7 +286,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
 
     this.look = theme.stageLook(this.stage.id, this.stage.world, this.stage.indexInWorld);
     ensureStageTextures(this, this.look);
-    this.layout = buildLayout(this.stage);
+    this.layout = buildLayout(this.stage, this.raid ? raidPathVariant(this.raid.bossWorld) : undefined);
     this.path = this.layout.path;
     this.drawDefense();
 
@@ -422,8 +425,10 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   hitTarget(t: Target, baseDamage: number, weapon?: WeaponId): void {
     const v = t.view;
     if (!v.seg.alive || this.state !== 'playing') return;
-    // 타격 불꽃: 같은 칸은 하얗게 번쩍이는 동안 한 번만 (연사 무기가 화면을 덮지 않게)
-    if (this.sparkEm && this.time.now >= v.flashUntil) {
+    // 타격 불꽃·하얀 번쩍임: 같은 칸은 hitFlashMs + hitFlashGapMs에 한 번만
+    // (계속 맞는 보스·머리가 하얀 덩어리로만 보이지 않게, 연사 무기가 화면을 덮지 않게)
+    const flashNow = this.time.now >= v.flashReadyAt;
+    if (this.sparkEm && flashNow) {
       const tint = (weapon && P.hex.impact[weapon]) ?? P.hex.hitFlash;
       const hx = t.x + Phaser.Math.Between(-10, 10);
       const hy = t.y + Phaser.Math.Between(-10, 10);
@@ -443,7 +448,10 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       return;
     }
     this.refreshLabel(v);
-    v.flashUntil = this.time.now + FX.hitFlashMs;
+    if (flashNow) {
+      v.flashUntil = this.time.now + FX.hitFlashMs;
+      v.flashReadyAt = v.flashUntil + FX.hitFlashGapMs;
+    }
     if (v.seg.type === 'boss' && !this.raid && !this.rageTriggered && v.seg.hp <= v.seg.maxHp * BOSS.rageAt) {
       this.rageTriggered = true;
       this.surge.trigger(BOSS.ragePeak, BOSS.rageHold, BOSS.rageWarn);
@@ -627,6 +635,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
         label,
         shownHp: seg.hp,
         flashUntil: 0,
+        flashReadyAt: 0,
         radius: isBoss ? BOSS.radius : isHead ? CHAIN.headRadius : CHAIN.segmentRadius,
         tint: 'none',
         train,
@@ -1021,6 +1030,8 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     if (dealt <= 0) return;
     this.raidDamage += dealt;
     this.raidXpCarry += dealt * RAID.bossXpPerEscortHp;
+    // 호위칸 체력이 시간에 따라 오르므로 보스 경험치 기준도 같이 오른다
+    this.raidEscortHp = raidEscortHp(this.raid?.level ?? 1, this.now);
     let gained = 0;
     while (this.raidXpCarry >= this.raidEscortHp) {
       this.raidXpCarry -= this.raidEscortHp;
@@ -1035,7 +1046,10 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
 
   private topUpRaid(): void {
     if (!this.raid || this.chain.aliveCount >= RAID.keepAlive) return;
-    const added = this.chain.append(raidSegments(this.chain.nextSegmentIndex, RAID.batch, this.raid.level, 0));
+    let specs = raidSegments(this.chain.nextSegmentIndex, RAID.batch, this.raid.level, 0, this.now);
+    // 카드 선택을 다 쓰면 보급 상자는 더 나오지 않는다 (부숴도 카드가 없으므로)
+    if (this.raidPicks >= RAID.maxPicks) specs = specs.map((sp) => (sp.type === 'supply' ? { ...sp, type: 'normal' } : sp));
+    const added = this.chain.append(specs);
     this.createSegments(added);
   }
 
@@ -1377,6 +1391,14 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   private openPick(): void {
     const reason = this.pickQueue.shift();
     if (!reason) return;
+    if (this.raid) {
+      // 레이드는 한 판 카드 선택 횟수에 상한 (호위칸이 끝없이 나와 카드만 계속 고르게 되므로)
+      if (this.raidPicks >= RAID.maxPicks) {
+        this.pickQueue.length = 0;
+        return;
+      }
+      this.raidPicks++;
+    }
     this.showPick(reason);
   }
 

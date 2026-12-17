@@ -18,6 +18,8 @@ export interface SegView {
   label: Phaser.GameObjects.Text;
   shownHp: number;
   flashUntil: number;
+  /** 다음 번쩍임·타격 불꽃을 띄울 수 있는 시각 */
+  flashReadyAt: number;
   radius: number;
   tint: TintKey;
   /** 8-2 열차 두 대: 몇 번째 열차의 칸인지 (없으면 0) */

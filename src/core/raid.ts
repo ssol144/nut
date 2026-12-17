@@ -7,6 +7,7 @@
  */
 import { RAID, STAGE_FORMULA } from '../config/balance';
 import { baseHp, stageSpeed, type SegmentSpec, type StageDef } from '../config/stages';
+import type { PathVariant } from './layouts';
 import { addQuestProgress } from './quests';
 import type { SaveData } from './save';
 import { dayKey } from './time';
@@ -121,21 +122,35 @@ export function raidRewardNuts(r: RaidDoc, hits: RaidHit[], uid: string): number
   return Math.round((RAID.killNuts + bonus) * raidRatio(r));
 }
 
-/** index번째 칸 (0 = 보스). 보스 체력은 그룹 보스의 남은 체력 */
-export function raidSegment(index: number, level: number, bossHp: number): SegmentSpec {
+/** 판 시작 t초 뒤 호위칸 체력 배수 (판 안 성장보다 빨리 약해지지 않게) */
+export function raidEscortGrowth(t: number): number {
+  return Math.pow(RAID.escortGrowMul, Math.max(0, t) / RAID.escortGrowEvery);
+}
+
+/** index번째 칸 (0 = 보스). 보스 체력은 그룹 보스의 남은 체력. t = 판 시작 뒤 초 (호위칸 체력 증가) */
+export function raidSegment(index: number, level: number, bossHp: number, t = 0): SegmentSpec {
   if (index === 0) return { type: 'boss', hp: Math.max(1, Math.round(bossHp)) };
-  const hp = Math.max(1, Math.round(baseHp(level) * RAID.escortHpMul));
+  const hp = Math.max(1, Math.round(baseHp(level) * RAID.escortHpMul * raidEscortGrowth(t)));
   return { type: index % RAID.supplyEvery === 0 ? 'supply' : 'normal', hp };
 }
 
-export function raidSegments(firstIndex: number, count: number, level: number, bossHp: number): SegmentSpec[] {
+export function raidSegments(firstIndex: number, count: number, level: number, bossHp: number, t = 0): SegmentSpec[] {
   const out: SegmentSpec[] = [];
-  for (let i = 0; i < count; i++) out.push(raidSegment(firstIndex + i, level, bossHp));
+  for (let i = 0; i < count; i++) out.push(raidSegment(firstIndex + i, level, bossHp, t));
   return out;
 }
 
-export function raidEscortHp(level: number): number {
-  return raidSegment(1, level, 1).hp;
+export function raidEscortHp(level: number, t = 0): number {
+  return raidSegment(1, level, 1, t).hp;
+}
+
+/**
+ * 레이드 경로: 보스가 위에서 내려오는 가로 지그재그 고정, 주마다 시작 쪽만 바뀜.
+ * 8-3 사용자 요청 "레이드 화면이 이상하다": 스테이지 경로(아래서 올라오기 등)를 쓰면 보스가 로봇 바로 위를
+ * 지나 금방 화면 위로 사라져서, 같은 레벨에서도 주에 따라 넣는 피해가 10배까지 차이 남
+ */
+export function raidPathVariant(bossWorld: number): PathVariant {
+  return RAID.pathVariants[(bossWorld - 1) % RAID.pathVariants.length];
 }
 
 /** 하단형 스테이지만 (중앙형은 5·10번째) */

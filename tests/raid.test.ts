@@ -15,6 +15,9 @@ import {
   raidRatio,
   raidRemainingHp,
   raidRewardNuts,
+  raidEscortGrowth,
+  raidEscortHp,
+  raidPathVariant,
   raidSegments,
   raidStageDef,
   sortHits,
@@ -144,6 +147,22 @@ describe('레이드 전투', () => {
     expect(segs[5]).toEqual({ type: 'normal', hp: Math.round(baseHp(10) * RAID.escortHpMul) });
     // 뒤에 붙이는 칸에는 보스가 없다
     expect(raidSegments(40, 15, 10, 0).every((s) => s.type !== 'boss')).toBe(true);
+  });
+
+  it('호위칸 체력은 시간에 따라 오른다 (판 시작 = 기본, 15초마다 ×1.25)', () => {
+    expect(raidEscortGrowth(0)).toBe(1);
+    expect(raidEscortGrowth(RAID.escortGrowEvery)).toBeCloseTo(RAID.escortGrowMul);
+    expect(raidEscortGrowth(RAID.escortGrowEvery * 2)).toBeCloseTo(RAID.escortGrowMul ** 2);
+    expect(raidEscortHp(10, 30)).toBe(Math.round(baseHp(10) * RAID.escortHpMul * RAID.escortGrowMul ** 2));
+    expect(raidSegments(40, 3, 10, 0, 15).every((s) => s.hp === raidEscortHp(10, 15))).toBe(true);
+  });
+
+  it('경로는 가로 지그재그 고정, 보스 월드마다 시작 쪽이 번갈아 바뀜', () => {
+    expect(raidPathVariant(1)).toBe('rowsLeft');
+    expect(raidPathVariant(2)).toBe('rowsRight');
+    expect(raidPathVariant(5)).toBe('rowsLeft');
+    const r = { bossWorld: 3, level: 25 };
+    expect(buildLayout(raidStageDef(r, 1), raidPathVariant(3)).variant).toBe('rowsLeft');
   });
 
   it('배치는 항상 하단형', () => {

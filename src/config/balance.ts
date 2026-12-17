@@ -540,6 +540,8 @@ export const TUTORIAL = {
 /** 연출 */
 export const FX = {
   hitFlashMs: 60,
+  /** 번쩍인 뒤 이만큼은 다시 번쩍이지 않음 (8-3 사용자 요청 "레이드 보스가 깨져 보인다": 계속 맞으면 하얗게만 보였음) */
+  hitFlashGapMs: 180,
   /** 입체감: 열차·로봇 그림자 (화면 기준 오른쪽 아래로 비낌) */
   shadowDx: 7,
   shadowDy: 12,
@@ -765,14 +767,23 @@ export const RAID = {
   /**
    * 예상 1판 데미지 = 레이드 레벨 기본 체력 × 레이드 레벨이 속한 월드의 값.
    * 6단계 자동 전투 측정 (#sim=raid, 카드 Lv = 1 + 0.3 × (레벨 − 1), 레벨마다 2~3판 중간값).
-   * 월드 4·5는 로봇이 2·3대라 크게 뛴다
+   * 월드 4·5는 로봇이 2·3대라 크게 뛴다.
+   * 8-3 다시 측정 (가로 지그재그 고정 + 카드 선택 14번 상한 + 호위칸 체력 증가, 레벨마다 3판 중간값):
+   * 예전 [95, 150, 160, 550, 950]은 카드를 50번 넘게 고르던 때 값
    */
-  expectedDamageMulByWorld: [95, 150, 160, 550, 950],
+  expectedDamageMulByWorld: [90, 80, 100, 240, 250],
   /** 레이드 레벨 = 그룹원 도전 스테이지(클리어 + 1) 평균. 이 범위로 자름 */
   minLevel: 1,
   maxLevel: 50,
   /** 호위칸 체력 = 레이드 레벨 기본 체력 × escortHpMul */
   escortHpMul: 2,
+  /** 호위칸 체력이 escortGrowEvery초마다 ×escortGrowMul (뒤에 붙는 칸부터). 8-3 사용자 요청 "카드만 계속 고른다" */
+  escortGrowMul: 1.25,
+  escortGrowEvery: 15,
+  /** 경로 종류 (보스 월드 순서대로 돌림) */
+  pathVariants: ['rowsLeft', 'rowsRight'] as const,
+  /** 한 판 카드 선택 최대 횟수 (레벨업·보급 상자 합). 다 쓰면 보급 상자도 더 안 나옴 */
+  maxPicks: 14,
   supplyEvery: 12,
   /** 처음 칸 수 (보스 포함), 살아있는 칸이 keepAlive보다 적으면 batch개를 뒤에 붙임 */
   initialSegments: 40,
