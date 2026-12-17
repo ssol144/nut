@@ -399,7 +399,7 @@ export const text: ThemeText = {
     firstClear: '첫 클리어',
     chestCoins: '상자 보상',
     shards: (w, n) => `${w} 조각 ×${n}`,
-    unlocked: (w) => `새 무기 해금: ${w}`,
+    unlocked: (w, level) => (level > 1 ? `${w} 해금! (Lv${level}부터)` : `새 무기 해금: ${w}`),
     stageOpened: (name) => `다음 스테이지 열림: ${name}`,
     build: '이번 빌드',
     copy: '기록 복사',

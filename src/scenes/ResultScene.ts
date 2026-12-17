@@ -137,7 +137,7 @@ export class ResultScene extends Phaser.Scene {
     const shardSum = new Map<WeaponId, number>();
     for (const g of r.shards) shardSum.set(g.weapon, (shardSum.get(g.weapon) ?? 0) + g.amount);
     for (const [w, n] of shardSum) rows.push({ icon: w, text: T.result.shards(T.weaponNames[w] ?? w, n) });
-    for (const w of r.unlocked) rows.push({ icon: w, text: T.result.unlocked(T.weaponNames[w] ?? w), color: P.css.good });
+    for (const w of r.unlocked) rows.push({ icon: w, text: T.result.unlocked(T.weaponNames[w] ?? w, getSave().cards[w]?.level ?? 1), color: P.css.good });
     if (r.newStageUnlocked) {
       const ns = buildStage(r.newStageUnlocked);
       rows.push({ text: T.result.stageOpened(T.stageName(ns.id, ns.world, ns.indexInWorld, ns.isBoss)), color: P.css.good });
@@ -229,7 +229,7 @@ export class ResultScene extends Phaser.Scene {
     e.unlocked.forEach((w, i) => {
       const y = 585 + i * 34;
       this.add.image(W / 2 - 170, y, TEX.icon(w)).setScale(0.5);
-      makeText(this, W / 2 + 20, y, T.result.unlocked(T.weaponNames[w] ?? w), 24, P.css.good, '900', false);
+      makeText(this, W / 2 + 20, y, T.result.unlocked(T.weaponNames[w] ?? w, getSave().cards[w]?.level ?? 1), 24, P.css.good, '900', false);
     });
 
     makeText(this, W / 2, 640, T.result.build, 22, P.css.subText, '800');

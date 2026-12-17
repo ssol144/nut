@@ -500,6 +500,12 @@ export const SKILL_CARD = {
   damagePerLevel: 0.15,
   shardsPerLevel: 2,
   coinsPerLevel: 100,
+  /**
+   * 새로 열린 무기의 시작 레벨 = 이미 열린 카드 중 높은 topCards장 평균(반올림) − unlockLevelGap (최소 1).
+   * 3레벨 낮으면 피해 약 66% (1.15^-3). 그대로 Lv1이면 월드 4 이후 해금 무기는 주력의 12~19% (7단계 뒤 사용자 결정)
+   */
+  unlockTopCards: 4,
+  unlockLevelGap: 3,
 } as const;
 
 /** 판 안 카드 새로고침 가격 (황금 너트). 0 = 무료, 마지막 값이 이후 계속 (5-2 뒤 사용자 결정: 처음 2회 무료) */

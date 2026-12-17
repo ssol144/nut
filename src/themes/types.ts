@@ -338,7 +338,7 @@ export interface ThemeText {
     firstClear: string;
     chestCoins: string;
     shards: (weaponName: string, n: number) => string;
-    unlocked: (weaponName: string) => string;
+    unlocked: (weaponName: string, level: number) => string;
     stageOpened: (name: string) => string;
     build: string;
     copy: string;

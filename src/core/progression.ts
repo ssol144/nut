@@ -2,7 +2,7 @@
  * 판 밖 성장 (9장): 판 결과 반영, 상자, 조각, 무기 해금.
  * 순수 함수. 저장 데이터를 바꾸지 않고 새 데이터를 돌려준다.
  */
-import { BLACKHOLE, REWARDS, STAGE_FORMULA } from '../config/balance';
+import { BLACKHOLE, REWARDS, SKILL_CARD, STAGE_FORMULA } from '../config/balance';
 import { ALL_WEAPONS, WEAPONS, type WeaponId } from '../config/weapons';
 import { addQuestProgress } from './quests';
 import { stageRecord, unlockedWeapons, type SaveData } from './save';
@@ -79,13 +79,26 @@ export function meetsUnlock(s: SaveData, w: WeaponId): boolean {
   }
 }
 
-/** 조건을 채웠는데 아직 안 열린 무기를 연다 */
+/** 새로 열리는 무기의 시작 레벨: 이미 열린 카드 중 높은 몇 장 평균 − 간격 (최소 1) */
+export function unlockStartLevel(s: SaveData): number {
+  const levels = ALL_WEAPONS.filter((w) => s.cards[w]?.unlocked)
+    .map((w) => s.cards[w].level)
+    .sort((a, b) => b - a)
+    .slice(0, SKILL_CARD.unlockTopCards);
+  if (!levels.length) return 1;
+  const avg = levels.reduce((a, b) => a + b, 0) / levels.length;
+  return Math.max(1, Math.round(avg) - SKILL_CARD.unlockLevelGap);
+}
+
+/** 조건을 채웠는데 아직 안 열린 무기를 연다. 시작 레벨은 unlockStartLevel (이미 더 높으면 그대로) */
 export function applyUnlocks(s: SaveData): { save: SaveData; unlocked: WeaponId[] } {
   const unlocked: WeaponId[] = [];
+  const start = unlockStartLevel(s); // 이번에 함께 열리는 무기는 평균에 넣지 않음
   const cards = { ...s.cards };
   for (const w of ALL_WEAPONS) {
     if (!cards[w]?.unlocked && meetsUnlock(s, w)) {
-      cards[w] = { ...(cards[w] ?? { level: 1, shards: 0 }), unlocked: true };
+      const prev = cards[w] ?? { level: 1, shards: 0 };
+      cards[w] = { ...prev, level: Math.max(prev.level, start), unlocked: true };
       unlocked.push(w);
     }
   }
