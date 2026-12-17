@@ -13,10 +13,10 @@ import { createDefaultSave } from '../src/core/save';
 import { weekKey } from '../src/core/time';
 
 describe('무한 모드 난이도', () => {
-  it('30초마다 체력 ×1.15', () => {
+  it('30초마다 체력 ×1.6', () => {
     expect(endlessHpMul(0)).toBe(1);
-    expect(endlessHpMul(30)).toBeCloseTo(1.15);
-    expect(endlessHpMul(300)).toBeCloseTo(Math.pow(1.15, 10)); // 5분 ≈ 4배
+    expect(endlessHpMul(30)).toBeCloseTo(1.6);
+    expect(endlessHpMul(300)).toBeCloseTo(Math.pow(1.6, 10)); // 5분 ≈ 110배
   });
   it('속도는 30초마다 +3%, 최대 2배', () => {
     expect(endlessSpeedMul(0)).toBe(1);
@@ -25,10 +25,10 @@ describe('무한 모드 난이도', () => {
   });
   it('칸 종류와 체력', () => {
     const base = baseHp(ENDLESS.startStage);
-    expect(endlessSegment(0, 0)).toEqual({ type: 'head', hp: Math.round(base * 3 * 8) });
+    expect(endlessSegment(0, 0)).toEqual({ type: 'head', hp: Math.round(base * 1.5 * 8) });
     expect(endlessSegment(1, 0).type).toBe('normal');
     expect(endlessSegment(12, 0).type).toBe('supply');
-    expect(endlessSegment(5, 60).hp).toBe(Math.round(base * 3 * 1.15 * 1.15));
+    expect(endlessSegment(5, 60).hp).toBe(Math.round(base * 1.5 * 1.6 * 1.6));
   });
   it('시작 정의', () => {
     const d = endlessStageDef();

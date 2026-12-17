@@ -189,6 +189,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.raidXpCarry = 0;
     // 개발용 측정: 무한 모드 체력 증가율 바꿔 보기
     if (this.sim?.endlessGrowth) (ENDLESS as { hpGrowth: number }).hpGrowth = this.sim.endlessGrowth;
+    if (this.sim?.endlessHpMul) (ENDLESS as { normalHpMul: number }).normalHpMul = this.sim.endlessHpMul;
     this.endless = data.endless === true;
     this.score = 0;
     this.deadSincePrune = 0;

@@ -26,6 +26,8 @@ export interface SimOptions {
   endless?: boolean;
   /** 무한 모드 체력 증가율 시험값 (eg=1.3) */
   endlessGrowth?: number;
+  /** 무한 모드 시작 칸 체력 배수 시험값 (em=1.5) */
+  endlessHpMul?: number;
   /** 레이드 레벨 (st=) */
   raidLevel?: number;
   /** 처음부터 장착할 무기 (w=blade+gacha). 무기 시험·밸런스 측정용 */
@@ -46,6 +48,7 @@ export function simFromHash(): SimOptions | null {
   return {
     endless,
     endlessGrowth: kv.eg ? Number(kv.eg) : undefined,
+    endlessHpMul: kv.em ? Number(kv.em) : undefined,
     raidLevel,
     stage,
     cardLevel: Number(kv.lv ?? 1),

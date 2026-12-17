@@ -556,10 +556,12 @@ export const ENDLESS = {
   /** 화면 배치(하단형, 로봇 3대)와 열차 모양은 이 스테이지 것을 쓴다 */
   layoutStage: 49,
   /** 칸 체력 = 시작 스테이지 기본 체력 × normalHpMul × hpGrowth^(지난 시간 / growthEverySec) */
-  normalHpMul: 3,
+  /** 무한 모드 조정(7단계 뒤): 3 → 1.5. 시작이 너무 세서 카드 Lv13은 1분 안에 끝났음 */
+  normalHpMul: 1.5,
   headHpMul: 8,
   growthEverySec: 30,
-  hpGrowth: 1.15,
+  /** 1.15 → 1.6. 1.15는 카드 Lv16이면 한 판이 13분. 1.6이면 Lv13 약 4.5분 / Lv16 약 5분 / Lv19 약 6~8.5분 */
+  hpGrowth: 1.6,
   /** 속도 배수 = 1 + speedGrowth × (지난 시간 / growthEverySec), 최대 maxSpeedMul */
   speedGrowth: 0.03,
   maxSpeedMul: 2,
