@@ -157,6 +157,9 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   // WeaponHost
   readonly targets: Target[] = [];
   now = 0;
+  /** 랜덤 보급 공격력 증가가 끝나는 게임 시각 */
+  private boostUntil = 0;
+  private boostMul = 1;
 
   // HUD
   private progressText!: Phaser.GameObjects.Text;
@@ -204,6 +207,8 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.debris = [];
     this.targets.length = 0;
     this.now = 0;
+    this.boostUntil = 0;
+    this.boostMul = 1;
     this.dragging = false;
     this.overlay = undefined;
     this.devMenu = undefined;
@@ -239,9 +244,17 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     if (this.raid) this.raidEscortHp = raidEscortHp(this.raid.level);
     if (this.sim) {
       // 그 스테이지에 도달했을 때 해금돼 있을 무기, 모든 카드 같은 레벨
+      // 무한 모드는 50스테이지를 깬 뒤에 열리므로 50 클리어 기준
       const reached = this.raid ? this.raid.level : this.stage.id;
-      const fake = applyUnlocks({ ...createDefaultSave(), clearedStage: reached - 1 }).save;
+      const cleared = this.sim.endless ? reached : reached - 1;
+      const fake = applyUnlocks({ ...createDefaultSave(), clearedStage: cleared }).save;
       this.available = unlockedWeapons(fake);
+      // w=: 지정한 무기를 처음부터 장착 (해금 여부와 상관없이)
+      for (const w of this.sim.weapons ?? []) {
+        if (!this.available.includes(w)) this.available.push(w);
+        this.build = applyCard(this.build, `new:${w}`);
+      }
+      this.stats = computeStats(this.build);
       this.cardMuls = {};
       for (const w of this.available) this.cardMuls[w] = cardDamageMul(this.sim.cardLevel);
       this.speedMul = this.sim.speed;
@@ -370,7 +383,8 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   hitTarget(t: Target, baseDamage: number): void {
     const v = t.view;
     if (!v.seg.alive || this.state !== 'playing') return;
-    const { amount, crit } = rollDamage(baseDamage, this.stats.damageMul, this.stats.critChance, CRIT_MULTIPLIER);
+    const boost = this.now < this.boostUntil ? this.boostMul : 1;
+    const { amount, crit } = rollDamage(baseDamage, this.stats.damageMul * boost, this.stats.critChance, CRIT_MULTIPLIER);
     const before = v.seg.hp;
     const destroyed = this.chain.damage(v.seg, amount);
     if (this.raid && v.seg.type === 'boss') this.onRaidBossHit(before - v.seg.hp);
@@ -388,6 +402,15 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       playSound('boss');
       vibrate(HAPTICS.boss);
     }
+  }
+
+  freezeAll(duration: number): void {
+    this.chain.freeze(duration);
+  }
+
+  boostDamage(mul: number, duration: number): void {
+    this.boostMul = Math.max(this.now < this.boostUntil ? this.boostMul : 1, mul);
+    this.boostUntil = Math.max(this.boostUntil, this.now + duration);
   }
 
   slowAround(x: number, y: number, radius: number, slow: number, duration: number): void {

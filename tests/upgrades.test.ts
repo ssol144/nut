@@ -14,7 +14,7 @@ import {
   type CardId,
 } from '../src/core/upgrades';
 
-const ALL = FIRST_WAVE_WEAPONS;
+const ALL = FIRST_WAVE_WEAPONS; // 1차 무기 기준 시험 (2차는 weapons2.test.ts)
 
 describe('카드 풀', () => {
   it('처음에는 새 무기 6종 + 레이저 강화 + 공통 강화 3종', () => {

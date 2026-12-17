@@ -41,6 +41,10 @@ export const COLORS = {
   hazard: 0xffcc33,
   missileFlame: 0xff9a3c,
   pulse: 0x7cf7ff,
+  blade: 0xff6ad5,
+  bladeCore: 0xffe3f6,
+  gacha: 0xffd15c,
+  gachaDark: 0xc0392b,
   rarityCommon: 0x4fd67a,
   rarityRare: 0xa86bff,
   rarityEpic: 0xff9a3c,
@@ -76,6 +80,7 @@ export const palette: Palette = {
     bolt: COLORS.bolt,
     pulse: COLORS.pulse,
     blast: COLORS.missileFlame,
+    blade: COLORS.blade,
     warning: 0xff4d5e,
     gold: COLORS.gold,
     rarity: {

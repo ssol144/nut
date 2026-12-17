@@ -1,6 +1,7 @@
 /**
  * 충돌과 피해 계산. 충돌은 테마 모양과 상관없이 항상 원형.
  */
+import { GACHA } from '../config/balance';
 
 export interface Circle {
   x: number;
@@ -82,4 +83,16 @@ export function findInRadius(x: number, y: number, r: number, targets: readonly 
     if (circlesOverlap({ x, y, r }, targets[i])) out.push(i);
   }
   return out;
+}
+
+/** 랜덤 보급 효과 고르기 (r: 0~1 난수). 0 번개, 1 정지, 2 공격력, 3 미사일 (balance.ts GACHA.weights) */
+export function pickGachaEffect(r: number, weights: readonly number[] = GACHA.weights): number {
+  const sum = weights.reduce((a, b) => a + Math.max(0, b), 0);
+  if (sum <= 0) return 0;
+  let x = Math.min(0.999999, Math.max(0, r)) * sum;
+  for (let i = 0; i < weights.length; i++) {
+    x -= Math.max(0, weights[i]);
+    if (x < 0) return i;
+  }
+  return weights.length - 1;
 }

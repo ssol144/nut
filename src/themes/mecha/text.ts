@@ -9,6 +9,8 @@ const WEAPON_NAMES: Record<string, string> = {
   chain: '전기 체인',
   frost: '냉각 빔',
   roller: '롤러 폭탄',
+  blade: '플라즈마 블레이드',
+  gacha: '랜덤 보급',
 };
 
 const WEAPON_DESCS: Record<string, string> = {
@@ -19,6 +21,8 @@ const WEAPON_DESCS: Record<string, string> = {
   chain: '맞은 칸에서 가까운 칸으로 번개가 튕김',
   frost: '칸을 얼려 열차 전체를 느리게 함',
   roller: '굴러가며 피해, 벽에 닿으면 튕김',
+  blade: '앞쪽 부채꼴로 퍼지는 칼날, 지나가는 칸마다 피해',
+  gacha: '8초마다 룰렛! 번개·정지·공격력·미사일 중 하나',
 };
 
 const UPGRADE_TITLES: Record<string, string> = {
@@ -30,6 +34,8 @@ const UPGRADE_TITLES: Record<string, string> = {
   'missile.count': '미사일 추가',
   'missile.pierce': '미사일 관통',
   'pulse.radius': '충격파 범위',
+  'blade.angle': '블레이드 각도',
+  'gacha.interval': '보급 주기',
   'common.attack': '공격력',
   'common.rate': '연사 속도',
   'common.crit': '치명타',
@@ -45,6 +51,8 @@ const UPGRADE_DESCS: Record<string, string> = {
   'missile.count': '미사일 {a}발 → {b}발',
   'missile.pierce': '관통 {a}칸 → {b}칸',
   'pulse.radius': '범위 {a} → {b}',
+  'blade.angle': '각도 {a}° → {b}°',
+  'gacha.interval': '{a}초마다 → {b}초마다',
   'common.attack': '모든 무기 피해 +{a}% → +{b}%',
   'common.rate': '모든 무기 연사 +{a}% → +{b}%',
   'common.crit': '치명타 확률 {a}% → {b}% (피해 2배)',
@@ -75,6 +83,7 @@ export function formatNumber(n: number): string {
 export const text: ThemeText = {
   gameTitle: '너트 크래커',
   weaponNames: WEAPON_NAMES,
+  gachaEffects: ['번개 폭풍!', '열차 정지!', '공격력 UP!', '미사일 폭격!'],
   worldNames: ['달 기지', '화성 사막', '소행성대', '기계 행성', '블랙홀'],
   bossNames: ['굴착 드릴 기관차', '전갈 꼬리포 열차', '소행성 분쇄 열차', '공장 거신 기관차', '차원 전함 열차'],
   rarityNames: { common: '일반', rare: '희귀', epic: '영웅', legendary: '전설' },

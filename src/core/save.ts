@@ -5,7 +5,7 @@
  * localStorage 읽기·쓰기는 platform/storage.ts에서 한다.
  */
 import { SAVE, STAGE_FORMULA } from '../config/balance';
-import { FIRST_WAVE_WEAPONS, WEAPONS, type WeaponId } from '../config/weapons';
+import { ALL_WEAPONS, WEAPONS, type WeaponId } from '../config/weapons';
 
 export interface StageRecord {
   bestPercent: number;
@@ -49,7 +49,7 @@ const MAX_STAGE = STAGE_FORMULA.stagesPerWorld * STAGE_FORMULA.worlds;
 
 export function createDefaultSave(now = 0): SaveData {
   const cards: Record<string, CardState> = {};
-  for (const w of FIRST_WAVE_WEAPONS) {
+  for (const w of ALL_WEAPONS) {
     cards[w] = { unlocked: WEAPONS[w].unlock.kind === 'default', level: 1, shards: 0 };
   }
   return {
@@ -109,7 +109,7 @@ function normalize(raw: Obj): SaveData {
     }
   }
   if (isObj(raw.cards)) {
-    for (const w of FIRST_WAVE_WEAPONS) {
+    for (const w of ALL_WEAPONS) {
       const c = raw.cards[w];
       if (!isObj(c)) continue;
       d.cards[w] = {
@@ -220,7 +220,7 @@ export function isUnlocked(s: SaveData, w: WeaponId): boolean {
 }
 
 export function unlockedWeapons(s: SaveData): WeaponId[] {
-  return FIRST_WAVE_WEAPONS.filter((w) => isUnlocked(s, w));
+  return ALL_WEAPONS.filter((w) => isUnlocked(s, w));
 }
 
 export function stageRecord(s: SaveData, stage: number): StageRecord {

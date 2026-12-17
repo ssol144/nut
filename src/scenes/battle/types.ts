@@ -46,6 +46,10 @@ export interface WeaponHost {
   hitTarget(t: Target, baseDamage: number): void;
   /** (x, y) 반경 안 마디를 느리게 */
   slowAround(x: number, y: number, radius: number, slow: number, duration: number): void;
+  /** 랜덤 보급: 열차 전체를 잠깐 멈춤 */
+  freezeAll(duration: number): void;
+  /** 랜덤 보급: 모든 무기 피해를 잠깐 올림 */
+  boostDamage(mul: number, duration: number): void;
 }
 
 /** 무기를 쏘는 로봇 하나 */

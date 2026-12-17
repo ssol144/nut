@@ -259,6 +259,41 @@ export const PULSE = {
   thickness: 26,
 } as const;
 
+/** 플라즈마 블레이드 (7-1): 조준 방향 부채꼴로 퍼져 나가는 칼날 물결. 지나가는 칸마다 한 번씩 피해 */
+export const BLADE = {
+  interval: 1.4,
+  damage: 5,
+  /** 부채꼴 전체 각도 (도) */
+  angle: 120,
+  /** 칼날이 닿는 거리. 하단형에서 아래 2~3줄까지 닿게 */
+  range: 480,
+  /** 퍼지는 속도 (px/초) */
+  speed: 1100,
+  /** 칼날 두께 (판정) */
+  thickness: 34,
+} as const;
+
+/** 랜덤 보급 (7-1): 일정 시간마다 효과 4가지 중 하나. 1번 로봇만 가짐 (효과가 겹치지 않게) */
+export const GACHA = {
+  interval: 8,
+  /** 강화 1단계마다 주기 감소 비율 */
+  intervalCutPerLevel: 0.15,
+  /** 효과별 뽑힐 비율 (bolt, freeze, boost, missiles 순) */
+  weights: [1, 1, 1, 1],
+  /** ① 번개: 화면 안 칸 n개에 피해 */
+  boltCount: 5,
+  boltDamage: 6,
+  /** ② 정지: 열차 전체 멈춤 (초) */
+  freezeTime: 2,
+  /** ③ 공격력 증가 (모든 무기, 모든 로봇) */
+  boostMul: 1.5,
+  boostTime: 5,
+  /** ④ 미사일 한 번에 n발 (유도 미사일 수치로 날아감) */
+  missileCount: 6,
+  /** 효과 이름이 로봇 위에 떠 있는 시간 (초) */
+  labelTime: 1.1,
+} as const;
+
 /** 중앙형 조준 조작 (5-7장) */
 export const AIM = {
   /** 손가락이 로봇에서 이보다 가까우면 방향을 바꾸지 않음 (흔들림 방지, px) */
@@ -286,6 +321,8 @@ export const UPGRADES = {
   'missile.count': { perLevel: 1, max: 4 },
   'missile.pierce': { perLevel: 1, max: 3 },
   'pulse.radius': { perLevel: 40, max: 4 },
+  'blade.angle': { perLevel: 30, max: 3 },
+  'gacha.interval': { perLevel: 1, max: 3 },
   'common.attack': { perLevel: 0.2, max: 5 },
   'common.rate': { perLevel: 0.15, max: 5 },
   'common.crit': { perLevel: 0.1, max: 5 },

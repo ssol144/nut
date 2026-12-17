@@ -45,6 +45,9 @@ export interface Palette {
     bolt: number;
     pulse: number;
     blast: number;
+    /** 플라즈마 블레이드 칼날 (7-1) */
+    blade: number;
+
     warning: number;
     gold: number;
     rarity: Record<Rarity, number>;
@@ -54,6 +57,8 @@ export interface Palette {
 export interface ThemeText {
   gameTitle: string;
   weaponNames: Record<string, string>;
+  /** 랜덤 보급 효과 이름 (balance.ts GACHA.weights 순서: 번개, 정지, 공격력, 미사일) */
+  gachaEffects: string[];
   worldNames: string[];
   /** 예: "1-3 달 기지 외곽" */
   stageName(stage: number, world: number, indexInWorld: number, isBoss: boolean): string;

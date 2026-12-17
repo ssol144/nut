@@ -4,7 +4,7 @@
  */
 import Phaser from 'phaser';
 import { SCREEN, STAGE_FORMULA } from '../config/balance';
-import { FIRST_WAVE_WEAPONS, WEAPONS, type WeaponId } from '../config/weapons';
+import { ALL_WEAPONS, WEAPONS, type WeaponId } from '../config/weapons';
 import { canLevelUp, cardDamageMul, cardLevelUpCost, levelUpCard } from '../core/economy';
 import { addQuestProgress } from '../core/quests';
 import { dayKey } from '../core/time';
@@ -21,9 +21,10 @@ const T = theme.text;
 const P = theme.palette;
 
 const CARD_W = 336;
-const CARD_H = 218;
-const GAP = 14;
-const TOP = TOP_BAR_H + 90;
+/** 무기 11종(7단계 끝)이 2열 6줄로 탭 위에 들어가는 크기 */
+const CARD_H = 150;
+const GAP = 12;
+const TOP = TOP_BAR_H + 84;
 
 export class CardsScene extends Phaser.Scene {
   private layer!: Phaser.GameObjects.Container;
@@ -46,7 +47,7 @@ export class CardsScene extends Phaser.Scene {
   private draw(): void {
     this.layer.removeAll(true);
     this.topBar.refresh();
-    FIRST_WAVE_WEAPONS.forEach((w, i) => {
+    ALL_WEAPONS.forEach((w, i) => {
       const col = i % 2;
       const row = Math.floor(i / 2);
       const x = W / 2 + (col === 0 ? -1 : 1) * (CARD_W / 2 + GAP / 2);
@@ -70,17 +71,17 @@ export class CardsScene extends Phaser.Scene {
     g.lineStyle(5, color, open ? 1 : 0.35);
     g.strokeRoundedRect(-CARD_W / 2, -CARD_H / 2, CARD_W, CARD_H, 20);
     g.fillStyle(color, 0.18);
-    g.fillCircle(-CARD_W / 2 + 58, -CARD_H / 2 + 62, 44);
+    g.fillCircle(-CARD_W / 2 + 46, -CARD_H / 2 + 46, 34);
     box.add(g);
-    box.add(this.add.image(-CARD_W / 2 + 58, -CARD_H / 2 + 62, TEX.icon(w)).setScale(1.05).setAlpha(open ? 1 : 0.35));
-    const tx = -CARD_W / 2 + 116;
+    box.add(this.add.image(-CARD_W / 2 + 46, -CARD_H / 2 + 46, TEX.icon(w)).setScale(0.82).setAlpha(open ? 1 : 0.35));
+    const tx = -CARD_W / 2 + 90;
     const txt = (yy: number, s2: string, size: number, col: string, weight = '800') =>
       this.add.text(tx, yy, s2, { fontFamily: FONT, fontSize: `${size}px`, fontStyle: weight, color: col }).setOrigin(0, 0.5);
-    box.add(txt(-CARD_H / 2 + 30, T.rarityNames[rarity], 20, P.css.rarity[rarity]));
-    box.add(txt(-CARD_H / 2 + 62, T.weaponNames[w] ?? w, 28, open ? P.css.title : P.css.subText, '900'));
+    box.add(txt(-CARD_H / 2 + 16, T.rarityNames[rarity], 17, P.css.rarity[rarity]));
+    box.add(txt(-CARD_H / 2 + 40, T.weaponNames[w] ?? w, (T.weaponNames[w] ?? w).length > 6 ? 22 : 26, open ? P.css.title : P.css.subText, '900'));
 
     if (!open) {
-      box.add(this.add.image(CARD_W / 2 - 36, -CARD_H / 2 + 34, TEX.icon('lock')).setScale(0.7));
+      box.add(this.add.image(CARD_W / 2 - 30, -CARD_H / 2 + 28, TEX.icon('lock')).setScale(0.6));
       const u = WEAPONS[w].unlock;
       const hint =
         u.kind === 'world'
@@ -92,7 +93,7 @@ export class CardsScene extends Phaser.Scene {
               : '';
       box.add(
         this.add
-          .text(0, 50, hint, { fontFamily: FONT, fontSize: '22px', fontStyle: '800', color: P.css.subText })
+          .text(0, 38, hint, { fontFamily: FONT, fontSize: '21px', fontStyle: '800', color: P.css.subText })
           .setOrigin(0.5),
       );
       return box;
@@ -100,29 +101,29 @@ export class CardsScene extends Phaser.Scene {
 
     box.add(
       this.add
-        .text(CARD_W / 2 - 18, -CARD_H / 2 + 30, `${T.ui.level} ${c.level}`, {
+        .text(CARD_W / 2 - 16, -CARD_H / 2 + 20, `${T.ui.level} ${c.level}`, {
           fontFamily: FONT,
-          fontSize: '26px',
+          fontSize: '22px',
           fontStyle: '900',
           color: P.css.gold,
         })
         .setOrigin(1, 0.5),
     );
     const pct = Math.round((cardDamageMul(c.level) - 1) * 100);
-    box.add(txt(-CARD_H / 2 + 94, T.cards.damage(pct), 20, P.css.good));
+    box.add(txt(-CARD_H / 2 + 63, T.cards.damage(pct), 16, P.css.good));
 
     // 조각 막대
     const cost = cardLevelUpCost(c.level);
     const bw = CARD_W - 40;
-    const by = 22;
+    const by = 15;
     const ratio = Math.min(1, c.shards / cost.shards);
-    box.add(this.add.rectangle(-bw / 2, by, bw, 22, P.hex.overlay, 1).setOrigin(0, 0.5).setStrokeStyle(2, color, 0.5));
-    box.add(this.add.rectangle(-bw / 2, by, bw * ratio, 22, color, 0.9).setOrigin(0, 0.5));
+    box.add(this.add.rectangle(-bw / 2, by, bw, 18, P.hex.overlay, 1).setOrigin(0, 0.5).setStrokeStyle(2, color, 0.5));
+    box.add(this.add.rectangle(-bw / 2, by, bw * ratio, 18, color, 0.9).setOrigin(0, 0.5));
     box.add(
       this.add
         .text(0, by, `${c.shards} / ${cost.shards}`, {
           fontFamily: FONT,
-          fontSize: '18px',
+          fontSize: '16px',
           fontStyle: '900',
           color: P.css.title,
           stroke: P.css.numberStroke,
@@ -135,13 +136,13 @@ export class CardsScene extends Phaser.Scene {
     const btn = makeButton(
       this,
       0,
-      CARD_H / 2 - 42,
+      CARD_H / 2 - 28,
       `${T.cards.levelUp}  ${T.formatNumber(cost.coins)}`,
       () => this.levelUp(w),
-      { w: CARD_W - 40, h: 58, size: 24, fill: ok ? P.hex.rarity.common : P.hex.button, edge: ok ? 0xffffff : P.hex.buttonEdge },
+      { w: CARD_W - 40, h: 42, size: 21, fill: ok ? P.hex.rarity.common : P.hex.button, edge: ok ? 0xffffff : P.hex.buttonEdge },
     );
     btn.setAlpha(ok ? 1 : 0.6);
-    btn.add(this.add.image(-(CARD_W - 40) / 2 + 30, 0, TEX.icon('coin')).setScale(0.55));
+    btn.add(this.add.image(-(CARD_W - 40) / 2 + 26, 0, TEX.icon('coin')).setScale(0.45));
     box.add(btn);
     return box;
   }

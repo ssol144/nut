@@ -100,8 +100,61 @@ export function drawPlayer(g: G): Size {
   return { w, h };
 }
 
+function drawRoulette(g: G, cx: number, cy: number, r: number): void {
+  // 랜덤 보급 룰렛: 금색 테두리 안 4칸 (효과 4가지 색), 위에 빨간 바늘
+  const cols = [C.bolt, C.frost, C.blade, C.missileFlame];
+  g.fillStyle(C.outline, 1);
+  g.fillCircle(cx, cy, r + 3);
+  g.fillStyle(C.gacha, 1);
+  g.fillCircle(cx, cy, r);
+  for (let k = 0; k < 4; k++) {
+    g.fillStyle(cols[k], 1);
+    g.slice(cx, cy, r - 4, (Math.PI / 2) * k - Math.PI / 4, (Math.PI / 2) * (k + 1) - Math.PI / 4, false);
+    g.fillPath();
+  }
+  g.lineStyle(2, C.outline, 0.8);
+  for (let k = 0; k < 4; k++) {
+    const a = (Math.PI / 2) * k - Math.PI / 4;
+    g.lineBetween(cx, cy, cx + Math.cos(a) * (r - 4), cy + Math.sin(a) * (r - 4));
+  }
+  g.fillStyle(C.outline, 1);
+  g.fillCircle(cx, cy, r * 0.28);
+  g.fillStyle(C.gacha, 1);
+  g.fillCircle(cx, cy, r * 0.18);
+  g.fillStyle(C.outline, 1);
+  g.fillTriangle(cx - 7, cy - r - 6, cx + 7, cy - r - 6, cx, cy - r + 8);
+  g.fillStyle(C.gachaDark, 1);
+  g.fillTriangle(cx - 4, cy - r - 4, cx + 4, cy - r - 4, cx, cy - r + 4);
+}
+
+/** 플라즈마 칼날 물결 (초승달). 위쪽이 앞 */
+function drawBladeWave(g: G, cx: number, cy: number, r: number, half: number, width: number): void {
+  const a0 = -Math.PI / 2 - half;
+  const a1 = -Math.PI / 2 + half;
+  g.lineStyle(width + 6, C.outline, 1);
+  g.beginPath();
+  g.arc(cx, cy, r, a0, a1);
+  g.strokePath();
+  g.lineStyle(width, C.blade, 1);
+  g.beginPath();
+  g.arc(cx, cy, r, a0, a1);
+  g.strokePath();
+  g.lineStyle(Math.max(2, width * 0.35), C.bladeCore, 1);
+  g.beginPath();
+  g.arc(cx, cy, r, a0 + 0.08, a1 - 0.08);
+  g.strokePath();
+}
+
 export function drawProjectile(g: G, weaponId: string): Size {
   switch (weaponId) {
+    case 'gacha': {
+      drawRoulette(g, 28, 32, 22);
+      return { w: 56, h: 58 };
+    }
+    case 'blade': {
+      drawBladeWave(g, 30, 46, 34, 0.9, 8);
+      return { w: 60, h: 30 };
+    }
     case 'drone': {
       // 주황 삼각형
       g.fillStyle(C.outline, 1);
@@ -308,6 +361,41 @@ export function drawIcon(g: G, iconId: string): Size {
       g.fillRect(8, 32, 14, 22);
       g.fillRect(25, 14, 14, 40);
       g.fillRect(42, 24, 14, 30);
+      return { w: S, h: S };
+    }
+    case 'blade': {
+      // 비스듬한 초승달 칼날 + 빛 줄기
+      const pts = (rOut: number, rIn: number, off: number) => {
+        const out: { x: number; y: number }[] = [];
+        const n = 16;
+        for (let k = 0; k <= n; k++) {
+          const a = -Math.PI * 0.85 + (Math.PI * 1.7 * k) / n;
+          out.push({ x: c + Math.cos(a) * rOut, y: c + Math.sin(a) * rOut });
+        }
+        for (let k = n; k >= 0; k--) {
+          const a = -Math.PI * 0.85 + (Math.PI * 1.7 * k) / n;
+          out.push({ x: c + off + Math.cos(a) * rIn, y: c + Math.sin(a) * rIn });
+        }
+        // 오른쪽 위로 기울이기
+        const rot = -0.6;
+        return out.map((p) => ({
+          x: c + (p.x - c) * Math.cos(rot) - (p.y - c) * Math.sin(rot),
+          y: c + (p.x - c) * Math.sin(rot) + (p.y - c) * Math.cos(rot),
+        }));
+      };
+      g.fillStyle(C.outline, 1);
+      g.fillPoints(pts(27, 22, 11), true);
+      g.fillStyle(C.blade, 1);
+      g.fillPoints(pts(24, 21, 10), true);
+      g.fillStyle(C.bladeCore, 1);
+      g.fillPoints(pts(21, 20, 9), true);
+      g.fillStyle(C.bladeCore, 0.9);
+      g.fillCircle(c + 16, c - 18, 3);
+      g.fillCircle(c + 22, c - 8, 2);
+      return { w: S, h: S };
+    }
+    case 'gacha': {
+      drawRoulette(g, c, c + 4, 23);
       return { w: S, h: S };
     }
     case 'laser': {

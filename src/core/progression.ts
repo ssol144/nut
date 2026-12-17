@@ -3,7 +3,7 @@
  * 순수 함수. 저장 데이터를 바꾸지 않고 새 데이터를 돌려준다.
  */
 import { REWARDS, STAGE_FORMULA } from '../config/balance';
-import { FIRST_WAVE_WEAPONS, WEAPONS, type WeaponId } from '../config/weapons';
+import { ALL_WEAPONS, WEAPONS, type WeaponId } from '../config/weapons';
 import { addQuestProgress } from './quests';
 import { stageRecord, unlockedWeapons, type SaveData } from './save';
 import { dayKey } from './time';
@@ -83,7 +83,7 @@ export function meetsUnlock(s: SaveData, w: WeaponId): boolean {
 export function applyUnlocks(s: SaveData): { save: SaveData; unlocked: WeaponId[] } {
   const unlocked: WeaponId[] = [];
   const cards = { ...s.cards };
-  for (const w of FIRST_WAVE_WEAPONS) {
+  for (const w of ALL_WEAPONS) {
     if (!cards[w]?.unlocked && meetsUnlock(s, w)) {
       cards[w] = { ...(cards[w] ?? { level: 1, shards: 0 }), unlocked: true };
       unlocked.push(w);

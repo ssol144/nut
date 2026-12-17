@@ -2,8 +2,8 @@
  * 테마의 그리기 함수로 텍스처를 한 번 만들어 둔다.
  */
 import Phaser from 'phaser';
-import { SCREEN, STAGE_FORMULA } from '../config/balance';
-import { FIRST_WAVE_WEAPONS } from '../config/weapons';
+import { MAX_WEAPONS, SCREEN, STAGE_FORMULA } from '../config/balance';
+import { ALL_WEAPONS, type WeaponId } from '../config/weapons';
 import { maxPlayableStage } from '../core/save';
 import { initAuth, isGuest } from '../online/auth';
 import { isOnlineConfigured } from '../online/firebase';
@@ -28,6 +28,8 @@ export interface SimOptions {
   endlessGrowth?: number;
   /** 레이드 레벨 (st=) */
   raidLevel?: number;
+  /** 처음부터 장착할 무기 (w=blade+gacha). 무기 시험·밸런스 측정용 */
+  weapons?: WeaponId[];
 }
 export function simFromHash(): SimOptions | null {
   const h = window.location.hash;
@@ -50,6 +52,12 @@ export function simFromHash(): SimOptions | null {
     speed: Number(kv.spd ?? 8),
     hpGrowth: kv.hp ? Number(kv.hp) : undefined,
     perIndexHp: kv.pi ? Number(kv.pi) : undefined,
+    weapons: kv.w
+      ? kv.w
+          .split('+')
+          .filter((x): x is WeaponId => (ALL_WEAPONS as readonly string[]).includes(x) && x !== 'laser')
+          .slice(0, MAX_WEAPONS - 1)
+      : undefined,
   };
 }
 
@@ -109,7 +117,7 @@ export class BootScene extends Phaser.Scene {
     make(TEX.supply, (g) => theme.drawSupply(g));
     make(TEX.warehouse, (g) => theme.drawWarehouse(g));
     make(TEX.nutPile, (g) => theme.drawNutPile(g));
-    for (const w of FIRST_WAVE_WEAPONS) {
+    for (const w of ALL_WEAPONS) {
       make(TEX.projectile(w), (g) => theme.drawProjectile(g, w));
       make(TEX.icon(w), (g) => theme.drawIcon(g, w));
     }

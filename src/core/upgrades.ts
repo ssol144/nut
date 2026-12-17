@@ -3,10 +3,12 @@
  * 테마·Phaser와 무관한 순수 로직.
  */
 import {
+  BLADE,
   CARD_CHOICES,
   CHAIN_LIGHTNING,
   DRONE,
   FROST,
+  GACHA,
   LASER,
   MAX_WEAPONS,
   MISSILE,
@@ -131,6 +133,8 @@ export interface BuildStats {
   roller: { bounces: number; interval: number };
   missile: { count: number; pierce: number; interval: number };
   pulse: { radius: number; interval: number };
+  blade: { angle: number; interval: number };
+  gacha: { interval: number };
 }
 
 export function computeStats(build: RunBuild): BuildStats {
@@ -147,6 +151,8 @@ export function computeStats(build: RunBuild): BuildStats {
     roller: { bounces: ROLLER.bounces + lv('roller.bounce'), interval: ROLLER.interval / rateMul },
     missile: { count: MISSILE.count + lv('missile.count'), pierce: MISSILE.pierce + lv('missile.pierce'), interval: MISSILE.interval / rateMul },
     pulse: { radius: PULSE.radius + lv('pulse.radius'), interval: PULSE.interval / rateMul },
+    blade: { angle: BLADE.angle + lv('blade.angle'), interval: BLADE.interval / rateMul },
+    gacha: { interval: (GACHA.interval * (1 - GACHA.intervalCutPerLevel * lv('gacha.interval'))) / rateMul },
   };
 }
 
@@ -154,8 +160,8 @@ export function computeStats(build: RunBuild): BuildStats {
 export interface CardEffect {
   from: number;
   to: number;
-  /** count: 개수, percent: %, 그대로 표시 */
-  unit: 'count' | 'percent';
+  /** count: 개수, percent: %, seconds: 초 (소수 첫째 자리). 그대로 표시 */
+  unit: 'count' | 'percent' | 'seconds';
   level: number;
   max: number;
 }
@@ -184,6 +190,12 @@ export function cardEffect(build: RunBuild, card: CardId): CardEffect | null {
       return { from: before.missile.pierce, to: after.missile.pierce, unit: 'count', level, max };
     case 'pulse.radius':
       return { from: before.pulse.radius, to: after.pulse.radius, unit: 'count', level, max };
+    case 'blade.angle':
+      return { from: before.blade.angle, to: after.blade.angle, unit: 'count', level, max };
+    case 'gacha.interval': {
+      const sec = (x: number) => Math.round(x * 10) / 10;
+      return { from: sec(before.gacha.interval), to: sec(after.gacha.interval), unit: 'seconds', level, max };
+    }
     case 'common.attack':
       return { from: pct(before.damageMul - 1), to: pct(after.damageMul - 1), unit: 'percent', level, max };
     case 'common.rate':

@@ -113,10 +113,20 @@ export class Chain {
     return this.segments.find((s) => s.alive);
   }
 
+  /** 랜덤 보급 "열차 정지"가 남은 시간 (초). 냉각 감속과 따로 센다 */
+  freezeLeft = 0;
+
+  /** 행렬 전체를 duration초 동안 멈춤 (이미 멈춰 있으면 긴 쪽) */
+  freeze(duration: number): void {
+    this.freezeLeft = Math.max(this.freezeLeft, duration);
+  }
+
   /** 현재 속도 speed(px/초, 돌진 배수 포함)로 dt초만큼 전진 */
   update(dt: number, speed: number): void {
     // 얼어붙은 마디가 하나라도 있으면 행렬 전체가 그중 가장 센 감속만큼 느려진다 (끊어지지 않게)
-    const v0 = speed * (1 - this.currentSlow());
+    const frozen = this.freezeLeft > 0;
+    if (frozen) this.freezeLeft = Math.max(0, this.freezeLeft - dt);
+    const v0 = frozen ? 0 : speed * (1 - this.currentSlow());
     let prev: Segment | undefined;
     for (const s of this.segments) {
       if (!s.alive) continue;

@@ -4,7 +4,11 @@
  */
 /** 지금 게임에 있는 무기 (6장 1차 무기 + 2.6단계에서 더한 충격파·유도 미사일. 레일건은 5단계 뒤 유도 미사일 관통으로 합침) */
 export const FIRST_WAVE_WEAPONS = ['laser', 'drone', 'missile', 'pulse', 'chain', 'frost', 'roller'] as const;
-export type WeaponId = (typeof FIRST_WAVE_WEAPONS)[number];
+/** 7단계에서 더한 2차 무기 (6장). 7-1: 블레이드·랜덤 보급 */
+export const SECOND_WAVE_WEAPONS = ['blade', 'gacha'] as const;
+/** 게임에 있는 모든 무기 (카드 화면 순서) */
+export const ALL_WEAPONS = [...FIRST_WAVE_WEAPONS, ...SECOND_WAVE_WEAPONS] as const;
+export type WeaponId = (typeof ALL_WEAPONS)[number];
 
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 
@@ -31,4 +35,6 @@ export const WEAPONS: Record<WeaponId, WeaponDef> = {
   chain: { id: 'chain', rarity: 'rare', always: false, unlock: { kind: 'world', world: 1 } },
   frost: { id: 'frost', rarity: 'epic', always: false, unlock: { kind: 'world', world: 2 } },
   roller: { id: 'roller', rarity: 'epic', always: false, unlock: { kind: 'world', world: 3 } },
+  blade: { id: 'blade', rarity: 'epic', always: false, unlock: { kind: 'world', world: 4 } },
+  gacha: { id: 'gacha', rarity: 'epic', always: false, unlock: { kind: 'world', world: 5 } },
 };

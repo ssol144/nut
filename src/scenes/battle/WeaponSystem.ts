@@ -3,7 +3,9 @@
  * 수치는 balance.ts, 강화 반영 수치는 core/upgrades.computeStats에서 온다.
  */
 import Phaser from 'phaser';
-import { CHAIN_LIGHTNING, DRONE, FROST, LASER, MISSILE, PULSE, ROLLER, SCREEN } from '../../config/balance';
+import { BLADE, CHAIN_LIGHTNING, DRONE, FROST, GACHA, LASER, MISSILE, PULSE, ROLLER, SCREEN } from '../../config/balance';
+import { pickGachaEffect } from '../../core/combat';
+import { FONT } from '../ui';
 import { circlesOverlap, findNearest } from '../../core/combat';
 import { theme, TEX } from '../../themes';
 import type { WeaponId } from '../../config/weapons';
@@ -72,6 +74,16 @@ interface Pulse {
   hit: Set<number>;
 }
 
+/** 플라즈마 블레이드 칼날 물결: 조준 방향 부채꼴 안에서 퍼짐 */
+interface BladeWave {
+  x: number;
+  y: number;
+  dir: number;
+  half: number;
+  r: number;
+  hit: Set<number>;
+}
+
 interface Fx {
   kind: 'bolt' | 'ring' | 'blast';
   x1: number;
@@ -89,6 +101,7 @@ export class WeaponSystem {
   private rollers: ShotPool;
   private missiles: ShotPool;
   private pulses: Pulse[] = [];
+  private blades: BladeWave[] = [];
   private drones: Phaser.GameObjects.Image[] = [];
   private droneCooldown: Map<number, number>[] = [];
   private droneAngle = 0;
@@ -102,11 +115,13 @@ export class WeaponSystem {
   private rollerAcc = 0;
   private missileAcc = 0;
   private pulseAcc = 0;
+  private bladeAcc = 0;
+  private gachaAcc = 0;
 
   private circle = { x: 0, y: 0, r: 0 };
 
   constructor(
-    scene: Phaser.Scene,
+    private readonly scene: Phaser.Scene,
     private readonly host: WeaponHost,
     private readonly robot: RobotRef,
   ) {
@@ -143,6 +158,7 @@ export class WeaponSystem {
   clear(): void {
     for (const p of [this.lasers, this.bolts, this.frosts, this.rollers, this.missiles]) p.killAll();
     this.pulses.length = 0;
+    this.blades.length = 0;
     for (const d of this.drones) d.setVisible(false);
     this.fx.length = 0;
     this.fxG.clear();
@@ -157,11 +173,15 @@ export class WeaponSystem {
     if (this.host.has('roller')) this.fireRoller(dt);
     if (this.host.has('missile')) this.fireMissiles(dt);
     if (this.host.has('pulse')) this.firePulse(dt);
+    if (this.host.has('blade')) this.fireBlade(dt);
+    // 랜덤 보급은 1번 로봇만 (효과가 로봇 수만큼 겹치지 않게)
+    if (this.host.has('gacha') && this.robot.index === 0) this.fireGacha(dt);
     this.moveBolts(dt);
     this.moveFrosts(dt);
     this.moveRollers(dt);
     this.moveMissiles(dt);
     this.updatePulses(dt);
+    this.updateBlades(dt);
   }
 
   /** 실제 시간 기준 연출 (번개 선, 냉각 고리) */
@@ -195,6 +215,18 @@ export class WeaponSystem {
       g.strokeCircle(p.x, p.y, p.r);
       g.lineStyle(3, theme.palette.hex.pulse, 0.5 + 0.5 * a);
       g.strokeCircle(p.x, p.y, p.r);
+    }
+    // 블레이드 칼날 물결
+    for (const b of this.blades) {
+      const a = 1 - b.r / BLADE.range;
+      g.lineStyle(BLADE.thickness, theme.palette.hex.blade, 0.25 + 0.35 * a);
+      g.beginPath();
+      g.arc(b.x, b.y, b.r, b.dir - b.half, b.dir + b.half);
+      g.strokePath();
+      g.lineStyle(5, theme.palette.hex.hitFlash, 0.4 + 0.6 * a);
+      g.beginPath();
+      g.arc(b.x, b.y, b.r, b.dir - b.half * 0.92, b.dir + b.half * 0.92);
+      g.strokePath();
     }
   }
 
@@ -538,9 +570,112 @@ export class WeaponSystem {
       if (p.r >= p.max) this.pulses.splice(i, 1);
     }
   }
+  // ───────────────────────── 플라즈마 블레이드 ─────────────────────────
+
+  private fireBlade(dt: number): void {
+    const st = this.host.stats.blade;
+    this.bladeAcc += dt;
+    if (this.bladeAcc < st.interval) return;
+    this.bladeAcc -= st.interval;
+    const p = this.robot.pos();
+    const dir = this.host.aimAngle(p.x, p.y);
+    this.blades.push({ x: p.x, y: p.y, dir, half: (st.angle * Math.PI) / 360, r: 0, hit: new Set() });
+  }
+
+  private updateBlades(dt: number): void {
+    for (let i = this.blades.length - 1; i >= 0; i--) {
+      const b = this.blades[i];
+      b.r += BLADE.speed * dt;
+      for (const t of this.host.targets) {
+        if (!t.view.seg.alive || b.hit.has(t.view.seg.index)) continue;
+        const d = Math.hypot(t.x - b.x, t.y - b.y);
+        if (Math.abs(d - b.r) > BLADE.thickness / 2 + t.r) continue;
+        let diff = Math.atan2(t.y - b.y, t.x - b.x) - b.dir;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        // 칸 반지름만큼 각도 여유 (부채꼴 끝에 걸친 칸도 맞게)
+        if (Math.abs(diff) > b.half + Math.atan2(t.r, Math.max(1, d))) continue;
+        b.hit.add(t.view.seg.index);
+        this.hit(t, BLADE.damage, 'blade');
+      }
+      if (b.r >= BLADE.range) this.blades.splice(i, 1);
+    }
+  }
+
+  // ───────────────────────── 랜덤 보급 ─────────────────────────
+
+  private fireGacha(dt: number): void {
+    this.gachaAcc += dt;
+    const interval = this.host.stats.gacha.interval;
+    if (this.gachaAcc < interval) return;
+    this.gachaAcc -= interval;
+    const effect = pickGachaEffect(Math.random());
+    const p = this.robot.pos();
+    this.host.sfx('levelup');
+    this.showGachaLabel(p.x, p.y, effect);
+    switch (effect) {
+      case 0: {
+        // 번개 폭풍: 화면 안 살아있는 칸 중 무작위 n개
+        const alive = this.host.targets.filter((t) => t.view.seg.alive);
+        for (let k = 0; k < GACHA.boltCount && alive.length > 0; k++) {
+          const t = alive.splice(Math.floor(Math.random() * alive.length), 1)[0];
+          this.fx.push({ kind: 'bolt', x1: p.x, y1: p.y - 40, x2: t.x, y2: t.y, life: 0.3, total: 0.3 });
+          this.hit(t, GACHA.boltDamage, 'gacha');
+        }
+        break;
+      }
+      case 1:
+        this.host.freezeAll(GACHA.freezeTime);
+        break;
+      case 2:
+        this.host.boostDamage(GACHA.boostMul, GACHA.boostTime);
+        break;
+      default: {
+        // 미사일 폭격: 사방으로 퍼진 뒤 가까운 칸을 쫓아감 (유도 미사일 관통 수 그대로)
+        const pierce = this.host.stats.missile.pierce;
+        for (let k = 0; k < GACHA.missileCount; k++) {
+          const a = -Math.PI / 2 + (k / (GACHA.missileCount - 1) - 0.5) * Math.PI * 1.2;
+          const s = this.missiles.spawn(p.x, p.y, Math.cos(a) * MISSILE.speed, Math.sin(a) * MISSILE.speed, MISSILE.lifetime, true);
+          if (s) s.pierce = pierce;
+        }
+      }
+    }
+  }
+
+  /** 로봇 위에 룰렛 + 효과 이름이 잠깐 떠오름 */
+  private showGachaLabel(x: number, y: number, effect: number): void {
+    const P = theme.palette;
+    const icon = this.scene.add.image(x, y - 80, TEX.projectile('gacha')).setDepth(460);
+    const label = this.scene.add
+      .text(x, y - 128, theme.text.gachaEffects[effect] ?? '', {
+        fontFamily: FONT,
+        fontSize: '30px',
+        fontStyle: '900',
+        color: P.css.gold,
+        stroke: P.css.numberStroke,
+        strokeThickness: 6,
+      })
+      .setOrigin(0.5)
+      .setDepth(461);
+    label.x = Phaser.Math.Clamp(x, label.width / 2 + 10, W - label.width / 2 - 10);
+    this.scene.tweens.add({ targets: icon, angle: 360 * 2, duration: 450, ease: 'Cubic.easeOut' });
+    this.scene.tweens.add({
+      targets: [icon, label],
+      y: '-=36',
+      alpha: 0,
+      delay: GACHA.labelTime * 600,
+      duration: GACHA.labelTime * 400,
+      onComplete: () => {
+        icon.destroy();
+        label.destroy();
+      },
+    });
+  }
 }
 
 /** 지그재그 번개 선 */
+
+
 function drawBolt(g: Phaser.GameObjects.Graphics, x1: number, y1: number, x2: number, y2: number, alpha: number): void {
   const steps = 6;
   const dx = x2 - x1;
