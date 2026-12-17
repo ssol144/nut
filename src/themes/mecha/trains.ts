@@ -252,11 +252,125 @@ export function drawCar(g: G, lookIn: StageLook, kindIndex: number): Size {
 
 /** 보급 상자 칸: 주황색 + 흰 화살표 (모든 월드 같음) */
 export function drawSupplyCar(g: G): Size {
+  const style = typeof location !== 'undefined' ? Number(/supply=(\d)/.exec(location.hash)?.[1] ?? 0) : 0;
+  if (style === 1) return drawSupplyCards(g);
+  if (style === 2) return drawSupplyGift(g);
+  if (style === 3) return drawSupplyStar(g);
   const cy = CAR_H / 2;
   coupler(g, 0, cy);
   coupler(g, CAR_W - 8, cy);
   wheels(g, [18, CAR_W - 18], 4, CAR_H - 4);
   box(g, 9, 10, CAR_W - 18, CAR_H - 20, 6, C.supply);
+  g.fillStyle(C.supplyLight, 0.7);
+  g.fillRoundedRect(12, 12, CAR_W - 24, 7, 3);
+  g.fillStyle(0xffffff, 0.95);
+  g.fillTriangle(48, cy, 36, cy - 10, 36, cy + 10);
+  g.fillRect(18, cy - 4, 19, 8);
+  return { w: CAR_W, h: CAR_H };
+}
+
+/** 회전한 사각형 (중심, 크기, 각도) */
+function rotRect(g: G, cx: number, cy: number, w: number, h: number, a: number, color: number, alpha = 1): void {
+  const c = Math.cos(a);
+  const sn = Math.sin(a);
+  const pts = [
+    [-w / 2, -h / 2],
+    [w / 2, -h / 2],
+    [w / 2, h / 2],
+    [-w / 2, h / 2],
+  ].map(([x, y]) => ({ x: cx + x * c - y * sn, y: cy + x * sn + y * c }));
+  g.fillStyle(color, alpha);
+  g.fillPoints(pts, true);
+}
+
+function star(g: G, cx: number, cy: number, r: number, color: number, points = 5, inner = 0.45): void {
+  const pts: { x: number; y: number }[] = [];
+  for (let i = 0; i < points * 2; i++) {
+    const rr = i % 2 === 0 ? r : r * inner;
+    const a = -Math.PI / 2 + (Math.PI * i) / points;
+    pts.push({ x: cx + Math.cos(a) * rr, y: cy + Math.sin(a) * rr });
+  }
+  g.fillStyle(color, 1);
+  g.fillPoints(pts, true);
+}
+
+function supplyBase(g: G): void {
+  const cy = CAR_H / 2;
+  coupler(g, 0, cy);
+  coupler(g, CAR_W - 8, cy);
+  wheels(g, [18, CAR_W - 18], 4, CAR_H - 4);
+  box(g, 9, 10, CAR_W - 18, CAR_H - 20, 6, C.supply);
+}
+
+/** 시안 1: 열차 칸 자체가 카드 3장 묶음 (등급 색 테두리, 흰 앞면) */
+function drawSupplyCards(g: G): Size {
+  const cy = CAR_H / 2;
+  coupler(g, 0, cy);
+  coupler(g, CAR_W - 8, cy);
+  wheels(g, [18, CAR_W - 18], 4, CAR_H - 4);
+  const cx = CAR_W / 2;
+  const cards: [number, number, number][] = [
+    [-9, -0.28, C.rarityCommon],
+    [9, 0.28, C.rarityRare],
+    [0, 0, C.rarityLegendary],
+  ];
+  for (const [dx, a, col] of cards) {
+    rotRect(g, cx + dx, cy, 34, 44, a, C.outline);
+    rotRect(g, cx + dx, cy, 29, 39, a, col);
+    rotRect(g, cx + dx, cy, 21, 31, a, 0xffffff);
+  }
+  star(g, cx, cy - 13, 5, 0xffd23f);
+  star(g, cx, cy + 13, 5, 0xffd23f);
+  return { w: CAR_W, h: CAR_H };
+}
+
+/** 시안 2: 리본·매듭 달린 선물 상자 + 반짝이 */
+function drawSupplyGift(g: G): Size {
+  supplyBase(g);
+  const cx = CAR_W / 2;
+  const cy = CAR_H / 2;
+  g.fillStyle(0xffffff, 1);
+  g.fillRect(cx - 4, 10, 8, CAR_H - 20);
+  g.fillRect(9, cy - 4, CAR_W - 18, 8);
+  g.fillStyle(0xffd23f, 1);
+  g.fillCircle(cx - 7, cy - 6, 6);
+  g.fillCircle(cx + 7, cy - 6, 6);
+  g.fillCircle(cx - 7, cy + 6, 6);
+  g.fillCircle(cx + 7, cy + 6, 6);
+  g.fillStyle(C.supply, 1);
+  g.fillCircle(cx - 7, cy - 6, 2.5);
+  g.fillCircle(cx + 7, cy - 6, 2.5);
+  g.fillCircle(cx - 7, cy + 6, 2.5);
+  g.fillCircle(cx + 7, cy + 6, 2.5);
+  g.fillStyle(C.outline, 1);
+  g.fillCircle(cx, cy, 5.5);
+  g.fillStyle(0xffe680, 1);
+  g.fillCircle(cx, cy, 4);
+  star(g, 15, 15, 4, 0xffffff, 4, 0.3);
+  star(g, CAR_W - 15, CAR_H - 15, 4, 0xffffff, 4, 0.3);
+  return { w: CAR_W, h: CAR_H };
+}
+
+/** 시안 3용: 보급 상자 위에 떠 있는 카드 표시 (똑바로 선 카드 2장 + 금별) */
+export function drawSupplyBadge(g: G): Size {
+  const cards: [number, number, number][] = [
+    [17, -0.3, C.rarityCommon],
+    [27, 0.3, C.rarityRare],
+  ];
+  for (const [x, a, col] of cards) {
+    rotRect(g, x, 24, 24, 32, a, C.outline);
+    rotRect(g, x, 24, 20, 28, a, col);
+    rotRect(g, x, 24, 14, 21, a, 0xffffff);
+  }
+  star(g, 22, 25, 8, C.outline);
+  star(g, 22, 25, 6, 0xffd23f);
+  return { w: 44, h: 46 };
+}
+
+/** 시안 3: 지금 주황 상자 그대로 (위에 떠 있는 카드 표시는 전투 화면에서 그림) */
+function drawSupplyStar(g: G): Size {
+  supplyBase(g);
+  const cy = CAR_H / 2;
   g.fillStyle(C.supplyLight, 0.7);
   g.fillRoundedRect(12, 12, CAR_W - 24, 7, 3);
   g.fillStyle(0xffffff, 0.95);

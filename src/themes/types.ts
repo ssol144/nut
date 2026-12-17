@@ -59,6 +59,8 @@ export interface Palette {
     shadow: number;
     /** 칸을 부술 때 빛·충격파 색 */
     breakGlow: number;
+    supplyGlow: number;
+    supplyCards: readonly number[];
     /** 무기별 타격 불꽃 색 (없으면 hitFlash) */
     impact: Record<string, number>;
   };

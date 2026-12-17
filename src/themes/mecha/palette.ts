@@ -97,6 +97,9 @@ export const palette: Palette = {
     },
     shadow: 0x05070d,
     breakGlow: 0xffc66b,
+    /** 보급 상자 금빛, 부술 때 튀어나오는 카드 3장 테두리 색 */
+    supplyGlow: 0xffd23f,
+    supplyCards: [COLORS.rarityCommon, COLORS.rarityRare, COLORS.rarityLegendary],
     impact: {
       laser: COLORS.laser,
       drone: COLORS.drone,

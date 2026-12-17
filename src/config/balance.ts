@@ -430,6 +430,28 @@ export const MAX_WEAPONS = 4;
 /** 카드 선택지 수 */
 export const CARD_CHOICES = 3;
 
+/** 보급 상자 표시 (8-2 뒤 사용자 요청: 부수면 카드가 나오는지 확실히 알게) */
+export const SUPPLY_FX = {
+  /** 보급 상자 칸 그림 크기 배수 (충돌 반지름은 그대로) */
+  carScale: 1.18,
+  /** 떠 있는 카드 표시: 칸 중심 위 거리, 위아래로 흔들리는 폭 */
+  badgeY: 44,
+  badgeBob: 6,
+  /** 금빛 크기 (빛 그림 64px 기준 배수), 숨 쉬는 폭, 주기 */
+  auraScale: 1.5,
+  auraPulse: 0.25,
+  auraAlpha: 0.85,
+  pulseMs: 900,
+  /** 부술 때 */
+  burstGlowScale: 2.2,
+  burstRingScale: 2.4,
+  cardW: 34,
+  cardH: 46,
+  cardSpread: 0.6,
+  cardFly: 110,
+  cardMs: 380,
+} as const;
+
 /** 판 안 경험치 (5-4장). 레벨 n → n+1 필요량 = base + perLevel × (n − 1) */
 export const XP = {
   base: 4,
