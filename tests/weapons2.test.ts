@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { BLADE, GACHA } from '../src/config/balance';
+import { BLACKHOLE, BLADE, GACHA, ORBITAL } from '../src/config/balance';
 import { ALL_WEAPONS, WEAPONS } from '../src/config/weapons';
 import { Chain } from '../src/core/chain';
-import { pickGachaEffect } from '../src/core/combat';
+import { densestPoint, pickGachaEffect } from '../src/core/combat';
+import { applyEndlessResult } from '../src/core/endless';
 import { applyUnlocks } from '../src/core/progression';
 import { createDefaultSave, parseSave, unlockedWeapons } from '../src/core/save';
 import { applyCard, cardEffect, cardPool, computeStats, newBuild, type CardId } from '../src/core/upgrades';
@@ -78,5 +79,55 @@ describe('2차 무기 (7-1)', () => {
     expect(front.d).toBe(d0);
     chain.update(1, 100);
     expect(front.d).toBeGreaterThan(d0);
+  });
+});
+
+describe('2차 무기 (7-2)', () => {
+  it('궤도 폭격은 50스테이지 클리어, 블랙홀은 무한 모드 점수 기준으로 열린다', () => {
+    expect(WEAPONS.orbital).toMatchObject({ rarity: 'legendary', unlock: { kind: 'stage', stage: 50 } });
+    expect(WEAPONS.blackhole).toMatchObject({ rarity: 'legendary', unlock: { kind: 'endless' } });
+    const at50 = applyUnlocks({ ...createDefaultSave(), clearedStage: 50 }).save;
+    expect(unlockedWeapons(at50)).toContain('orbital');
+    expect(unlockedWeapons(at50)).not.toContain('blackhole');
+    const need = Math.max(1, BLACKHOLE.unlockScore);
+    const low = applyUnlocks({ ...at50, endless: { ...at50.endless, bestScore: need - 1 } }).save;
+    expect(unlockedWeapons(low)).not.toContain('blackhole');
+    const ok = applyUnlocks({ ...at50, endless: { ...at50.endless, bestScore: need } }).save;
+    expect(unlockedWeapons(ok)).toContain('blackhole');
+  });
+
+  it('무한 모드 결과에서 기준을 넘으면 블랙홀이 열리고 결과에 표시된다', () => {
+    const at50 = applyUnlocks({ ...createDefaultSave(), clearedStage: 50 }).save;
+    const r = applyEndlessResult(at50, { score: Math.max(1, BLACKHOLE.unlockScore), destroyed: 10 }, Date.UTC(2026, 11, 17));
+    expect(r.rewards.unlocked).toEqual(['blackhole']);
+    expect(r.save.cards.blackhole.unlocked).toBe(true);
+    const again = applyEndlessResult(r.save, { score: 1, destroyed: 1 }, Date.UTC(2026, 11, 17));
+    expect(again.rewards.unlocked).toEqual([]);
+  });
+
+  it('궤도 폭격 주기 12초 → 강화마다 −1.5초, 블랙홀 유지 2.5초 → +0.5초', () => {
+    let b = applyCard(applyCard(newBuild(), 'new:orbital'), 'new:blackhole');
+    expect(computeStats(b).orbital.interval).toBeCloseTo(ORBITAL.interval);
+    expect(cardEffect(b, 'orbital.interval')).toMatchObject({ from: 12, to: 10.5 });
+    expect(cardEffect(b, 'blackhole.duration')).toMatchObject({ from: 2.5, to: 3 });
+    for (let i = 0; i < 5; i++) b = applyCard(applyCard(b, 'orbital.interval' as CardId), 'blackhole.duration' as CardId);
+    expect(computeStats(b).orbital.interval).toBeCloseTo(7.5);
+    expect(computeStats(b).blackhole.duration).toBeCloseTo(4);
+  });
+
+  it('블랙홀은 칸이 가장 많이 모인 칸 위치에 생긴다', () => {
+    const ts = [
+      { x: 0, y: 0, r: 10 },
+      { x: 500, y: 500, r: 10 },
+      { x: 540, y: 500, r: 10 },
+      { x: 520, y: 540, r: 10 },
+    ];
+    const p = densestPoint(ts, 120);
+    expect(p.x).toBeGreaterThanOrEqual(500);
+    expect(densestPoint([], 120)).toEqual({ x: 0, y: 0 });
+  });
+
+  it('카드 화면 무기는 11종', () => {
+    expect(ALL_WEAPONS).toHaveLength(11);
   });
 });

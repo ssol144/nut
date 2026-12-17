@@ -2,7 +2,7 @@
  * 판 밖 성장 (9장): 판 결과 반영, 상자, 조각, 무기 해금.
  * 순수 함수. 저장 데이터를 바꾸지 않고 새 데이터를 돌려준다.
  */
-import { REWARDS, STAGE_FORMULA } from '../config/balance';
+import { BLACKHOLE, REWARDS, STAGE_FORMULA } from '../config/balance';
 import { ALL_WEAPONS, WEAPONS, type WeaponId } from '../config/weapons';
 import { addQuestProgress } from './quests';
 import { stageRecord, unlockedWeapons, type SaveData } from './save';
@@ -75,7 +75,7 @@ export function meetsUnlock(s: SaveData, w: WeaponId): boolean {
     case 'stage':
       return s.clearedStage >= u.stage;
     case 'endless':
-      return s.endless.bestScore > 0;
+      return s.endless.bestScore > 0 && s.endless.bestScore >= BLACKHOLE.unlockScore;
   }
 }
 

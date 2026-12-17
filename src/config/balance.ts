@@ -294,6 +294,33 @@ export const GACHA = {
   labelTime: 1.1,
 } as const;
 
+/** 궤도 폭격 (7-2): 주기적으로 화면 안 모든 칸에 피해. 1번 로봇만 가짐 (화면 전체 효과가 로봇 수만큼 겹치지 않게) */
+export const ORBITAL = {
+  interval: 12,
+  /** 강화 1단계마다 주기 감소 (초) */
+  intervalCutPerLevel: 1.5,
+  damage: 8,
+  /** 머리·보스는 이 비율만 */
+  headMul: 0.5,
+  /** 조준 표시 후 폭발까지 (초) */
+  warnTime: 0.6,
+} as const;
+
+/** 블랙홀 탄 (7-2): 칸이 가장 많이 모인 곳에 생겨 안의 칸을 붙잡고(감속) 계속 피해 */
+export const BLACKHOLE = {
+  interval: 5,
+  /** 유지 시간 (초). 강화 1단계마다 +durationPerLevel */
+  duration: 2.5,
+  radius: 120,
+  /** 초당 피해 (tick초마다 나눠서). 7-2 측정: 4는 영웅 무기보다 약해서 10 */
+  dps: 10,
+  tick: 0.5,
+  /** 안에 든 칸의 감속 (붙잡힘). 행렬 전체 속도가 이만큼 느려짐 */
+  slow: 0.5,
+  /** 무한 모드 최고 점수가 이 이상이면 해금. 7-2 측정: 카드 Lv16이면 약 6~7분 버틸 때 (Lv16 한 판 끝 약 540만점) */
+  unlockScore: 1_000_000,
+} as const;
+
 /** 중앙형 조준 조작 (5-7장) */
 export const AIM = {
   /** 손가락이 로봇에서 이보다 가까우면 방향을 바꾸지 않음 (흔들림 방지, px) */
@@ -323,6 +350,8 @@ export const UPGRADES = {
   'pulse.radius': { perLevel: 40, max: 4 },
   'blade.angle': { perLevel: 30, max: 3 },
   'gacha.interval': { perLevel: 1, max: 3 },
+  'orbital.interval': { perLevel: 1, max: 3 },
+  'blackhole.duration': { perLevel: 0.5, max: 3 },
   'common.attack': { perLevel: 0.2, max: 5 },
   'common.rate': { perLevel: 0.15, max: 5 },
   'common.crit': { perLevel: 0.1, max: 5 },

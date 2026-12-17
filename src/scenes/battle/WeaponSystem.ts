@@ -3,7 +3,8 @@
  * 수치는 balance.ts, 강화 반영 수치는 core/upgrades.computeStats에서 온다.
  */
 import Phaser from 'phaser';
-import { BLADE, CHAIN_LIGHTNING, DRONE, FROST, GACHA, LASER, MISSILE, PULSE, ROLLER, SCREEN } from '../../config/balance';
+import { BLACKHOLE, BLADE, CHAIN_LIGHTNING, DRONE, FROST, GACHA, LASER, MISSILE, ORBITAL, PULSE, ROLLER, SCREEN } from '../../config/balance';
+import { densestPoint } from '../../core/combat';
 import { pickGachaEffect } from '../../core/combat';
 import { FONT } from '../ui';
 import { circlesOverlap, findNearest } from '../../core/combat';
@@ -84,6 +85,21 @@ interface BladeWave {
   hit: Set<number>;
 }
 
+/** 블랙홀: 생긴 자리에 머물며 안의 칸을 붙잡고 tick마다 피해 */
+interface Hole {
+  x: number;
+  y: number;
+  left: number;
+  total: number;
+  tickAcc: number;
+}
+
+/** 궤도 폭격 예고 (조준 표시 후 폭발) */
+interface Strike {
+  left: number;
+  marks: { x: number; y: number }[];
+}
+
 interface Fx {
   kind: 'bolt' | 'ring' | 'blast';
   x1: number;
@@ -102,6 +118,8 @@ export class WeaponSystem {
   private missiles: ShotPool;
   private pulses: Pulse[] = [];
   private blades: BladeWave[] = [];
+  private holes: Hole[] = [];
+  private strikes: Strike[] = [];
   private drones: Phaser.GameObjects.Image[] = [];
   private droneCooldown: Map<number, number>[] = [];
   private droneAngle = 0;
@@ -117,6 +135,8 @@ export class WeaponSystem {
   private pulseAcc = 0;
   private bladeAcc = 0;
   private gachaAcc = 0;
+  private orbitalAcc = 0;
+  private holeAcc = 0;
 
   private circle = { x: 0, y: 0, r: 0 };
 
@@ -159,6 +179,8 @@ export class WeaponSystem {
     for (const p of [this.lasers, this.bolts, this.frosts, this.rollers, this.missiles]) p.killAll();
     this.pulses.length = 0;
     this.blades.length = 0;
+    this.holes.length = 0;
+    this.strikes.length = 0;
     for (const d of this.drones) d.setVisible(false);
     this.fx.length = 0;
     this.fxG.clear();
@@ -176,12 +198,17 @@ export class WeaponSystem {
     if (this.host.has('blade')) this.fireBlade(dt);
     // 랜덤 보급은 1번 로봇만 (효과가 로봇 수만큼 겹치지 않게)
     if (this.host.has('gacha') && this.robot.index === 0) this.fireGacha(dt);
+    // 궤도 폭격도 화면 전체 효과라 1번 로봇만
+    if (this.host.has('orbital') && this.robot.index === 0) this.fireOrbital(dt);
+    if (this.host.has('blackhole')) this.fireHole(dt);
     this.moveBolts(dt);
     this.moveFrosts(dt);
     this.moveRollers(dt);
     this.moveMissiles(dt);
     this.updatePulses(dt);
     this.updateBlades(dt);
+    this.updateStrikes(dt);
+    this.updateHoles(dt);
   }
 
   /** 실제 시간 기준 연출 (번개 선, 냉각 고리) */
@@ -227,6 +254,38 @@ export class WeaponSystem {
       g.beginPath();
       g.arc(b.x, b.y, b.r, b.dir - b.half * 0.92, b.dir + b.half * 0.92);
       g.strokePath();
+    }
+    // 블랙홀: 검은 원 + 보라 소용돌이 고리
+    const P = theme.palette.hex;
+    for (const h of this.holes) {
+      const grow = Math.min(1, (h.total - h.left) / 0.25) * Math.min(1, h.left / 0.25);
+      const r = BLACKHOLE.radius * (0.3 + 0.7 * grow);
+      g.fillStyle(P.holeGlow, 0.18 * grow);
+      g.fillCircle(h.x, h.y, r);
+      const spin = (h.total - h.left) * 5;
+      for (let k = 0; k < 3; k++) {
+        g.lineStyle(4, P.holeGlow, 0.7 * grow);
+        g.beginPath();
+        g.arc(h.x, h.y, r * (0.45 + k * 0.2), spin + k * 2.1, spin + k * 2.1 + 2.2);
+        g.strokePath();
+      }
+      g.fillStyle(P.hole, 1);
+      g.fillCircle(h.x, h.y, r * 0.3);
+      g.lineStyle(3, P.holeGlow, grow);
+      g.strokeCircle(h.x, h.y, r * 0.3);
+    }
+    // 궤도 폭격 조준 표시: 빨간 십자 원이 좁혀짐
+    for (const st of this.strikes) {
+      const a = st.left / ORBITAL.warnTime;
+      g.lineStyle(3, P.warning, 0.9);
+      for (const m of st.marks) {
+        const r = 14 + 26 * a;
+        g.strokeCircle(m.x, m.y, r);
+        g.lineBetween(m.x - r - 6, m.y, m.x - r + 6, m.y);
+        g.lineBetween(m.x + r - 6, m.y, m.x + r + 6, m.y);
+        g.lineBetween(m.x, m.y - r - 6, m.x, m.y - r + 6);
+        g.lineBetween(m.x, m.y + r - 6, m.x, m.y + r + 6);
+      }
     }
   }
 
@@ -599,6 +658,72 @@ export class WeaponSystem {
         this.hit(t, BLADE.damage, 'blade');
       }
       if (b.r >= BLADE.range) this.blades.splice(i, 1);
+    }
+  }
+
+  // ───────────────────────── 궤도 폭격 ─────────────────────────
+
+  private fireOrbital(dt: number): void {
+    this.orbitalAcc += dt;
+    const interval = this.host.stats.orbital.interval;
+    if (this.orbitalAcc < interval) return;
+    this.orbitalAcc -= interval;
+    // 예고: 화면 안 칸마다 조준 표시 (너무 많으면 앞쪽 12칸만 그림)
+    const marks = this.host.targets.filter((t) => t.view.seg.alive).slice(0, 12).map((t) => ({ x: t.x, y: t.y }));
+    this.strikes.push({ left: ORBITAL.warnTime, marks });
+    this.host.sfx('boss');
+  }
+
+  private updateStrikes(dt: number): void {
+    for (let i = this.strikes.length - 1; i >= 0; i--) {
+      const st = this.strikes[i];
+      st.left -= dt;
+      if (st.left > 0) continue;
+      this.strikes.splice(i, 1);
+      // 폭발 순간 화면 안에 살아있는 모든 칸 (예고 뒤 들어온 칸 포함)
+      for (const t of [...this.host.targets]) {
+        if (!t.view.seg.alive) continue;
+        const type = t.view.seg.type;
+        const mul = type === 'head' || type === 'boss' ? ORBITAL.headMul : 1;
+        this.fx.push({ kind: 'blast', x1: t.x, y1: t.y, x2: 46, y2: 0, life: 0.35, total: 0.35 });
+        this.hit(t, ORBITAL.damage * mul, 'orbital');
+      }
+      this.host.flash();
+    }
+  }
+
+  // ───────────────────────── 블랙홀 탄 ─────────────────────────
+
+  private fireHole(dt: number): void {
+    this.holeAcc += dt;
+    const st = this.host.stats.blackhole;
+    if (this.holeAcc < st.interval) return;
+    const alive = this.host.targets.filter((t) => t.view.seg.alive);
+    if (alive.length === 0) {
+      // 화면에 칸이 없으면 기다렸다가 나오면 바로 쏨
+      this.holeAcc = st.interval;
+      return;
+    }
+    this.holeAcc -= st.interval;
+    const p = densestPoint(alive, BLACKHOLE.radius);
+    this.holes.push({ x: p.x, y: p.y, left: st.duration, total: st.duration, tickAcc: 0 });
+  }
+
+  private updateHoles(dt: number): void {
+    for (let i = this.holes.length - 1; i >= 0; i--) {
+      const h = this.holes[i];
+      h.left -= dt;
+      h.tickAcc += dt;
+      const tick = h.tickAcc >= BLACKHOLE.tick;
+      if (tick) h.tickAcc -= BLACKHOLE.tick;
+      for (const t of this.host.targets) {
+        if (!t.view.seg.alive) continue;
+        if ((t.x - h.x) ** 2 + (t.y - h.y) ** 2 > (BLACKHOLE.radius + t.r) ** 2) continue;
+        // 붙잡힘: 짧은 감속을 계속 걸어 블랙홀이 있는 동안만 느려짐
+        this.host.slowAround(t.x, t.y, 1, BLACKHOLE.slow, 0.15);
+        if (tick) this.hit(t, BLACKHOLE.dps * BLACKHOLE.tick, 'blackhole');
+      }
+      if (h.left <= 0) this.holes.splice(i, 1);
     }
   }
 

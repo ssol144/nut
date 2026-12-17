@@ -3,6 +3,7 @@
  * 앱 전체가 같은 저장 데이터를 쓰도록 여기서 한 벌만 들고 있는다.
  */
 import { createDefaultSave, parseSave, serializeSave, type SaveData } from '../core/save';
+import { applyUnlocks } from '../core/progression';
 import { setHapticsEnabled } from './haptics';
 
 const KEY = 'nutcracker-save';
@@ -26,7 +27,8 @@ function writeLocal(s: SaveData): void {
 function readLocal(): SaveData {
   try {
     const raw = window.localStorage.getItem(KEY);
-    return raw ? parseSave(raw) : createDefaultSave();
+    // 업데이트로 새 무기가 생겼으면, 이미 조건을 채운 무기는 다음 판을 기다리지 않고 바로 연다 (7-2)
+    return raw ? applyUnlocks(parseSave(raw)).save : createDefaultSave();
   } catch {
     return createDefaultSave();
   }
@@ -50,7 +52,7 @@ export function setSave(next: SaveData): void {
 
 /** 클라우드에서 받은 기록으로 바꾼다 (저장 시각을 그대로 두고, 다시 올리지 않음) */
 export function replaceSave(next: SaveData): void {
-  current = next;
+  current = applyUnlocks(next).save;
   setHapticsEnabled(current.settings.vibration);
   writeLocal(current);
 }

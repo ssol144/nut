@@ -3,6 +3,8 @@
  */
 import { ENDLESS as E } from '../config/balance';
 import { baseHp, stageSpeed, type SegmentSpec, type StageDef } from '../config/stages';
+import type { WeaponId } from '../config/weapons';
+import { applyUnlocks } from './progression';
 import { addQuestProgress } from './quests';
 import type { SaveData } from './save';
 import { dayKey, weekKey } from './time';
@@ -60,6 +62,8 @@ export interface EndlessRewards {
   weekBest: number;
   newWeekBest: boolean;
   weekKey: string;
+  /** 이번 판으로 새로 열린 무기 (블랙홀 탄, 7-2) */
+  unlocked: WeaponId[];
 }
 
 /** 판 결과 반영: 최고 점수, 이번 주 최고, 통계, 일일 퀘스트 */
@@ -78,6 +82,7 @@ export function applyEndlessResult(
     weekBest: Math.max(prevWeek, score),
     newWeekBest: score > prevWeek,
     weekKey: wk,
+    unlocked: [],
   };
   let s: SaveData = {
     ...save,
@@ -90,7 +95,9 @@ export function applyEndlessResult(
     updatedAt: now,
   };
   s = addQuestProgress(s, dayKey(now), { destroy500: r.destroyed, bossOrEndless1: 1 });
-  return { save: s, rewards };
+  const u = applyUnlocks(s);
+  rewards.unlocked = u.unlocked;
+  return { save: u.save, rewards };
 }
 
 /** 50스테이지를 깨면 열린다 */

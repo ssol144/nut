@@ -11,6 +11,8 @@ const WEAPON_NAMES: Record<string, string> = {
   roller: '롤러 폭탄',
   blade: '플라즈마 블레이드',
   gacha: '랜덤 보급',
+  orbital: '궤도 폭격',
+  blackhole: '블랙홀 탄',
 };
 
 const WEAPON_DESCS: Record<string, string> = {
@@ -23,6 +25,8 @@ const WEAPON_DESCS: Record<string, string> = {
   roller: '굴러가며 피해, 벽에 닿으면 튕김',
   blade: '앞쪽 부채꼴로 퍼지는 칼날, 지나가는 칸마다 피해',
   gacha: '8초마다 룰렛! 번개·정지·공격력·미사일 중 하나',
+  orbital: '12초마다 하늘에서 화면 전체 폭격',
+  blackhole: '칸이 몰린 곳에 블랙홀, 붙잡고 계속 피해',
 };
 
 const UPGRADE_TITLES: Record<string, string> = {
@@ -36,6 +40,8 @@ const UPGRADE_TITLES: Record<string, string> = {
   'pulse.radius': '충격파 범위',
   'blade.angle': '블레이드 각도',
   'gacha.interval': '보급 주기',
+  'orbital.interval': '폭격 주기',
+  'blackhole.duration': '블랙홀 유지',
   'common.attack': '공격력',
   'common.rate': '연사 속도',
   'common.crit': '치명타',
@@ -53,6 +59,8 @@ const UPGRADE_DESCS: Record<string, string> = {
   'pulse.radius': '범위 {a} → {b}',
   'blade.angle': '각도 {a}° → {b}°',
   'gacha.interval': '{a}초마다 → {b}초마다',
+  'orbital.interval': '{a}초마다 → {b}초마다',
+  'blackhole.duration': '유지 {a}초 → {b}초',
   'common.attack': '모든 무기 피해 +{a}% → +{b}%',
   'common.rate': '모든 무기 연사 +{a}% → +{b}%',
   'common.crit': '치명타 확률 {a}% → {b}% (피해 2배)',
@@ -151,7 +159,7 @@ export const text: ThemeText = {
     levelUp: '레벨업',
     locked: '잠김',
     unlockByStage: (s) => `${s} 클리어 시 해금`,
-    unlockByEndless: '무한 모드 기록 시 해금',
+    unlockByEndless: (score) => (score ? `무한 모드 ${score}점 이상 시 해금` : '무한 모드 기록 시 해금'),
     damage: (p) => `피해 +${p}%`,
     notEnough: '재료가 부족합니다',
     leveled: '레벨 업!',

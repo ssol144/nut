@@ -225,6 +225,12 @@ export class ResultScene extends Phaser.Scene {
     makeText(this, W / 2, 420, T.result.endlessWeekBest(T.formatNumber(e.weekBest)), 30, P.css.title, '800', false);
     makeText(this, W / 2, 470, T.result.endlessBest(T.formatNumber(Math.max(e.prevBest, e.score))), 26, P.css.subText, '800', false);
     makeText(this, W / 2, 530, T.result.endlessStats(d.destroyed, d.seconds, d.level), 24, P.css.subText, '700', false);
+    // 블랙홀 탄 해금 (7-2)
+    e.unlocked.forEach((w, i) => {
+      const y = 585 + i * 34;
+      this.add.image(W / 2 - 170, y, TEX.icon(w)).setScale(0.5);
+      makeText(this, W / 2 + 20, y, T.result.unlocked(T.weaponNames[w] ?? w), 24, P.css.good, '900', false);
+    });
 
     makeText(this, W / 2, 640, T.result.build, 22, P.css.subText, '800');
     d.weapons.forEach((w, i) => {

@@ -398,6 +398,48 @@ export function drawIcon(g: G, iconId: string): Size {
       drawRoulette(g, c, c + 4, 23);
       return { w: S, h: S };
     }
+    case 'orbital': {
+      // 위성에서 내리꽂히는 빨간 빔 + 아래 폭발
+      g.fillStyle(C.orbital, 0.35);
+      g.fillTriangle(c - 4, 20, c + 4, 20, c + 14, 54);
+      g.fillTriangle(c - 4, 20, c + 4, 20, c - 14, 54);
+      g.fillStyle(C.orbitalLight, 1);
+      g.fillRect(c - 3, 18, 6, 34);
+      g.fillStyle(C.orbital, 1);
+      g.fillCircle(c, 54, 9);
+      g.fillStyle(C.orbitalLight, 1);
+      g.fillCircle(c, 54, 4);
+      // 위성: 몸통 + 태양 전지판
+      g.fillStyle(C.outline, 1);
+      g.fillRect(c - 26, 6, 52, 10);
+      g.fillRoundedRect(c - 9, 2, 18, 20, 5);
+      g.fillStyle(C.frost, 1);
+      g.fillRect(c - 24, 8, 14, 6);
+      g.fillRect(c + 10, 8, 14, 6);
+      g.fillStyle(C.metalLight, 1);
+      g.fillRoundedRect(c - 6, 5, 12, 14, 4);
+      g.fillStyle(C.orbital, 1);
+      g.fillCircle(c, 16, 3);
+      return { w: S, h: S };
+    }
+    case 'blackhole': {
+      // 보라 소용돌이 고리 + 검은 중심
+      g.fillStyle(C.holeGlow, 0.25);
+      g.fillCircle(c, c, 28);
+      for (let k = 0; k < 3; k++) {
+        g.lineStyle(4, C.holeGlow, 0.95 - k * 0.2);
+        g.beginPath();
+        g.arc(c, c, 12 + k * 6, k * 2.1, k * 2.1 + 2.4);
+        g.strokePath();
+      }
+      g.fillStyle(C.outline, 1);
+      g.fillCircle(c, c, 10);
+      g.fillStyle(C.hole, 1);
+      g.fillCircle(c, c, 8);
+      g.lineStyle(2, C.holeGlow, 1);
+      g.strokeCircle(c, c, 9);
+      return { w: S, h: S };
+    }
     case 'laser': {
       for (const x of [20, 32, 44]) {
         g.fillStyle(C.laser, 0.35);

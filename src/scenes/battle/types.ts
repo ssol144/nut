@@ -48,6 +48,8 @@ export interface WeaponHost {
   slowAround(x: number, y: number, radius: number, slow: number, duration: number): void;
   /** 랜덤 보급: 열차 전체를 잠깐 멈춤 */
   freezeAll(duration: number): void;
+  /** 궤도 폭격: 화면이 잠깐 하얗게 번쩍임 */
+  flash(): void;
   /** 랜덤 보급: 모든 무기 피해를 잠깐 올림 */
   boostDamage(mul: number, duration: number): void;
 }

@@ -3,6 +3,7 @@
  * 테마·Phaser와 무관한 순수 로직.
  */
 import {
+  BLACKHOLE,
   BLADE,
   CARD_CHOICES,
   CHAIN_LIGHTNING,
@@ -12,6 +13,7 @@ import {
   LASER,
   MAX_WEAPONS,
   MISSILE,
+  ORBITAL,
   PULSE,
   ROLLER,
   UPGRADES,
@@ -135,6 +137,8 @@ export interface BuildStats {
   pulse: { radius: number; interval: number };
   blade: { angle: number; interval: number };
   gacha: { interval: number };
+  orbital: { interval: number };
+  blackhole: { duration: number; interval: number };
 }
 
 export function computeStats(build: RunBuild): BuildStats {
@@ -153,6 +157,8 @@ export function computeStats(build: RunBuild): BuildStats {
     pulse: { radius: PULSE.radius + lv('pulse.radius'), interval: PULSE.interval / rateMul },
     blade: { angle: BLADE.angle + lv('blade.angle'), interval: BLADE.interval / rateMul },
     gacha: { interval: (GACHA.interval * (1 - GACHA.intervalCutPerLevel * lv('gacha.interval'))) / rateMul },
+    orbital: { interval: (ORBITAL.interval - ORBITAL.intervalCutPerLevel * lv('orbital.interval')) / rateMul },
+    blackhole: { duration: BLACKHOLE.duration + lv('blackhole.duration'), interval: BLACKHOLE.interval / rateMul },
   };
 }
 
@@ -196,6 +202,12 @@ export function cardEffect(build: RunBuild, card: CardId): CardEffect | null {
       const sec = (x: number) => Math.round(x * 10) / 10;
       return { from: sec(before.gacha.interval), to: sec(after.gacha.interval), unit: 'seconds', level, max };
     }
+    case 'orbital.interval': {
+      const sec = (x: number) => Math.round(x * 10) / 10;
+      return { from: sec(before.orbital.interval), to: sec(after.orbital.interval), unit: 'seconds', level, max };
+    }
+    case 'blackhole.duration':
+      return { from: before.blackhole.duration, to: after.blackhole.duration, unit: 'seconds', level, max };
     case 'common.attack':
       return { from: pct(before.damageMul - 1), to: pct(after.damageMul - 1), unit: 'percent', level, max };
     case 'common.rate':

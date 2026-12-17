@@ -47,6 +47,10 @@ export interface Palette {
     blast: number;
     /** 플라즈마 블레이드 칼날 (7-1) */
     blade: number;
+    /** 블랙홀 탄 가운데 (7-2) */
+    hole: number;
+    /** 블랙홀 탄 소용돌이 고리 (7-2) */
+    holeGlow: number;
 
     warning: number;
     gold: number;
@@ -196,7 +200,8 @@ export interface ThemeText {
     locked: string;
     /** 해금 조건 안내 (bossStage 예: "1-10") */
     unlockByStage: (bossStage: string) => string;
-    unlockByEndless: string;
+    /** score: 해금 점수 (0이면 빈 문자열) */
+    unlockByEndless: (score: string) => string;
     damage: (pct: number) => string;
     notEnough: string;
     leveled: string;

@@ -408,6 +408,12 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.chain.freeze(duration);
   }
 
+  flash(): void {
+    if (getSave().settings.lowSpec) return;
+    const r = this.add.rectangle(0, 0, W, H, 0xffffff, 0.32).setOrigin(0, 0).setDepth(470);
+    this.tweens.add({ targets: r, alpha: 0, duration: 260, onComplete: () => r.destroy() });
+  }
+
   boostDamage(mul: number, duration: number): void {
     this.boostMul = Math.max(this.now < this.boostUntil ? this.boostMul : 1, mul);
     this.boostUntil = Math.max(this.boostUntil, this.now + duration);

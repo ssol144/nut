@@ -96,3 +96,21 @@ export function pickGachaEffect(r: number, weights: readonly number[] = GACHA.we
   }
   return weights.length - 1;
 }
+
+/** 블랙홀 자리: 반경 r 안에 다른 칸이 가장 많은 칸의 위치 (같으면 앞쪽 칸) */
+export function densestPoint(targets: readonly Circle[], r: number): { x: number; y: number } {
+  let best = 0;
+  let bestN = -1;
+  for (let i = 0; i < targets.length; i++) {
+    let n = 0;
+    for (let j = 0; j < targets.length; j++) {
+      if ((targets[i].x - targets[j].x) ** 2 + (targets[i].y - targets[j].y) ** 2 <= r * r) n++;
+    }
+    if (n > bestN) {
+      bestN = n;
+      best = i;
+    }
+  }
+  const t = targets[best];
+  return t ? { x: t.x, y: t.y } : { x: 0, y: 0 };
+}

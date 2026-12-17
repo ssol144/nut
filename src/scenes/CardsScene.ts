@@ -3,7 +3,7 @@
  * 레벨당 해당 무기 피해 ×1.15 복리 (balance.ts SKILL_CARD).
  */
 import Phaser from 'phaser';
-import { SCREEN, STAGE_FORMULA } from '../config/balance';
+import { BLACKHOLE, SCREEN, STAGE_FORMULA } from '../config/balance';
 import { ALL_WEAPONS, WEAPONS, type WeaponId } from '../config/weapons';
 import { canLevelUp, cardDamageMul, cardLevelUpCost, levelUpCard } from '../core/economy';
 import { addQuestProgress } from '../core/quests';
@@ -89,7 +89,7 @@ export class CardsScene extends Phaser.Scene {
           : u.kind === 'stage'
             ? T.cards.unlockByStage(`${Math.ceil(u.stage / STAGE_FORMULA.stagesPerWorld)}-${((u.stage - 1) % STAGE_FORMULA.stagesPerWorld) + 1}`)
             : u.kind === 'endless'
-              ? T.cards.unlockByEndless
+              ? T.cards.unlockByEndless(BLACKHOLE.unlockScore > 0 ? T.formatNumber(BLACKHOLE.unlockScore) : '')
               : '';
       box.add(
         this.add
