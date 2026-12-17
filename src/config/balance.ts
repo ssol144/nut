@@ -164,12 +164,13 @@ export const CHAIN = {
 export const SURGE = {
   peakBase: 2.5,
   peakPerStage: 0.025,
-  waitMinBase: 7,
-  waitMinPerStage: -0.05,
-  waitMaxBase: 10,
-  waitMaxPerStage: -0.06,
+  /** 8-3 사용자 요청 "속도 빨라지는 텀이 너무 짧다": 대기 시간 1.5배 (7→10.5, 10→15, 바닥 3→4.5) */
+  waitMinBase: 10.5,
+  waitMinPerStage: -0.075,
+  waitMaxBase: 15,
+  waitMaxPerStage: -0.09,
   /** 대기 시간이 이보다 짧아지지는 않음 */
-  waitFloor: 3,
+  waitFloor: 4.5,
   /** 단계별 시간 (초) */
   warnTime: 0.6,
   rampUpTime: 0.25,
@@ -413,7 +414,7 @@ export const CARD_WEIGHT = {
  */
 export const RARE_CARDS = {
   ids: ['laser.pierce'],
-  weight: 0.5,
+  weight: 1,
 } as const;
 
 /** 판 안 강화 카드 (7장). perLevel은 단계당 증가량, max는 최대 단계 */

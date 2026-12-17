@@ -23,8 +23,8 @@ describe('surgeParamsForStage', () => {
     const b = surgeParamsForStage(50, SURGE);
     expect(a.peak).toBeCloseTo(2.5);
     expect(b.peak).toBeCloseTo(3.725);
-    expect(a.waitMin).toBeCloseTo(7);
-    expect(a.waitMax).toBeCloseTo(10);
+    expect(a.waitMin).toBeCloseTo(10.5);
+    expect(a.waitMax).toBeCloseTo(15);
     expect(b.waitMin).toBeLessThan(a.waitMin);
     expect(b.waitMax).toBeLessThan(a.waitMax);
     expect(b.waitMin).toBeGreaterThanOrEqual(SURGE.waitFloor);

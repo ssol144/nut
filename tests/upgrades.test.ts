@@ -143,12 +143,12 @@ describe('가중치 뽑기', () => {
 });
 
 describe('특별 카드 (레이저 관통)', () => {
-  it('레벨업 뽑기에는 안 나오고, 보급 상자·새로고침에서는 절반 확률', () => {
+  it('레벨업 뽑기에는 안 나오고, 보급 상자·새로고침에서는 보통 카드와 같은 확률', () => {
     for (let i = 0; i < 300; i++) {
       const cards = drawCards(newBuild(), ALL, Math.random, 3, (c) => rareWeight(c, false));
       expect(cards).not.toContain('laser.pierce');
     }
-    expect(rareWeight('laser.pierce', true)).toBe(0.5);
+    expect(rareWeight('laser.pierce', true)).toBe(1);
     expect(rareWeight('laser.streams', false)).toBe(1);
     expect(isRareCard('laser.pierce')).toBe(true);
   });
