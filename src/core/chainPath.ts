@@ -263,3 +263,51 @@ export function buildSpiralPath(o: SpiralOptions): ChainPath {
   const dedup = pts.filter((p, i) => i === 0 || p.x !== pts[i - 1].x || p.y !== pts[i - 1].y);
   return new ChainPath(roundCorners(dedup, o.cornerRadius));
 }
+
+// ───────────────────────── 8-1 경로 부품 ─────────────────────────
+
+/**
+ * 가로 줄 지그재그의 점들. ys 순서대로(위로든 아래로든) 줄을 잇고, 줄 끝은 반원으로 바깥쪽에 불룩하게 돈다.
+ * firstFromLeft면 첫 줄은 왼쪽→오른쪽. firstStartX가 있으면 첫 줄은 그 x에서 시작한다.
+ */
+export function rowPoints(
+  ys: number[],
+  left: number,
+  right: number,
+  firstFromLeft: boolean,
+  arcSteps: number,
+  firstStartX?: number,
+): Vec[] {
+  const pts: Vec[] = [];
+  for (let i = 0; i < ys.length; i++) {
+    const fromLeft = i % 2 === 0 ? firstFromLeft : !firstFromLeft;
+    const startX = i === 0 && firstStartX !== undefined ? firstStartX : fromLeft ? left : right;
+    const endX = fromLeft ? right : left;
+    if (i === 0) pts.push({ x: startX, y: ys[0] });
+    pts.push({ x: endX, y: ys[i] });
+    if (i < ys.length - 1) {
+      const y1 = ys[i + 1];
+      const r = Math.abs(y1 - ys[i]) / 2;
+      const cy = (ys[i] + y1) / 2;
+      const sgn = Math.sign(y1 - ys[i]);
+      const side = fromLeft ? 1 : -1;
+      for (let k = 1; k < arcSteps; k++) {
+        const t = (Math.PI * k) / arcSteps;
+        pts.push({ x: endX + side * r * Math.sin(t), y: cy - sgn * r * Math.cos(t) });
+      }
+    }
+  }
+  return pts;
+}
+
+/** 이미 있는 점 목록 끝에 꺾인 점들을 둥근 모서리로 이어 붙임 (첫 점은 목록의 마지막 점) */
+export function appendRounded(pts: Vec[], next: Vec[], radius: number): Vec[] {
+  const last = pts[pts.length - 1];
+  const rounded = roundCorners([last, ...next], radius);
+  return [...pts, ...rounded.slice(1)];
+}
+
+/** 같은 위치의 점이 연달아 있으면 하나로 */
+export function dedupe(pts: Vec[]): Vec[] {
+  return pts.filter((p, i) => i === 0 || Math.hypot(p.x - pts[i - 1].x, p.y - pts[i - 1].y) > 1e-6);
+}

@@ -54,6 +54,26 @@ export const COLUMN_PATH = {
   bottomY: 860,
 } as const;
 
+/**
+ * 8-1 하단형 새 경로 (왼쪽 기준, 좌우 반전으로 오른쪽 판도 만듦). 길이는 가로 지그재그와 ±10% 안.
+ * side: 화면 왼쪽 벽 중간에서 가로로 튀어나와 지그재그로 내려옴
+ * climb: 왼쪽 벽 아래쪽에서 나와 지그재그로 거슬러 올라간 뒤, 오른쪽 끝을 따라 방어선까지 내리꽂음
+ * dive: 왼쪽 위에서 바닥 근처까지 쭉 내려왔다가 다시 올라가, 오른쪽 넓은 칸을 지그재그로 내려옴
+ */
+export const SIDE_PATH = { entryX: -80, left: 80, right: 640, topY: 250, bottomY: 880, rows: 8 } as const;
+export const CLIMB_PATH = { entryX: -80, left: 80, right: 540, bottomY: 880, topY: 240, rows: 9, dropX: 670, cornerRadius: 60 } as const;
+export const DIVE_PATH = {
+  diveX: 80,
+  climbX: 170,
+  bottomY: 840,
+  topY: 180,
+  rowsLeft: 290,
+  rowsRight: 640,
+  rowsBottomY: 880,
+  rows: 8,
+  cornerRadius: 45,
+} as const;
+
 /** 중앙형: 바깥에서 안으로 감기는 둥근 사각 나선 */
 export const CENTER = {
   x: 360,

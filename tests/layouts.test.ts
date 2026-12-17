@@ -13,7 +13,7 @@ import {
 
 const ALL = [...BOTTOM_VARIANTS, ...CENTER_VARIANTS];
 
-describe('경로 8종', () => {
+describe('경로 14종 (하단형 10 + 중앙형 4)', () => {
   for (const v of ALL) {
     describe(v, () => {
       const path = buildPath(v);
@@ -31,7 +31,7 @@ describe('경로 8종', () => {
 
       it('화면 밖에서 시작하고, 진입 후에는 화면 안에 있다', () => {
         const start = path.points[0];
-        expect(start.y < 0 || start.y > SCREEN.height).toBe(true);
+        expect(start.y < 0 || start.y > SCREEN.height || start.x < 0 || start.x > SCREEN.width).toBe(true);
         for (let d = 400; d <= path.length; d += 10) {
           const p = path.poseAt(d);
           expect(p.x).toBeGreaterThanOrEqual(CHAIN.segmentRadius - 1);
@@ -53,6 +53,14 @@ describe('경로 8종', () => {
       });
     });
   }
+
+  it('하단형 경로 길이는 가로 지그재그와 ±10% 안 (8-1)', () => {
+    const base = buildPath('rowsLeft').length;
+    for (const v of BOTTOM_VARIANTS) {
+      const len = buildPath(v).length;
+      expect(Math.abs(len / base - 1)).toBeLessThanOrEqual(0.1);
+    }
+  });
 
   it('하단형 끝은 방어선, 중앙형 끝은 방어 원', () => {
     for (const v of BOTTOM_VARIANTS) {
@@ -77,9 +85,29 @@ describe('스테이지 배치', () => {
     expect(buildLayout(buildStage(1)).aim).toBe('up');
   });
 
-  it('하단형은 스테이지마다 다가오는 방향이 바뀐다', () => {
-    const vs = [1, 2, 3, 4].map((s) => variantFor(s, 1, 'bottom'));
-    expect(new Set(vs).size).toBe(4);
+  it('하단형은 정해진 경로이고, 바로 앞 하단형 판과 모양·등장 쪽이 모두 다르다 (8-1)', () => {
+    const shape = (v: string) => v.replace(/Left|Right/, '');
+    const side = (v: string) => (v.endsWith('Left') ? 'L' : 'R');
+    let prev = '';
+    for (let st = 1; st <= 50; st++) {
+      const def = buildStage(st);
+      if (layoutKindFor(def.indexInWorld) !== 'bottom') continue;
+      const v = variantFor(st, def.world, 'bottom');
+      expect(variantFor(st, def.world, 'bottom')).toBe(v); // 같은 판은 항상 같은 경로
+      if (prev && def.indexInWorld !== 1) {
+        expect(shape(v)).not.toBe(shape(prev));
+        expect(side(v)).not.toBe(side(prev));
+      }
+      prev = v;
+    }
+  });
+
+  it('한 월드 하단형 8판에 모양 5종이 모두 나온다', () => {
+    for (let w = 1; w <= 5; w++) {
+      const shapes = new Set<string>();
+      for (const i of [1, 2, 3, 4, 6, 7, 8, 9]) shapes.add(variantFor((w - 1) * 10 + i, w, 'bottom').replace(/Left|Right/, ''));
+      expect(shapes.size).toBe(5);
+    }
   });
 
   it('중앙형 10판이 4종을 고루 쓴다', () => {
