@@ -406,6 +406,8 @@ export interface Theme {
   drawSegment(g: G, look: StageLook, kind: number): Size;
   /** 보급 상자 칸 */
   drawSupply(g: G): Size;
+  /** 보급 상자 위 리본 매듭 (늘 똑바로 섬) */
+  drawSupplyBow(g: G): Size;
   /** 머리 (기관차) */
   drawHead(g: G, look: StageLook): Size;
   /** 월드 보스 (1~5) */

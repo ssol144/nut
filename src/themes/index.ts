@@ -14,6 +14,7 @@ export const TEX = {
   /** 스테이지 모양(look.key)별 화물칸·머리 */
   segment: (lookKey: string, kind: number) => `tex-seg-${lookKey}-${kind}`,
   supply: 'tex-seg-supply',
+  supplyBow: 'tex-supply-bow',
   head: (lookKey: string) => `tex-head-${lookKey}`,
   boss: (id: number) => `tex-boss-${id}`,
   projectile: (weaponId: string) => `tex-proj-${weaponId}`,

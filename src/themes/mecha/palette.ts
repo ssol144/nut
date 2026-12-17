@@ -17,6 +17,11 @@ export const COLORS = {
   antennaTip: 0xffd15c,
   supply: 0xff9a3c,
   supplyLight: 0xffc080,
+  /** 보급 상자 칸: 흰 선물 상자 + 빨간 리본 */
+  giftBox: 0xf4f6fb,
+  giftRibbon: 0xe8364b,
+  giftRibbonDark: 0xa8202f,
+  giftSparkle: 0xffd23f,
   robotWhite: 0xf4f7fb,
   robotShade: 0xc9d2e0,
   glass: 0x9fe8ff,

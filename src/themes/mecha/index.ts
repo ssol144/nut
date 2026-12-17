@@ -15,6 +15,7 @@ export const mechaTheme: Theme = {
   stageLook: trains.stageLook,
   drawSegment: trains.drawCar,
   drawSupply: trains.drawSupplyCar,
+  drawSupplyBow: trains.drawSupplyBow,
   drawHead: trains.drawHead,
   drawBoss: trains.drawBoss,
   drawProjectile: art.drawProjectile,

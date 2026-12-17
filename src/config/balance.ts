@@ -434,9 +434,6 @@ export const CARD_CHOICES = 3;
 export const SUPPLY_FX = {
   /** 보급 상자 칸 그림 크기 배수 (충돌 반지름은 그대로) */
   carScale: 1.18,
-  /** 떠 있는 카드 표시: 칸 중심 위 거리, 위아래로 흔들리는 폭 */
-  badgeY: 44,
-  badgeBob: 6,
   /** 선물 상자 리본: 칸 중심 위 거리, 좌우로 살랑이는 각도 */
   bowY: 30,
   bowSway: 0.12,
