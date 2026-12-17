@@ -19,6 +19,7 @@ export const TEX = {
   projectile: (weaponId: string) => `tex-proj-${weaponId}`,
   icon: (id: string) => `tex-icon-${id}`,
   debris: (kind: number) => `tex-debris-${kind}`,
+  fx: (id: string) => `tex-fx-${id}`,
   background: (world: number) => `tex-bg-${world}`,
   warehouse: 'tex-warehouse',
   nutPile: 'tex-nut-pile',

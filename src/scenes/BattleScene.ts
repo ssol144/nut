@@ -78,6 +78,8 @@ interface Popup {
   text: Phaser.GameObjects.Text;
   life: number;
   active: boolean;
+  /** 튀어나온 뒤 돌아갈 크기 */
+  scale: number;
 }
 
 const W = SCREEN.width;
@@ -104,6 +106,12 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   private smoke?: Phaser.GameObjects.Particles.ParticleEmitter;
   /** 로봇들. [0]이 조종하는 로봇 */
   private robots: Phaser.GameObjects.Image[] = [];
+  private robotShadows: Phaser.GameObjects.Image[] = [];
+  /** 타격 연출: 불꽃, 빛 번짐, 충격파 고리 (저사양 모드에선 없음) */
+  private sparkEm?: Phaser.GameObjects.Particles.ParticleEmitter;
+  private glowEm?: Phaser.GameObjects.Particles.ParticleEmitter;
+  /** 파괴·폭발 빛과 고리: 크기가 매번 달라 파티클 대신 미리 만든 그림을 돌려 씀 */
+  private flares: Phaser.GameObjects.Image[] = [];
   private player!: Phaser.GameObjects.Image;
   private weapons: WeaponSystem[] = [];
   private popups: Popup[] = [];
@@ -284,6 +292,15 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.layout.robots.forEach((slot, i) => {
       const img = this.add.image(slot.x, slot.y, TEX.player).setDepth(500 - i);
       if (i > 0) img.setScale(0.85);
+      if (!this.lowSpec)
+        this.robotShadows.push(
+          this.add
+            .image(slot.x, slot.y + FX.robotShadowY * img.scale, TEX.fx('shadow'))
+            .setTint(P.hex.shadow)
+            .setAlpha(Math.min(1, FX.shadowAlpha * 2.2))
+            .setScale(FX.robotShadowScale * img.scale)
+            .setDepth(490 - i),
+        );
       this.robots.push(img);
       this.weapons.push(
         new WeaponSystem(this, this, { index: i, damageScale: slot.damageScale, pos: () => ({ x: img.x, y: img.y }) }),
@@ -306,6 +323,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.smoke.setDepth(300);
     this.createPopups();
     this.createDebris();
+    this.createImpactFx();
     this.createHud();
 
     const surgeStage = this.raid ? this.raid.level : this.endless ? ENDLESS.startStage : this.stage.id;
@@ -381,9 +399,19 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     return this.cardMuls[w] ?? 1;
   }
 
-  hitTarget(t: Target, baseDamage: number): void {
+  hitTarget(t: Target, baseDamage: number, weapon?: WeaponId): void {
     const v = t.view;
     if (!v.seg.alive || this.state !== 'playing') return;
+    // 타격 불꽃: 같은 칸은 하얗게 번쩍이는 동안 한 번만 (연사 무기가 화면을 덮지 않게)
+    if (this.sparkEm && this.time.now >= v.flashUntil) {
+      const tint = (weapon && P.hex.impact[weapon]) ?? P.hex.hitFlash;
+      const hx = t.x + Phaser.Math.Between(-10, 10);
+      const hy = t.y + Phaser.Math.Between(-10, 10);
+      this.sparkEm.setParticleTint(tint);
+      this.sparkEm.explode(FX.sparkPerHit, hx, hy);
+      this.glowEm?.setParticleTint(tint);
+      this.glowEm?.explode(1, hx, hy);
+    }
     const boost = this.now < this.boostUntil ? this.boostMul : 1;
     const { amount, crit } = rollDamage(baseDamage, this.stats.damageMul * boost, this.stats.critChance, CRIT_MULTIPLIER);
     const before = v.seg.hp;
@@ -407,6 +435,35 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
 
   freezeAll(duration: number): void {
     this.chain.freeze(duration);
+  }
+
+  burst(x: number, y: number, radius: number, weapon: WeaponId): void {
+    if (this.lowSpec) return;
+    const tint = P.hex.impact[weapon] ?? P.hex.breakGlow;
+    const s = (radius / 32) * FX.blastRingScale;
+    this.flare('glow', x, y, tint, s * 1.2, 220);
+    this.flare('ring', x, y, tint, s, 300);
+  }
+
+  /** 빛 번짐·고리 하나: 작게 시작해 커지며 사라짐 */
+  private flare(kind: 'glow' | 'ring', x: number, y: number, tint: number, scale: number, ms: number): void {
+    if (this.lowSpec) return;
+    const key = TEX.fx(kind);
+    let img = this.flares.find((f) => !f.visible && f.texture.key === key);
+    if (!img) {
+      if (this.flares.length >= FX.flarePool) return;
+      img = this.add.image(0, 0, key).setBlendMode(Phaser.BlendModes.ADD).setDepth(kind === 'ring' ? 453 : 452);
+      this.flares.push(img);
+    }
+    img.setPosition(x, y).setTint(tint).setScale(scale * 0.25).setAlpha(kind === 'glow' ? 0.7 : 1).setVisible(true);
+    this.tweens.add({
+      targets: img,
+      scale,
+      alpha: 0,
+      duration: ms,
+      ease: 'Cubic.easeOut',
+      onComplete: () => img!.setVisible(false),
+    });
   }
 
   flash(): void {
@@ -473,6 +530,14 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
               ? TEX.supply
               : TEX.segment(this.look.key, pat[(seg.index - 1) % pat.length]);
       const sprite = this.add.image(0, 0, key).setDepth(this.segDepth(seg.index, false));
+      // 그림자는 모든 칸보다 아래 (앞 칸 위에 뒤 칸 그림자가 겹치지 않게)
+      const shadow = this.lowSpec
+        ? undefined
+        : this.add
+            .image(0, 0, key)
+            .setTintFill(P.hex.shadow)
+            .setAlpha(FX.shadowAlpha)
+            .setDepth(this.endless || this.raid ? 150 : 5);
       const label = this.add
         .text(0, 0, T.formatNumber(seg.hp), {
           fontFamily: FONT,
@@ -487,6 +552,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       const view: SegView = {
         seg,
         sprite,
+        shadow,
         label,
         shownHp: seg.hp,
         flashUntil: 0,
@@ -527,7 +593,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
         .setOrigin(0.5)
         .setDepth(600)
         .setVisible(false);
-      this.popups.push({ text, life: 0, active: false });
+      this.popups.push({ text, life: 0, active: false, scale: 1 });
     }
   }
 
@@ -546,6 +612,34 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       em.setDepth(450);
       this.debris.push(em);
     }
+  }
+
+  /** 타격 연출 파티클 (가산 합성으로 빛나게). 저사양 모드에선 만들지 않음 */
+  private createImpactFx(): void {
+    if (this.lowSpec) return;
+    const ADD = Phaser.BlendModes.ADD;
+    this.sparkEm = this.add
+      .particles(0, 0, TEX.fx('spark'), {
+        speed: { min: 120, max: 300 },
+        angle: { min: 0, max: 360 },
+        rotate: { min: 0, max: 90 },
+        lifespan: { min: 140, max: 260 },
+        scale: { start: 0.9, end: 0.1 },
+        alpha: { start: 1, end: 0 },
+        blendMode: ADD,
+        emitting: false,
+      })
+      .setDepth(455);
+    this.glowEm = this.add
+      .particles(0, 0, TEX.fx('glow'), {
+        speed: 0,
+        lifespan: 150,
+        scale: { start: FX.hitGlowScale * 0.4, end: FX.hitGlowScale },
+        alpha: { start: 0.9, end: 0 },
+        blendMode: ADD,
+        emitting: false,
+      })
+      .setDepth(452);
   }
 
   private createHud(): void {
@@ -825,10 +919,11 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.time.delayedCall(cleared ? 700 : DEFENSE_FX.defeatDelayMs, () => this.scene.start('Result', data));
   }
 
-  /** 거울 로봇은 1번 로봇과 좌우 반대 위치 */
+  /** 거울 로봇은 1번 로봇과 좌우 반대 위치. 그림자도 따라감 */
   private syncRobots(): void {
     this.layout.robots.forEach((slot, i) => {
       if (slot.mode === 'mirror') this.robots[i].x = W - this.player.x;
+      this.robotShadows[i]?.setX(this.robots[i].x);
     });
   }
 
@@ -889,6 +984,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.views = this.views.filter((v) => {
       if (!dead.has(v.seg)) return true;
       v.sprite.destroy();
+      v.shadow?.destroy();
       v.label.destroy();
       return false;
     });
@@ -1104,6 +1200,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       if (!v.seg.alive) continue;
       const pose = this.path.poseAt(v.seg.d);
       v.sprite.setPosition(pose.x, pose.y).setRotation(pose.angle);
+      v.shadow?.setPosition(pose.x + FX.shadowDx, pose.y + FX.shadowDy).setRotation(pose.angle);
       v.label.setPosition(pose.x, pose.y);
       // 화면에 들어온 마디만 맞을 수 있다
       const r = v.radius;
@@ -1115,8 +1212,14 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   private onDestroyed(v: SegView): void {
     const { x, y } = v.sprite;
     v.sprite.setVisible(false);
+    v.shadow?.setVisible(false);
     v.label.setVisible(false);
     const isHead = v.seg.type === 'head' || v.seg.type === 'boss';
+    // 부서지는 순간: 빛 번짐 + 충격파 고리 (머리·보스는 더 크게)
+    const big = isHead ? FX.headBreakMul : 1;
+    this.flare('glow', x, y, P.hex.breakGlow, FX.breakGlowScale * big, 200);
+    this.flare('ring', x, y, P.hex.breakGlow, FX.breakRingScale * big, 300);
+    if (isHead) this.flare('ring', x, y, P.hex.hitFlash, FX.breakRingScale * big * 0.6, 220);
     const full = isHead ? FX.headDebrisPerBreak : FX.debrisPerBreak;
     const count = this.lowSpec ? Math.max(1, Math.round(full * LOW_SPEC.debrisMul)) : full;
     playSound(isHead ? 'bigBreak' : 'break');
@@ -1316,11 +1419,12 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       p = this.popups.reduce((a, b) => (a.life < b.life ? a : b));
     }
     p.active = true;
+    p.scale = crit ? 1.4 : 1;
     p.life = FX.damagePopupMs / 1000;
     p.text
       .setText(T.formatNumber(Math.max(1, Math.round(dmg))))
       .setColor(crit ? P.css.critText : P.css.damageText)
-      .setScale(crit ? 1.4 : 1)
+      .setScale((crit ? 1.4 : 1) * FX.popupPunch)
       .setPosition(x, y)
       .setAlpha(1)
       .setVisible(true);
@@ -1338,6 +1442,10 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       }
       p.text.y -= 60 * dt;
       p.text.setAlpha(Math.min(1, (p.life / total) * 1.6));
+      // 처음 잠깐 크게 튀어나왔다가 원래 크기로
+      const age = total - p.life;
+      const k = Math.min(1, age / (FX.popupPunchMs / 1000));
+      p.text.setScale(p.scale * (FX.popupPunch + (1 - FX.popupPunch) * k));
     }
   }
 
@@ -1478,6 +1586,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
           if (!v.seg.alive) continue;
           this.chain.damage(v.seg, Number.MAX_SAFE_INTEGER);
           v.sprite.setVisible(false);
+          v.shadow?.setVisible(false);
           v.label.setVisible(false);
         }
         this.updateProgress();

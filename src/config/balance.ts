@@ -418,6 +418,26 @@ export const TUTORIAL = {
 /** 연출 */
 export const FX = {
   hitFlashMs: 60,
+  /** 입체감: 열차·로봇 그림자 (화면 기준 오른쪽 아래로 비낌) */
+  shadowDx: 7,
+  shadowDy: 12,
+  shadowAlpha: 0.38,
+  robotShadowY: 58,
+  robotShadowScale: 1.05,
+  /** 타격 불꽃: 맞을 때마다 sparkPerHit개 (같은 칸은 hitFlashMs에 한 번) */
+  sparkPerHit: 3,
+  hitGlowScale: 0.7,
+  /** 칸 파괴: 빛 번짐 + 충격파 고리 크기 (머리·보스는 headBreakMul배) */
+  breakGlowScale: 1.1,
+  breakRingScale: 1.5,
+  headBreakMul: 2,
+  /** 폭발형 무기(미사일 폭발·궤도 폭격)의 고리 */
+  blastRingScale: 1.2,
+  /** 빛·고리 그림을 최대 몇 개까지 동시에 (궤도 폭격 때 수십 개) */
+  flarePool: 80,
+  /** 피해 숫자가 튀어나오는 크기와 시간 */
+  popupPunch: 1.6,
+  popupPunchMs: 110,
   damagePopupPool: 24,
   damagePopupMs: 450,
   debrisPerBreak: 7,

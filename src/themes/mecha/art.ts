@@ -630,6 +630,47 @@ export function drawDebris(g: G, kind: number): Size {
   }
 }
 
+export const fxKinds = ['spark', 'glow', 'ring', 'shadow'] as const;
+
+/** 타격 연출 그림 (흰색으로 그리고 색은 tint로 입힘) */
+export function drawFx(g: G, id: string): Size {
+  switch (id) {
+    case 'spark': {
+      // 네 갈래 별 불꽃
+      const c = 16;
+      g.fillStyle(0xffffff, 1);
+      g.fillTriangle(c - 3, c, c + 3, c, c, 0);
+      g.fillTriangle(c - 3, c, c + 3, c, c, 32);
+      g.fillTriangle(c, c - 3, c, c + 3, 0, c);
+      g.fillTriangle(c, c - 3, c, c + 3, 32, c);
+      g.fillCircle(c, c, 4);
+      return { w: 32, h: 32 };
+    }
+    case 'glow': {
+      // 가운데가 밝고 바깥으로 옅어지는 빛
+      for (let i = 0; i < 16; i++) {
+        g.fillStyle(0xffffff, 0.07);
+        g.fillCircle(32, 32, 32 - i * 2);
+      }
+      return { w: 64, h: 64 };
+    }
+    case 'ring':
+      g.lineStyle(5, 0xffffff, 1);
+      g.strokeCircle(32, 32, 28);
+      g.lineStyle(10, 0xffffff, 0.3);
+      g.strokeCircle(32, 32, 26);
+      return { w: 64, h: 64 };
+    default: {
+      // 바닥 그림자 (옅은 타원 여러 겹)
+      for (let i = 0; i < 6; i++) {
+        g.fillStyle(0xffffff, 0.16);
+        g.fillEllipse(48, 16, 96 - i * 10, 32 - i * 4);
+      }
+      return { w: 96, h: 32 };
+    }
+  }
+}
+
 /** 월드별 배경 색 (10장 표: 달 기지, 화성 사막, 소행성대, 기계 행성, 블랙홀) */
 const WORLD_BG = [
   { top: 0x1b2442, bottom: 0x12172a, ground: 0x3a4566, groundLight: 0x4d5a80, groundDark: 0x2c3552, star: 0xdfe8ff },

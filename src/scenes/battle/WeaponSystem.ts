@@ -162,7 +162,7 @@ export class WeaponSystem {
 
   /** 이 로봇의 피해 배율과 스킬 카드 레벨 배율을 곱해 전투 화면에 피해 요청 */
   private hit(t: Target, base: number, weapon: WeaponId): void {
-    this.host.hitTarget(t, base * this.robot.damageScale * this.host.cardMul(weapon));
+    this.host.hitTarget(t, base * this.robot.damageScale * this.host.cardMul(weapon), weapon);
   }
 
   /** 포구 위치와 조준 방향 (단위 벡터) */
@@ -600,6 +600,7 @@ export class WeaponSystem {
         if ((q.x - t.x) ** 2 + (q.y - t.y) ** 2 <= (r2 + q.r) ** 2) this.hit(q, MISSILE.blastDamage, 'missile');
       }
       this.fx.push({ kind: 'blast', x1: t.x, y1: t.y, x2: r2, y2: 0, life: 0.3, total: 0.3 });
+      this.host.burst(t.x, t.y, r2, 'missile');
     }
   }
 
@@ -686,6 +687,7 @@ export class WeaponSystem {
         const type = t.view.seg.type;
         const mul = type === 'head' || type === 'boss' ? ORBITAL.headMul : 1;
         this.fx.push({ kind: 'blast', x1: t.x, y1: t.y, x2: 46, y2: 0, life: 0.35, total: 0.35 });
+        this.host.burst(t.x, t.y, 46, 'orbital');
         this.hit(t, ORBITAL.damage * mul, 'orbital');
       }
       this.host.flash();

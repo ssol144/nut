@@ -102,6 +102,14 @@ function box(g: G, x: number, y: number, w: number, h: number, r: number, fill: 
   g.fillRoundedRect(x - edge, y - edge, w + edge * 2, h + edge * 2, r + edge);
   g.fillStyle(fill, 1);
   g.fillRoundedRect(x, y, w, h, r);
+  // 입체감: 가장자리는 어둡게, 가운데 줄은 밝게 (진행 방향이 바뀌어 뒤집혀도 같아 보이게 위아래 대칭)
+  const band = Math.max(3, h * 0.18);
+  const rr = Math.min(r, band / 2);
+  g.fillStyle(0x000000, 0.26);
+  g.fillRoundedRect(x, y, w, band, rr);
+  g.fillRoundedRect(x, y + h - band, w, band, rr);
+  g.fillStyle(0xffffff, 0.2);
+  g.fillRoundedRect(x + 2, y + h * 0.4, w - 4, h * 0.2, Math.min(r, h * 0.1));
 }
 
 function hexNut(g: G, cx: number, cy: number, r: number, color: number, hole: number): void {

@@ -55,6 +55,12 @@ export interface Palette {
     warning: number;
     gold: number;
     rarity: Record<Rarity, number>;
+    /** 그림자 색 (입체감) */
+    shadow: number;
+    /** 칸을 부술 때 빛·충격파 색 */
+    breakGlow: number;
+    /** 무기별 타격 불꽃 색 (없으면 hitFlash) */
+    impact: Record<string, number>;
   };
 }
 
@@ -407,6 +413,9 @@ export interface Theme {
   /** 파괴 파편 (나사, 너트, 금속 조각 등) */
   debrisKinds: number;
   drawDebris(g: G, kind: number): Size;
+  /** 타격 연출용 흰색 그림 (색은 tint로): spark 불꽃, glow 빛 번짐, ring 충격파 고리, shadow 그림자 */
+  fxKinds: readonly string[];
+  drawFx(g: G, id: string): Size;
   drawBackground(g: G, width: number, height: number, world: number): void;
   /** 하단형 방어 대상: 화면 맨 아래 창고 (글자 없음) */
   drawWarehouse(g: G): Size;

@@ -21,6 +21,8 @@ export const mechaTheme: Theme = {
   drawIcon: art.drawIcon,
   debrisKinds: art.debrisKinds,
   drawDebris: art.drawDebris,
+  fxKinds: art.fxKinds,
+  drawFx: art.drawFx,
   drawBackground: art.drawBackground,
   drawWarehouse: warehouse.drawWarehouse,
   drawNutPile: warehouse.drawNutPile,

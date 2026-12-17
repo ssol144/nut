@@ -130,6 +130,7 @@ export class BootScene extends Phaser.Scene {
       make(TEX.icon(id), (g) => theme.drawIcon(g, id));
     }
     for (let k = 0; k < theme.debrisKinds; k++) make(TEX.debris(k), (g) => theme.drawDebris(g, k));
+    for (const id of theme.fxKinds) make(TEX.fx(id), (g) => theme.drawFx(g, id));
 
     ensureWorldTextures(this, world);
 

@@ -9,6 +9,8 @@ export type TintKey = 'none' | 'flash' | 'danger' | 'frost';
 export interface SegView {
   seg: Segment;
   sprite: Phaser.GameObjects.Image;
+  /** 입체감용 그림자 (같은 그림을 어둡게, 저사양 모드에선 없음) */
+  shadow?: Phaser.GameObjects.Image;
   label: Phaser.GameObjects.Text;
   shownHp: number;
   flashUntil: number;
@@ -43,7 +45,9 @@ export interface WeaponHost {
   /** 효과음 */
   sfx(id: string): void;
   /** 피해를 주고 연출까지 처리 */
-  hitTarget(t: Target, baseDamage: number): void;
+  hitTarget(t: Target, baseDamage: number, weapon?: WeaponId): void;
+  /** 폭발 연출 (미사일 폭발, 궤도 폭격): 빛 번짐 + 충격파 고리 */
+  burst(x: number, y: number, radius: number, weapon: WeaponId): void;
   /** (x, y) 반경 안 마디를 느리게 */
   slowAround(x: number, y: number, radius: number, slow: number, duration: number): void;
   /** 랜덤 보급: 열차 전체를 잠깐 멈춤 */
