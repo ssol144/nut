@@ -7,7 +7,7 @@ import { buildTwinHalfPath, buildTwinPaths, isTwinStage, splitSegments, twinEntr
 const all = Array.from({ length: 50 }, (_, i) => buildStage(i + 1, { withSupply: true }));
 
 describe('8-2 열차 두 대', () => {
-  it('월드 3은 2판, 월드 4·5는 3판, 월드 1·2와 보스·중앙형은 없음', () => {
+  it('월드 4·5는 3판씩, 월드 1~3과 보스·중앙형은 없음', () => {
     const byWorld = [0, 0, 0, 0, 0];
     for (const s of all) {
       const l = buildLayout(s);
@@ -17,7 +17,7 @@ describe('8-2 열차 두 대', () => {
       expect(l.kind).toBe('bottom');
       expect(isTwinStage(s.world, s.indexInWorld)).toBe(true);
     }
-    expect(byWorld).toEqual([0, 0, 2, 3, 3]);
+    expect(byWorld).toEqual([0, 0, 0, 3, 3]);
   });
 
   it('나눠도 칸 수는 같고 체력 합은 거의 같음 (차이 3% 이내)', () => {
@@ -50,7 +50,7 @@ describe('8-2 열차 두 대', () => {
       if (!l.twin) continue;
       for (const k of [0, 1]) {
         const len = l.twin.paths[k].length;
-        expect(len / (s.speed * l.twin.speedMuls[k])).toBeCloseTo(l.path.length / s.speed / (TWIN.speedBoostByWorld[s.world] ?? TWIN.speedBoost), 5);
+        expect(len / (s.speed * l.twin.speedMuls[k])).toBeCloseTo(l.path.length / s.speed / TWIN.speedBoost, 5);
         // 화면 위 실제 속도는 한 대일 때와 비슷 (0.6~1.1배)
         expect(l.twin.speedMuls[k]).toBeGreaterThan(0.6);
         expect(l.twin.speedMuls[k]).toBeLessThan(1.1);
@@ -71,7 +71,7 @@ describe('8-2 열차 두 대', () => {
     }
   });
 
-  it('두 대 판 8개는 등장 조합이 모두 다름', () => {
+  it('두 대 판 6개는 등장 조합이 모두 다름', () => {
     const twins = all.filter((s) => isTwinStage(s.world, s.indexInWorld));
     const keys = twins.map((s) => twinEntries(s.world, s.indexInWorld).join('+'));
     expect(new Set(keys).size).toBe(keys.length);

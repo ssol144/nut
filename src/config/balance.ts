@@ -63,7 +63,8 @@ export const COLUMN_PATH = {
 export const SIDE_PATH = { entryX: -80, left: 80, right: 640, topY: 250, bottomY: 880, rows: 8 } as const;
 export const CLIMB_PATH = { entryX: -80, left: 80, right: 540, bottomY: 880, topY: 240, rows: 9, dropX: 670, cornerRadius: 60 } as const;
 /**
- * 8-2 열차 두 대 (사용자 결정 "추천안대로"): 월드 3은 2판, 월드 4·5는 3판 (보스·중앙형 판 제외).
+ * 8-2 열차 두 대 (사용자 결정 "추천안대로"): 월드 4·5의 3·6·8번째 판 (보스·중앙형 판 제외).
+ * 처음엔 월드 3도 2판이었으나, 로봇 1대로 양쪽 열차를 오가며 막기 너무 어려워 사용자 결정으로 뺌.
  * 칸 수·체력 합은 한 대일 때와 같고 반씩 나눈다. 두 열차는 화면 왼쪽 절반·오른쪽 절반에서 겹치지 않게 내려온다.
  * 경로가 짧은 만큼 속도를 낮춰 방어선까지 걸리는 시간은 한 대일 때와 같다.
  * outer/inner = 왼쪽 열차 줄의 바깥·안쪽 끝 x (오른쪽 열차는 좌우 반전).
@@ -71,7 +72,7 @@ export const CLIMB_PATH = { entryX: -80, left: 80, right: 540, bottomY: 880, top
  */
 export type TwinEntryId = 'top' | 'wall' | 'colOut' | 'colIn';
 export const TWIN = {
-  indicesByWorld: { 3: [3, 8], 4: [3, 6, 8], 5: [3, 6, 8] } as Record<number, readonly number[]>,
+  indicesByWorld: { 4: [3, 6, 8], 5: [3, 6, 8] } as Record<number, readonly number[]>,
   outer: 70,
   inner: 280,
   topY: 180,
@@ -83,8 +84,6 @@ export const TWIN = {
    * 자동 전투 측정 결과에 맞춰 조정 (CLAUDE.md 17장 8-2).
    */
   speedBoost: 1.6,
-  /** 월드별로 덮어쓰는 속도 추가 배수 (월드 3은 로봇이 1대라 두 열차를 혼자 맡음) */
-  speedBoostByWorld: { 3: 1.4 } as Record<number, number>,
   /**
    * 세로형 (8-2 뒤 사용자 요청 "위에서 아래로 쭉 내려왔다가 다시 올라가는 경로도"):
    * 위쪽 절반에서 기둥 3개를 내려갔다 올라갔다 내려간 뒤, 아래쪽 절반은 가로 지그재그.
@@ -98,8 +97,7 @@ export const TWIN = {
   colRows: 5,
   colCornerRadius: 40,
   /**
-   * 판마다 돌리는 (왼쪽, 오른쪽) 등장 조합. 두 대 판 8개가 모두 다름.
-   * 양쪽 다 세로형은 로봇 1대인 월드 3에서 너무 어려워(측정 20~41%) 로봇이 2대 이상인 월드 4·5에만
+   * 판마다 돌리는 (왼쪽, 오른쪽) 등장 조합. 두 대 판 6개가 모두 다름
    */
   pairs: [
     ['top', 'wall'],
@@ -108,8 +106,6 @@ export const TWIN = {
     ['wall', 'top'],
     ['colIn', 'wall'],
     ['wall', 'wall'],
-    ['top', 'colOut'],
-    ['colOut', 'colOut'],
   ] as readonly (readonly [TwinEntryId, TwinEntryId])[],
 } as const;
 

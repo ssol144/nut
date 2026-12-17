@@ -249,7 +249,6 @@ export function buildLayout(stage: StageDef): Layout {
 
 function twinOf(stage: StageDef, single: ChainPath): Layout['twin'] {
   const paths = buildTwinPaths(stage.world, stage.indexInWorld);
-  const boost = TWIN.speedBoostByWorld[stage.world] ?? TWIN.speedBoost;
-  const mul = (p: ChainPath) => (p.length / single.length) * boost;
+  const mul = (p: ChainPath) => (p.length / single.length) * TWIN.speedBoost;
   return { paths, speedMuls: [mul(paths[0]), mul(paths[1])] };
 }
