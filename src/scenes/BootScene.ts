@@ -118,6 +118,7 @@ export class BootScene extends Phaser.Scene {
 
     make(TEX.player, (g) => theme.drawPlayer(g));
     make(TEX.supply, (g) => theme.drawSupply(g));
+    make(TEX.supplyBow, (g) => theme.drawSupplyBow(g));
     make(TEX.warehouse, (g) => theme.drawWarehouse(g));
     make(TEX.nutPile, (g) => theme.drawNutPile(g));
     for (const w of ALL_WEAPONS) {

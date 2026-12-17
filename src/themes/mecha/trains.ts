@@ -250,19 +250,75 @@ export function drawCar(g: G, lookIn: StageLook, kindIndex: number): Size {
   return { w: CAR_W, h: CAR_H };
 }
 
-/** 보급 상자 칸: 주황색 + 흰 화살표 (모든 월드 같음) */
+/** 네 갈래 반짝이 */
+function sparkle(g: G, cx: number, cy: number, r: number, color: number): void {
+  const pts: { x: number; y: number }[] = [];
+  for (let i = 0; i < 8; i++) {
+    const rr = i % 2 === 0 ? r : r * 0.3;
+    const a = -Math.PI / 2 + (Math.PI * i) / 4;
+    pts.push({ x: cx + Math.cos(a) * rr, y: cy + Math.sin(a) * rr });
+  }
+  g.fillStyle(color, 1);
+  g.fillPoints(pts, true);
+}
+
+/**
+ * 보급 상자 칸: 흰 선물 상자 + 빨간 리본 십자 + 반짝이 (모든 월드 같음).
+ * 8-2 뒤 사용자 결정: 주황 상자는 일반 칸 무늬와 섞여 잘 안 보여서 바꿈. 매듭은 drawSupplyBow로 따로 (늘 똑바로 서게)
+ */
 export function drawSupplyCar(g: G): Size {
   const cy = CAR_H / 2;
+  const cx = CAR_W / 2;
   coupler(g, 0, cy);
   coupler(g, CAR_W - 8, cy);
   wheels(g, [18, CAR_W - 18], 4, CAR_H - 4);
-  box(g, 9, 10, CAR_W - 18, CAR_H - 20, 6, C.supply);
-  g.fillStyle(C.supplyLight, 0.7);
-  g.fillRoundedRect(12, 12, CAR_W - 24, 7, 3);
-  g.fillStyle(0xffffff, 0.95);
-  g.fillTriangle(48, cy, 36, cy - 10, 36, cy + 10);
-  g.fillRect(18, cy - 4, 19, 8);
+  box(g, 9, 10, CAR_W - 18, CAR_H - 20, 6, C.giftBox);
+  g.fillStyle(C.giftRibbon, 1);
+  g.fillRect(cx - 4, 10, 8, CAR_H - 20);
+  g.fillRect(9, cy - 4, CAR_W - 18, 8);
+  g.fillStyle(0xffffff, 0.35);
+  g.fillRect(cx - 4, 10, 2, CAR_H - 20);
+  sparkle(g, 15, 15, 4, C.giftSparkle);
+  sparkle(g, CAR_W - 15, CAR_H - 15, 4, C.giftSparkle);
   return { w: CAR_W, h: CAR_H };
+}
+
+/** 보급 상자 위에 얹는 리본 매듭 (똑바로 선 그림: 고리 2개 + 꼬리 2개 + 매듭) */
+export function drawSupplyBow(g: G): Size {
+  const color = C.giftRibbon;
+  const shade = C.giftRibbonDark;
+  const cx = 30;
+  const cy = 20;
+  // 꼬리
+  g.fillStyle(C.outline, 1);
+  g.fillTriangle(cx - 3, cy, cx - 15, cy + 20, cx - 5, cy + 22);
+  g.fillTriangle(cx + 3, cy, cx + 15, cy + 20, cx + 5, cy + 22);
+  g.fillStyle(shade, 1);
+  g.fillTriangle(cx - 3, cy + 2, cx - 12, cy + 18, cx - 6, cy + 19);
+  g.fillTriangle(cx + 3, cy + 2, cx + 12, cy + 18, cx + 6, cy + 19);
+  // 고리
+  for (const sgn of [-1, 1]) {
+    const pts = [
+      { x: cx, y: cy },
+      { x: cx + sgn * 24, y: cy - 13 },
+      { x: cx + sgn * 26, y: cy + 1 },
+      { x: cx + sgn * 20, y: cy + 9 },
+    ];
+    g.fillStyle(C.outline, 1);
+    g.fillPoints(pts.map((q) => ({ x: cx + (q.x - cx) * 1.13, y: cy + (q.y - cy) * 1.3 })), true);
+    g.fillStyle(color, 1);
+    g.fillPoints(pts, true);
+    g.fillStyle(shade, 1);
+    g.fillTriangle(cx, cy, cx + sgn * 18, cy - 3, cx + sgn * 16, cy + 6);
+  }
+  // 매듭
+  g.fillStyle(C.outline, 1);
+  g.fillRoundedRect(cx - 8, cy - 8, 16, 16, 5);
+  g.fillStyle(color, 1);
+  g.fillRoundedRect(cx - 5.5, cy - 5.5, 11, 11, 3);
+  g.fillStyle(0xffffff, 0.55);
+  g.fillRect(cx - 3, cy - 4, 3, 4);
+  return { w: 60, h: 46 };
 }
 
 // ───────────────────────── 기관차 ─────────────────────────

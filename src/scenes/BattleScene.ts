@@ -15,6 +15,7 @@ import {
   DEFENSE_FX,
   ENDLESS,
   FX,
+  SUPPLY_FX,
   HAPTICS,
   MAX_FRAME,
   PLAYER,
@@ -590,6 +591,20 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
             .setTintFill(P.hex.shadow)
             .setAlpha(FX.shadowAlpha)
             .setDepth(this.endless || this.raid ? 150 : 5);
+      if (seg.type === 'supply') {
+        sprite.setScale(SUPPLY_FX.carScale);
+        shadow?.setScale(SUPPLY_FX.carScale);
+      }
+      const badge =
+        seg.type === 'supply' ? this.add.image(0, 0, TEX.supplyBow).setDepth(this.segDepth(seg.index, true) - 0.5) : undefined;
+      const aura =
+        seg.type === 'supply'
+          ? this.add
+              .image(0, 0, TEX.fx('glow'))
+              .setTint(P.hex.supplyGlow)
+              .setBlendMode(Phaser.BlendModes.ADD)
+              .setDepth(this.segDepth(seg.index, false) - 0.5)
+          : undefined;
       const label = this.add
         .text(0, 0, T.formatNumber(seg.hp), {
           fontFamily: FONT,
@@ -605,6 +620,8 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
         seg,
         sprite,
         shadow,
+        aura,
+        badge,
         label,
         shownHp: seg.hp,
         flashUntil: 0,
@@ -1038,6 +1055,8 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       if (!dead.has(v.seg)) return true;
       v.sprite.destroy();
       v.shadow?.destroy();
+      v.aura?.destroy();
+      v.badge?.destroy();
       v.label.destroy();
       return false;
     });
@@ -1260,6 +1279,14 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       const pose = this.trains[v.train ?? 0].path.poseAt(v.seg.d);
       v.sprite.setPosition(pose.x, pose.y).setRotation(pose.angle);
       v.shadow?.setPosition(pose.x + FX.shadowDx, pose.y + FX.shadowDy).setRotation(pose.angle);
+      if (v.aura) {
+        // 보급 상자: 금빛이 숨 쉬듯 커졌다 작아짐 (부수면 카드가 나온다는 표시)
+        const k = 0.5 + 0.5 * Math.sin((this.time.now / SUPPLY_FX.pulseMs) * Math.PI * 2);
+        v.badge
+          ?.setPosition(pose.x, pose.y - SUPPLY_FX.bowY)
+          .setRotation(Math.sin((this.time.now / SUPPLY_FX.pulseMs) * Math.PI) * SUPPLY_FX.bowSway);
+        v.aura.setPosition(pose.x, pose.y).setScale(SUPPLY_FX.auraScale * (1 + SUPPLY_FX.auraPulse * k)).setAlpha(SUPPLY_FX.auraAlpha * (0.7 + 0.3 * k));
+      }
       v.label.setPosition(pose.x, pose.y);
       // 화면에 들어온 마디만 맞을 수 있다
       const r = v.radius;
@@ -1268,11 +1295,40 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     }
   }
 
+  /** 보급 상자를 부수면 카드 3장이 튀어나와 위로 날아감 */
+  private supplyBurst(x: number, y: number): void {
+    this.flare('glow', x, y, P.hex.supplyGlow, SUPPLY_FX.burstGlowScale, 320);
+    this.flare('ring', x, y, P.hex.supplyGlow, SUPPLY_FX.burstRingScale, 380);
+    P.hex.supplyCards.forEach((col, i) => {
+      const a = (i - 1) * SUPPLY_FX.cardSpread;
+      const card = this.add
+        .rectangle(x, y, SUPPLY_FX.cardW, SUPPLY_FX.cardH, 0xffffff)
+        .setStrokeStyle(5, col)
+        .setDepth(460)
+        .setRotation(a)
+        .setScale(0.4);
+      this.tweens.add({
+        targets: card,
+        x: x + Math.sin(a) * SUPPLY_FX.cardFly,
+        y: y - Math.cos(a) * SUPPLY_FX.cardFly,
+        scale: 1,
+        rotation: a * 1.8,
+        duration: SUPPLY_FX.cardMs,
+        ease: 'Back.easeOut',
+        onComplete: () =>
+          this.tweens.add({ targets: card, alpha: 0, duration: 200, onComplete: () => card.destroy() }),
+      });
+    });
+  }
+
   private onDestroyed(v: SegView): void {
     const { x, y } = v.sprite;
     v.sprite.setVisible(false);
     v.shadow?.setVisible(false);
+    v.aura?.setVisible(false);
+    v.badge?.setVisible(false);
     v.label.setVisible(false);
+    if (v.seg.type === 'supply') this.supplyBurst(x, y);
     const isHead = v.seg.type === 'head' || v.seg.type === 'boss';
     // 부서지는 순간: 빛 번짐 + 충격파 고리 (머리·보스는 더 크게)
     const big = isHead ? FX.headBreakMul : 1;
@@ -1648,6 +1704,8 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
           this.chainOf(v).damage(v.seg, Number.MAX_SAFE_INTEGER);
           v.sprite.setVisible(false);
           v.shadow?.setVisible(false);
+          v.aura?.setVisible(false);
+          v.badge?.setVisible(false);
           v.label.setVisible(false);
         }
         this.updateProgress();

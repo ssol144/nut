@@ -11,6 +11,10 @@ export interface SegView {
   sprite: Phaser.GameObjects.Image;
   /** 입체감용 그림자 (같은 그림을 어둡게, 저사양 모드에선 없음) */
   shadow?: Phaser.GameObjects.Image;
+  /** 보급 상자 칸의 금빛 (부수면 카드가 나온다는 표시) */
+  aura?: Phaser.GameObjects.Image;
+  /** 보급 상자 위 리본 매듭 (늘 똑바로 섬) */
+  badge?: Phaser.GameObjects.Image;
   label: Phaser.GameObjects.Text;
   shownHp: number;
   flashUntil: number;

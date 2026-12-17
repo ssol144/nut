@@ -59,6 +59,8 @@ export interface Palette {
     shadow: number;
     /** 칸을 부술 때 빛·충격파 색 */
     breakGlow: number;
+    supplyGlow: number;
+    supplyCards: readonly number[];
     /** 무기별 타격 불꽃 색 (없으면 hitFlash) */
     impact: Record<string, number>;
   };
@@ -404,6 +406,8 @@ export interface Theme {
   drawSegment(g: G, look: StageLook, kind: number): Size;
   /** 보급 상자 칸 */
   drawSupply(g: G): Size;
+  /** 보급 상자 위 리본 매듭 (늘 똑바로 섬) */
+  drawSupplyBow(g: G): Size;
   /** 머리 (기관차) */
   drawHead(g: G, look: StageLook): Size;
   /** 월드 보스 (1~5) */

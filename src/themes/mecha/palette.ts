@@ -17,6 +17,11 @@ export const COLORS = {
   antennaTip: 0xffd15c,
   supply: 0xff9a3c,
   supplyLight: 0xffc080,
+  /** 보급 상자 칸: 흰 선물 상자 + 빨간 리본 */
+  giftBox: 0xf4f6fb,
+  giftRibbon: 0xe8364b,
+  giftRibbonDark: 0xa8202f,
+  giftSparkle: 0xffd23f,
   robotWhite: 0xf4f7fb,
   robotShade: 0xc9d2e0,
   glass: 0x9fe8ff,
@@ -97,6 +102,9 @@ export const palette: Palette = {
     },
     shadow: 0x05070d,
     breakGlow: 0xffc66b,
+    /** 보급 상자 금빛, 부술 때 튀어나오는 카드 3장 테두리 색 */
+    supplyGlow: 0xffd23f,
+    supplyCards: [COLORS.rarityCommon, COLORS.rarityRare, COLORS.rarityLegendary],
     impact: {
       laser: COLORS.laser,
       drone: COLORS.drone,
