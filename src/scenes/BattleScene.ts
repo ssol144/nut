@@ -34,6 +34,7 @@ import { applyEndlessResult, endlessSegments, endlessSpeedMul, endlessStageDef }
 import type { ChainPath } from '../core/chainPath';
 import { applyRaidRunLocal, raidEscortHp, raidSegments, raidStageDef } from '../core/raid';
 import { buildLayout, type Layout, type LayoutKind } from '../core/layouts';
+import { splitSegments } from '../core/twin';
 import { findInRadius, rollDamage } from '../core/combat';
 import { Surge, surgeParamsForStage } from '../core/surge';
 import {
@@ -93,6 +94,8 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   private stage!: StageDef;
   private path!: ChainPath;
   private chain!: Chain;
+  /** 8-2 열차 두 대 판이면 2개, 아니면 1개. trains[0]이 this.chain·this.path */
+  private trains: { chain: Chain; path: ChainPath; speedMul: number }[] = [];
   private views: SegView[] = [];
   private layout!: Layout;
   /** 이번 스테이지 열차 모양 */
@@ -281,13 +284,27 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.path = this.layout.path;
     this.drawDefense();
 
-    this.chain = new Chain(this.stage.segments, {
+    const chainOpts = {
       spacing: CHAIN.spacing,
       catchUpPull: CHAIN.catchUpPull,
       catchUpMinExtra: CHAIN.catchUpMinExtra,
       startDistance: CHAIN.startDistance,
-    });
-    this.createSegments(this.chain.segments);
+    };
+    const twin = !this.endless && !this.raid ? this.layout.twin : undefined;
+    if (twin) {
+      // 8-2 열차 두 대: 칸을 반씩 나눠 왼쪽·오른쪽 경로로
+      const parts = splitSegments(this.stage.segments);
+      this.trains = parts.map((specs, k) => ({
+        chain: new Chain(specs, chainOpts),
+        path: twin.paths[k],
+        speedMul: twin.speedMul,
+      }));
+    } else {
+      this.trains = [{ chain: new Chain(this.stage.segments, chainOpts), path: this.path, speedMul: 1 }];
+    }
+    this.chain = this.trains[0].chain;
+    this.path = this.trains[0].path;
+    this.trains.forEach((t, k) => this.createSegments(t.chain.segments, k));
 
     this.layout.robots.forEach((slot, i) => {
       const img = this.add.image(slot.x, slot.y, TEX.player).setDepth(500 - i);
@@ -415,7 +432,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     const boost = this.now < this.boostUntil ? this.boostMul : 1;
     const { amount, crit } = rollDamage(baseDamage, this.stats.damageMul * boost, this.stats.critChance, CRIT_MULTIPLIER);
     const before = v.seg.hp;
-    const destroyed = this.chain.damage(v.seg, amount);
+    const destroyed = this.chainOf(v).damage(v.seg, amount);
     if (this.raid && v.seg.type === 'boss') this.onRaidBossHit(before - v.seg.hp);
     this.showPopup(t.x + Phaser.Math.Between(-14, 14), t.y - 22, amount, crit);
     if (destroyed) {
@@ -434,7 +451,42 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   }
 
   freezeAll(duration: number): void {
-    this.chain.freeze(duration);
+    for (const t of this.trains) t.chain.freeze(duration);
+  }
+
+  private chainOf(v: SegView): Chain {
+    return this.trains[v.train ?? 0].chain;
+  }
+
+  /** 부순 칸 수·전체 칸 수 (열차 두 대면 합) */
+  private destroyedTotal(): number {
+    return this.trains.reduce((n, t) => n + t.chain.destroyedCount, 0);
+  }
+
+  private segmentTotal(): number {
+    return this.trains.reduce((n, t) => n + t.chain.total, 0);
+  }
+
+  /** 방어선에 가장 가까운 열차의 진행 비율 */
+  private maxFrontRatio(): number {
+    return Math.max(...this.trains.map((t) => t.chain.frontRatio(t.path.length)));
+  }
+
+  /** 열차마다 맨 앞 살아있는 칸 (가장 앞선 열차 먼저) */
+  private frontViews(): SegView[] {
+    const order = this.trains
+      .map((t, k) => ({ k, r: t.chain.frontRatio(t.path.length) }))
+      .sort((a, b) => b.r - a.r);
+    const out: SegView[] = [];
+    for (const { k } of order) {
+      const v = this.views.find((q) => (q.train ?? 0) === k && q.seg.alive);
+      if (v) out.push(v);
+    }
+    return out;
+  }
+
+  private pushBackAll(distance: number): void {
+    for (const t of this.trains) t.chain.pushBack(distance);
   }
 
   burst(x: number, y: number, radius: number, weapon: WeaponId): void {
@@ -480,7 +532,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   slowAround(x: number, y: number, radius: number, slow: number, duration: number): void {
     for (const i of findInRadius(x, y, radius, this.targets)) {
       const v = this.targets[i].view;
-      this.chain.applySlow(v.seg, slow, duration);
+      this.chainOf(v).applySlow(v.seg, slow, duration);
     }
   }
 
@@ -516,7 +568,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     return (label ? 200 : 10) + (this.chain.total - index);
   }
 
-  private createSegments(segs: Segment[]): void {
+  private createSegments(segs: Segment[], train = 0): void {
     for (const seg of segs) {
       const isBoss = seg.type === 'boss';
       const isHead = seg.type === 'head' || isBoss;
@@ -558,6 +610,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
         flashUntil: 0,
         radius: isBoss ? BOSS.radius : isHead ? CHAIN.headRadius : CHAIN.segmentRadius,
         tint: 'none',
+        train,
       };
       this.fitLabel(view);
       this.views.push(view);
@@ -837,8 +890,8 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       vibrate(HAPTICS.defeat);
       if (!this.sim) this.stealNuts();
     }
-    const destroyed = this.chain.destroyedCount;
-    const total = this.chain.total;
+    const destroyed = this.destroyedTotal();
+    const total = this.segmentTotal();
     if (this.sim) {
       (window as unknown as { __sim: unknown }).__sim = {
         stage: this.stage.id,
@@ -1014,10 +1067,10 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
 
   private step(dt: number): void {
     this.now += dt;
-    const inSafeZone = this.chain.frontRatio(this.path.length) >= SURGE.safeZoneRatio;
+    const inSafeZone = this.maxFrontRatio() >= SURGE.safeZoneRatio;
     this.surge.update(dt, inSafeZone);
     const endlessMul = this.endless ? endlessSpeedMul(this.now) : 1;
-    this.chain.update(dt, this.stage.speed * this.surge.multiplier * endlessMul);
+    for (const t of this.trains) t.chain.update(dt, this.stage.speed * t.speedMul * this.surge.multiplier * endlessMul);
     if (this.endless) this.topUpEndless();
     if (this.raid) this.topUpRaid();
     this.layoutSegments();
@@ -1039,11 +1092,12 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       if (Math.floor(this.now * 4) !== Math.floor((this.now - dt) * 4)) this.updateProgress();
       return;
     }
-    if (!this.endless && this.chain.isCleared()) {
+    // 열차 두 대면 둘 다 부숴야 클리어, 하나라도 방어선에 닿으면 패배
+    if (!this.endless && this.trains.every((t) => t.chain.isCleared())) {
       this.endBattle(true);
-    } else if (this.chain.hasBreached(this.path.length)) {
+    } else if (this.trains.some((t) => t.chain.hasBreached(t.path.length))) {
       if (devState.invincible) {
-        this.chain.pushBack(PUSH_BACK);
+        this.pushBackAll(PUSH_BACK);
         this.showBanner(T.ui.invincible, P.css.gold, 0.8);
       } else if (this.revivesUsed < REVIVE.perRun && !this.sim) {
         this.showReviveOverlay();
@@ -1098,7 +1152,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     if (this.guarded.length === 0) return;
     if (this.guardedBaseX.length === 0) this.guardedBaseX = this.guarded.map((o) => o.x);
     const near =
-      this.state !== 'ended' && this.chain.frontRatio(this.path.length) >= DEFENSE_FX.shakeFromRatio;
+      this.state !== 'ended' && this.maxFrontRatio() >= DEFENSE_FX.shakeFromRatio;
     const dx = near ? Math.sin(time * 0.06) * DEFENSE_FX.shakePx : 0;
     this.guarded.forEach((o, i) => (o.x = this.guardedBaseX[i] + dx));
   }
@@ -1139,7 +1193,12 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   /** 하단형: 가장 앞선 칸 아래로 이동 (손가락 속도 정도) */
   private simMove(dt: number): void {
     if (this.layout.kind !== 'bottom') return;
-    const t = this.targets.find((q) => q.view.seg.alive);
+    // 열차 두 대면 방어선에 더 가까운 열차의 맨 앞 칸 아래로
+    const fronts = this.frontViews();
+    const t =
+      this.targets.find((q) => q.view === fronts[0]) ??
+      this.targets.find((q) => fronts.includes(q.view)) ??
+      this.targets.find((q) => q.view.seg.alive);
     if (!t) return;
     const maxStep = 900 * dt;
     const dx = Phaser.Math.Clamp(t.x - this.player.x, -maxStep, maxStep);
@@ -1180,7 +1239,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
         return;
       }
       this.revivesUsed++;
-      this.chain.pushBack(REVIVE.pushBack);
+      this.pushBackAll(REVIVE.pushBack);
       playSound('revive');
       this.layoutSegments();
       this.closeOverlay();
@@ -1198,7 +1257,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     this.targets.length = 0;
     for (const v of this.views) {
       if (!v.seg.alive) continue;
-      const pose = this.path.poseAt(v.seg.d);
+      const pose = this.trains[v.train ?? 0].path.poseAt(v.seg.d);
       v.sprite.setPosition(pose.x, pose.y).setRotation(pose.angle);
       v.shadow?.setPosition(pose.x + FX.shadowDx, pose.y + FX.shadowDy).setRotation(pose.angle);
       v.label.setPosition(pose.x, pose.y);
@@ -1327,7 +1386,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     const showBadge = (phase === 'rampUp' || phase === 'hold' || phase === 'rampDown') && mult > 1.05;
     this.surgeBadge.setVisible(showBadge && this.state !== 'ended');
     if (showBadge) this.surgeBadge.setText(`${T.ui.speedUp} ×${mult.toFixed(1)}`);
-    const front = this.views.find((v) => v.seg.alive);
+    const front = this.frontViews()[0];
     // 예고·가속 중에는 기관차 굴뚝에서 연기
     if (this.smoke) {
       const puff = !!front && this.state === 'playing' && (this.surge.warning || phase === 'rampUp');
@@ -1393,14 +1452,14 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
 
   /** 마디 색: 맞음(흰색) > 돌진(빨강, 예고 중엔 깜빡임) > 감속(하늘색) > 기본 */
   private updateTints(time: number): void {
-    const front = this.views.find((v) => v.seg.alive);
+    const fronts = this.frontViews();
     const phase = this.surge.phase;
     const surging = phase === 'rampUp' || phase === 'hold' || (this.surge.warning && Math.floor(time / 100) % 2 === 0);
     for (const v of this.views) {
       if (!v.seg.alive) continue;
       let key: TintKey = 'none';
       if (time < v.flashUntil) key = 'flash';
-      else if (v === front && surging) key = 'danger';
+      else if (surging && fronts.includes(v)) key = 'danger';
       else if (v.seg.slowLeft > 0) key = 'frost';
       if (key === v.tint) continue;
       v.tint = key;
@@ -1483,8 +1542,10 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       this.progressText.setText(T.ui.endlessScore(T.formatNumber(this.score)));
       return;
     }
-    this.progressText.setText(`${this.chain.progressPercent()}%`);
-    this.progressBar.width = Math.max(1, (BAR_W * this.chain.destroyedCount) / this.chain.total);
+    const destroyed = this.destroyedTotal();
+    const total = this.segmentTotal();
+    this.progressText.setText(`${Math.floor((destroyed / total) * 100)}%`);
+    this.progressBar.width = Math.max(1, (BAR_W * destroyed) / total);
   }
 
   private updateXpBar(): void {
@@ -1584,7 +1645,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       onKillAll: () => {
         for (const v of this.views) {
           if (!v.seg.alive) continue;
-          this.chain.damage(v.seg, Number.MAX_SAFE_INTEGER);
+          this.chainOf(v).damage(v.seg, Number.MAX_SAFE_INTEGER);
           v.sprite.setVisible(false);
           v.shadow?.setVisible(false);
           v.label.setVisible(false);

@@ -62,6 +62,35 @@ export const COLUMN_PATH = {
  */
 export const SIDE_PATH = { entryX: -80, left: 80, right: 640, topY: 250, bottomY: 880, rows: 8 } as const;
 export const CLIMB_PATH = { entryX: -80, left: 80, right: 540, bottomY: 880, topY: 240, rows: 9, dropX: 670, cornerRadius: 60 } as const;
+/**
+ * 8-2 열차 두 대 (사용자 결정 "추천안대로"): 월드 3은 2판, 월드 4·5는 3판 (보스·중앙형 판 제외).
+ * 칸 수·체력 합은 한 대일 때와 같고 반씩 나눈다. 두 열차는 화면 왼쪽 절반·오른쪽 절반에서 겹치지 않게 내려온다.
+ * 경로가 짧은 만큼 속도를 낮춰 방어선까지 걸리는 시간은 한 대일 때와 같다.
+ * outer/inner = 왼쪽 열차 줄의 바깥·안쪽 끝 x (오른쪽 열차는 좌우 반전).
+ * 등장: top = 가운데 틈 위에서 내려옴, wall = 화면 옆 벽에서 튀어나옴.
+ */
+export const TWIN = {
+  indicesByWorld: { 3: [3, 8], 4: [3, 6, 8], 5: [3, 6, 8] } as Record<number, readonly number[]>,
+  outer: 70,
+  inner: 280,
+  topY: 180,
+  bottomY: 880,
+  rows: 9,
+  wallX: -80,
+  /**
+   * 속도 추가 배수. 1이면 방어선까지 걸리는 시간이 한 대일 때와 같음.
+   * 자동 전투 측정 결과에 맞춰 조정 (CLAUDE.md 17장 8-2).
+   */
+  speedBoost: 1.6,
+  /** 판마다 돌리는 (왼쪽, 오른쪽) 등장 조합 */
+  pairs: [
+    ['top', 'wall'],
+    ['wall', 'top'],
+    ['wall', 'wall'],
+    ['top', 'top'],
+  ] as readonly (readonly ['top' | 'wall', 'top' | 'wall'])[],
+} as const;
+
 export const DIVE_PATH = {
   diveX: 80,
   climbX: 170,

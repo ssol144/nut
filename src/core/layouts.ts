@@ -13,6 +13,7 @@ import {
   SCREEN,
   SIDE_PATH,
   STAGE_FORMULA,
+  TWIN,
 } from '../config/balance';
 import type { StageDef } from '../config/stages';
 import {
@@ -27,6 +28,7 @@ import {
   mirrorY,
   type Vec,
 } from './chainPath';
+import { buildTwinPaths, isTwinStage } from './twin';
 
 export type LayoutKind = 'bottom' | 'center';
 
@@ -84,6 +86,11 @@ export interface Layout {
   /** 하단형: 위로만 발사, 중앙형: 자동 조준 */
   aim: 'up' | 'auto';
   robots: RobotSlot[];
+  /**
+   * 8-2 열차 두 대 (해당 판만). paths = 왼쪽·오른쪽 열차 경로,
+   * speedMul = 방어선까지 걸리는 시간이 한 대일 때와 같도록 곱하는 속도 배수
+   */
+  twin?: { paths: [ChainPath, ChainPath]; speedMul: number };
 }
 
 export function layoutKindFor(indexInWorld: number): LayoutKind {
@@ -235,5 +242,12 @@ export function buildLayout(stage: StageDef): Layout {
         : { kind: 'circle', x: CENTER.x, y: CENTER.y, r: Math.hypot(end.x - CENTER.x, end.y - CENTER.y) },
     aim: kind === 'bottom' ? 'up' : 'auto',
     robots: robotSlots(kind, robotCountFor(stage.world)),
+    twin: kind === 'bottom' && !stage.isBoss && isTwinStage(stage.world, stage.indexInWorld) ? twinOf(stage, path) : undefined,
   };
+}
+
+function twinOf(stage: StageDef, single: ChainPath): Layout['twin'] {
+  const paths = buildTwinPaths(stage.world, stage.indexInWorld);
+  const len = Math.max(paths[0].length, paths[1].length);
+  return { paths, speedMul: (len / single.length) * TWIN.speedBoost };
 }

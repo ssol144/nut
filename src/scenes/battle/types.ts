@@ -16,6 +16,8 @@ export interface SegView {
   flashUntil: number;
   radius: number;
   tint: TintKey;
+  /** 8-2 열차 두 대: 몇 번째 열차의 칸인지 (없으면 0) */
+  train?: number;
 }
 
 /** 이번 프레임에 맞을 수 있는 마디 (화면 안, 원형 충돌) */
