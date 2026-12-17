@@ -115,10 +115,10 @@ service cloud.firestore {
         && request.resource.data.names.keys().hasOnly([me()])
         && validNick(request.resource.data.names[me()]);
 
-      // 고칠 때: 나 자신을 넣거나 빼는 것, 내 표시 이름을 바꾸는 것만 허용. 최대 20명
+      // 고칠 때: 나 자신을 넣거나 빼는 것, 내 표시 이름을 바꾸는 것만 허용. 최대 500명 (8-3: 전체 그룹 하나로 합침)
       allow update: if signedIn()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberUids', 'names'])
-        && request.resource.data.memberUids.size() <= 20
+        && request.resource.data.memberUids.size() <= 500
         && request.resource.data.memberUids.toSet().difference(resource.data.memberUids.toSet()).hasOnly([me()])
         && resource.data.memberUids.toSet().difference(request.resource.data.memberUids.toSet()).hasOnly([me()])
         && request.resource.data.names.diff(resource.data.names).affectedKeys().hasOnly([me()])
@@ -137,7 +137,7 @@ service cloud.firestore {
       }
 
       // 공동 레이드 (13장)
-      //   raids/{2026-W51}            bossWorld 1~5, level 1~50, members 1~20, maxHp > 0, damageTotal (처음 0, 늘기만 함)
+      //   raids/{2026-W51}            bossWorld 1~5, level 1~50, members 1~500, maxHp > 0, damageTotal (처음 0, 늘기만 함)
       //   raids/{2026-W51}/hits/{uid}  내 기여도: nickname, damage(늘기만 함), dayKey, triesToday 1~3, updatedAt
       // 피해는 그룹 합계와 내 기여도를 한 번에(같은 batch) 같은 양만큼 올려야 한다
       function raidDoc(week) {
@@ -162,7 +162,7 @@ service cloud.firestore {
           && request.resource.data.keys().hasOnly(['bossWorld', 'level', 'members', 'maxHp', 'damageTotal', 'createdAt'])
           && request.resource.data.bossWorld is int && request.resource.data.bossWorld >= 1 && request.resource.data.bossWorld <= 5
           && request.resource.data.level is int && request.resource.data.level >= 1 && request.resource.data.level <= 50
-          && request.resource.data.members is int && request.resource.data.members >= 1 && request.resource.data.members <= 20
+          && request.resource.data.members is int && request.resource.data.members >= 1 && request.resource.data.members <= 500
           && request.resource.data.maxHp is number && request.resource.data.maxHp > 0
           && request.resource.data.damageTotal == 0
           && request.resource.data.createdAt is number;

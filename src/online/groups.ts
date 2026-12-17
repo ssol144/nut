@@ -202,3 +202,39 @@ export async function leaveGroup(uid: string): Promise<void> {
   if (cached?.uid === uid) cached = { ...cached, groupId: null };
   cachedGroup = null;
 }
+
+/**
+ * 전체 그룹 (8-3 사용자 결정 "그룹 코드 없이 모든 사람이 한 랭킹"): 로그인한 모든 사람이 그룹 하나(groups/{globalGroupId})에 들어간다.
+ * 처음 들어오는 사람이 그룹 문서를 만들고, 다른 그룹에 있었으면 거기서 나온다. 이미 들어가 있으면 아무것도 안 함
+ */
+export async function ensureGlobalGroup(uid: string, nickname: string): Promise<GroupInfo | null> {
+  const gid = ONLINE.globalGroupId;
+  if (cached?.uid === uid && cached.groupId === gid && cachedGroup?.id === gid && cachedGroup.memberUids.includes(uid)) {
+    return cachedGroup;
+  }
+  const [db, m] = await Promise.all([getDb(), fs()]);
+  const userRef = m.doc(db, 'users', uid);
+  const gRef = m.doc(db, 'groups', gid);
+  await withTimeout(
+    m.runTransaction(db, async (tx) => {
+      const u = await tx.get(userRef);
+      const g = await tx.get(gRef);
+      const cur = u.exists() && typeof u.data().groupId === 'string' ? (u.data().groupId as string) : '';
+      const oldRef = cur && cur !== gid ? m.doc(db, 'groups', cur) : null;
+      const old = oldRef ? await tx.get(oldRef) : null;
+      const members: string[] = g.exists() ? (g.data().memberUids ?? []) : [];
+      if (cur === gid && members.includes(uid)) return;
+      if (oldRef && old?.exists()) tx.update(oldRef, { memberUids: m.arrayRemove(uid), [`names.${uid}`]: m.deleteField() });
+      if (!g.exists()) {
+        tx.set(gRef, { code: '', ownerUid: uid, memberUids: [uid], names: { [uid]: nickname }, createdAt: m.serverTimestamp() });
+      } else {
+        if (!members.includes(uid) && members.length >= ONLINE.groupMaxMembers) throw fail('full');
+        tx.update(gRef, { memberUids: m.arrayUnion(uid), [`names.${uid}`]: nickname });
+      }
+      tx.set(userRef, { groupId: gid, updatedAt: m.serverTimestamp() }, { merge: true });
+    }),
+    T,
+  );
+  cached = { uid, nickname, nickKey: cached?.nickKey ?? nicknameKey(nickname), groupId: gid };
+  return loadGroup(gid);
+}

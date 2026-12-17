@@ -3,7 +3,7 @@
  * 계정(닉네임·로그인·로그아웃)과 친구 그룹 줄은 Firebase 설정이 있을 때만 보인다.
  */
 import Phaser from 'phaser';
-import { SCREEN } from '../config/balance';
+import { ONLINE, SCREEN } from '../config/balance';
 import { APP_VERSION } from '../config/version';
 import { decodeBackup, encodeBackup } from '../core/backup';
 import type { SaveData } from '../core/save';
@@ -106,8 +106,9 @@ export class SettingsScene extends Phaser.Scene {
         })
         .catch(() => null);
     }
-    if (p) {
-      makeButton(this, W / 2 + 230, y, p.groupId ? T.settings.groupView : T.settings.groupJoin, () => {
+    // 8-3 전체 그룹: 이미 들어가 있으면 버튼 없음
+    if (p && p.groupId !== ONLINE.globalGroupId) {
+      makeButton(this, W / 2 + 230, y, T.settings.groupJoin, () => {
         if (p.nickname) this.scene.start('Profile', { mode: 'group', nextData: { back: this.back } });
         else this.scene.start('Profile', { mode: 'setup', next: 'Settings', nextData: { back: this.back } });
       }, { w: 140, h: 64, size: 26 });

@@ -11,6 +11,7 @@ import { dayKey } from '../core/time';
 import { now } from '../platform/clock';
 import { playSound } from '../platform/sound';
 import { getSave, updateSave } from '../platform/storage';
+import { myPower } from '../core/progression';
 import { theme, TEX } from '../themes';
 import { ensureWorldTextures } from './BootScene';
 import { createTabBar, createTopBar, FONT, makeButton, makeText, TOP_BAR_H, toast } from './ui';
@@ -47,6 +48,13 @@ export class CardsScene extends Phaser.Scene {
   private draw(): void {
     this.layer.removeAll(true);
     this.topBar.refresh();
+    // 내 전투력 (8-3): 제목 오른쪽
+    this.layer.add(
+      makeText(this, W - 30, TOP_BAR_H + 45, `${T.lobby.myPower} ${T.formatNumber(myPower(getSave()))}`, 24, P.css.gold, '900').setOrigin(
+        1,
+        0.5,
+      ),
+    );
     ALL_WEAPONS.forEach((w, i) => {
       const col = i % 2;
       const row = Math.floor(i / 2);

@@ -2,7 +2,11 @@
  * 스테이지 정의를 공식으로 만든다 (10장).
  * 계수는 balance.ts의 STAGE_FORMULA에 있다.
  */
-import { STAGE_FORMULA as F } from './balance';
+import { STAGE_FORMULA as F, WORLD_TUNE } from './balance';
+
+function tuneOf(stage: number): { speedMul: number; segmentMul: number; hpMul: number } {
+  return WORLD_TUNE[Math.ceil(stage / F.stagesPerWorld)] ?? { speedMul: 1, segmentMul: 1, hpMul: 1 };
+}
 
 export type SegmentType = 'normal' | 'supply' | 'head' | 'boss';
 
@@ -34,7 +38,8 @@ export interface StageOptions {
 }
 
 export function segmentCount(stage: number): number {
-  return Math.min(F.maxSegments, F.baseSegments + F.segmentsPerStage * (stage - 1));
+  const n = Math.min(F.maxSegments, F.baseSegments + F.segmentsPerStage * (stage - 1));
+  return Math.min(F.maxSegments, Math.round(n * tuneOf(stage).segmentMul));
 }
 
 export function baseHp(stage: number, growth: number = F.hpGrowth): number {
@@ -53,7 +58,7 @@ export function buildStage(stage: number, opts: StageOptions = {}): StageDef {
   const world = Math.ceil(stage / F.stagesPerWorld);
   const indexInWorld = stage - (world - 1) * F.stagesPerWorld;
   const isBoss = indexInWorld === F.stagesPerWorld;
-  const base = baseHp(stage, opts.hpGrowth);
+  const base = baseHp(stage, opts.hpGrowth) * tuneOf(stage).hpMul;
   const perIndex = opts.perIndexHp ?? F.perIndexHp;
   const total = segmentCount(stage);
 
@@ -71,5 +76,5 @@ export function buildStage(stage: number, opts: StageOptions = {}): StageDef {
     });
   }
 
-  return { id: stage, world, indexInWorld, isBoss, speed: stageSpeed(stage), segments };
+  return { id: stage, world, indexInWorld, isBoss, speed: Math.min(F.maxSpeed, stageSpeed(stage) * tuneOf(stage).speedMul), segments };
 }

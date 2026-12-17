@@ -1091,7 +1091,8 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     const inSafeZone = this.maxFrontRatio() >= SURGE.safeZoneRatio;
     this.surge.update(dt, inSafeZone);
     const endlessMul = this.endless ? endlessSpeedMul(this.now) : 1;
-    const openMul = this.raid ? 1 : openingMul(this.now, OPENING);
+    const opening = !this.raid && (OPENING.variants as readonly string[]).includes(this.layout.variant);
+    const openMul = opening ? openingMul(this.now, OPENING) : 1;
     for (const t of this.trains)
       t.chain.update(dt, this.stage.speed * t.speedMul * this.surge.multiplier * endlessMul * openMul);
     if (this.endless) this.topUpEndless();

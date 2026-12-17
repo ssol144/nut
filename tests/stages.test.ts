@@ -3,8 +3,10 @@ import { baseHp, buildStage, segmentCount, stageSpeed } from '../src/config/stag
 
 describe('stages', () => {
   it('마디 수: 30 + 2×(n−1), 최대 90', () => {
-    expect(segmentCount(1)).toBe(30);
-    expect(segmentCount(10)).toBe(48);
+    // 월드 1은 칸 수 ×1.2 (8-3 WORLD_TUNE)
+    expect(segmentCount(1)).toBe(36);
+    expect(segmentCount(10)).toBe(58);
+    expect(segmentCount(11)).toBe(50);
     expect(segmentCount(31)).toBe(90);
     expect(segmentCount(50)).toBe(90);
   });
@@ -17,12 +19,15 @@ describe('stages', () => {
     expect(stageSpeed(50)).toBeCloseTo(80);
   });
 
-  it('스테이지 1: 머리 80, 첫 마디 11(10.5 반올림), 마지막 마디 25', () => {
+  it('스테이지 1 (월드 1 보정: 체력 ×1.5, 칸 ×1.2, 속도 ×1.3): 머리 120, 첫 마디 16(15.75 반올림)', () => {
     const s = buildStage(1);
-    expect(s.segments).toHaveLength(30);
-    expect(s.segments[0]).toEqual({ type: 'head', hp: 80 });
-    expect(s.segments[1].hp).toBe(11);
-    expect(s.segments[29].hp).toBe(Math.round(10 * (1 + 0.05 * 29)));
+    expect(s.segments).toHaveLength(36);
+    expect(s.segments[0]).toEqual({ type: 'head', hp: 120 });
+    expect(s.segments[1].hp).toBe(16);
+    expect(s.segments[35].hp).toBe(Math.round(15 * (1 + 0.05 * 35)));
+    expect(s.speed).toBeCloseTo(40.8 * 1.3);
+    // 월드 2부터는 보정 없음
+    expect(buildStage(11).speed).toBeCloseTo(stageSpeed(11));
     expect(s.world).toBe(1);
     expect(s.isBoss).toBe(false);
   });

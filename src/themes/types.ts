@@ -133,6 +133,8 @@ export interface ThemeText {
   };
   lobby: {
     guestName: string;
+    recommendedPower: string;
+    myPower: string;
     startBattle: string;
     locked: string;
     /** 잠긴 월드 안내 (예: "1-10 클리어 시 열림") */
@@ -271,6 +273,7 @@ export interface ThemeText {
     offline: string;
   };
   profile: {
+    joining: string;
     nickTitle: string;
     nickDesc: string;
     nickTap: string;

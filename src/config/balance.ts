@@ -164,9 +164,11 @@ export const CHAIN = {
  */
 /**
  * 출발 감속 (8-3 사용자 요청 "초반이 너무 어려워 카드가 나올 새가 없다"):
- * 판 시작 후 holdSec 동안 속도 ×mul, 이어서 rampSec 동안 원래 속도로 돌아옴. 레이드는 제외
+ * 판 시작 후 holdSec 동안 속도 ×mul, 이어서 rampSec 동안 원래 속도로 돌아옴.
+ * 꼬리(체력 높은 칸)가 로봇 가까이 먼저 지나가는 '올라갔다 내리꽂기' 경로에만 (사용자 결정). 레이드는 제외
  */
 export const OPENING = {
+  variants: ['climbLeft', 'climbRight'],
   mul: 0.6,
   holdSec: 15,
   rampSec: 10,
@@ -213,6 +215,14 @@ export const STAGE_FORMULA = {
   stagesPerWorld: 10,
   worlds: 5,
 } as const;
+
+/**
+ * 월드별 보정 (8-3 사용자 요청 "1-9가 새 계정으로 해도 너무 쉬워 카드를 금방 모은다", C안):
+ * 속도 배수, 칸 수 배수 (반올림), 체력 배수. 없는 월드는 1
+ */
+export const WORLD_TUNE: Record<number, { speedMul: number; segmentMul: number; hpMul: number }> = {
+  1: { speedMul: 1.3, segmentMul: 1.2, hpMul: 1.5 },
+};
 
 /** 주인공 */
 export const PLAYER = {
@@ -640,6 +650,20 @@ export const SKILL_CARD = {
   unlockLevelGap: 3,
 } as const;
 
+/**
+ * 전투력 (8-3 사용자 요청 "적과 내 힘을 알 수 있게"):
+ * 내 전투력 = 열린 카드 중 높은 topCards장의 피해 배수(1.15^(Lv−1)) 평균 × base.
+ * 권장 전투력 = 10-1 난이도 기준 카드 레벨 1 + levelPerStage × (스테이지 − 1)의 피해 배수 × base.
+ * 색: 내 전투력 ÷ 권장이 good 이상 초록, warn 이상 노랑(약 1레벨 낮음), 그 아래 빨강
+ */
+export const POWER = {
+  base: 100,
+  topCards: 4,
+  levelPerStage: 0.3,
+  good: 1,
+  warn: 0.87,
+} as const;
+
 /** 판 안 카드 새로고침 가격 (황금 너트). 0 = 무료, 마지막 값이 이후 계속 (5-2 뒤 사용자 결정: 처음 2회 무료) */
 export const REFRESH = {
   prices: [0, 0, 10, 20, 40],
@@ -676,7 +700,10 @@ export const ONLINE = {
   groupCodeLength: 6,
   /** 헷갈리는 0/O, 1/I 를 뺀 글자 */
   groupCodeChars: 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789',
-  groupMaxMembers: 20,
+  /** 8-3: 전체 그룹 하나로 합침 → 20명 제한을 500명으로 (보안 규칙도 같은 값) */
+  groupMaxMembers: 500,
+  /** 모든 사람이 들어가는 그룹 문서 id */
+  globalGroupId: 'global',
   /** 서버 응답을 기다리는 최대 시간 (ms) */
   requestTimeoutMs: 8000,
 } as const;

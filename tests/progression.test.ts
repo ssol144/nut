@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { REWARDS } from '../src/config/balance';
-import { applyRunResult, survivalPercent } from '../src/core/progression';
+import { applyRunResult, myPower, powerGrade, recommendedPower, survivalPercent } from '../src/core/progression';
 import { createDefaultSave, stageRecord } from '../src/core/save';
 
 const rng0 = () => 0;
@@ -68,5 +68,29 @@ describe('판 결과 반영', () => {
     applyRunResult(s, { stage: 1, isBoss: false, destroyed: 30, total: 30, cleared: true }, rng0);
     expect(s.coins).toBe(0);
     expect(s.stageRecords).toEqual({});
+  });
+});
+
+describe('전투력 (8-3)', () => {
+  it('카드 레벨 → 전투력, 권장 전투력, 등급', () => {
+    expect(recommendedPower(1)).toBe(100);
+    // 3-4 = 24스테이지: 기준 카드 Lv7.9 → 1.15^6.9 ≈ 2.62
+    expect(recommendedPower(24)).toBe(262);
+    expect(powerGrade(262, 262)).toBe('good');
+    expect(powerGrade(230, 262)).toBe('warn');
+    expect(powerGrade(200, 262)).toBe('low');
+  });
+});
+
+describe('내 전투력', () => {
+  it('열린 카드 중 높은 4장 평균', () => {
+    const s = createDefaultSave();
+    expect(myPower(s)).toBe(100);
+    for (const [w, lv] of [['laser', 5], ['drone', 5], ['missile', 7], ['pulse', 8], ['chain', 7], ['frost', 5]] as const) {
+      s.cards[w] = { unlocked: true, level: lv, shards: 0 };
+    }
+    // 8,7,7 + 5 → (1.15^7 + 2×1.15^6 + 1.15^4)/4
+    const exp = (Math.pow(1.15, 7) + 2 * Math.pow(1.15, 6) + Math.pow(1.15, 4)) / 4;
+    expect(myPower(s)).toBe(Math.round(exp * 100));
   });
 });

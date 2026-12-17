@@ -11,6 +11,7 @@ import { claimWeeklyReward, syncMyBoardEntries } from '../online/leaderboard';
 import { claimRaidReward } from '../online/raid';
 import { playSound } from '../platform/sound';
 import { getSave } from '../platform/storage';
+import { myPower, powerGrade, recommendedPower } from '../core/progression';
 import { theme, TEX } from '../themes';
 import { ensureWorldTextures } from './BootScene';
 import { showDevMenu } from './DevMenu';
@@ -36,6 +37,8 @@ export class LobbyScene extends Phaser.Scene {
   private worldLayer!: Phaser.GameObjects.Container;
   private stageLayer!: Phaser.GameObjects.Container;
   private selectedText!: Phaser.GameObjects.Text;
+  private powerLeft!: Phaser.GameObjects.Text;
+  private powerRight!: Phaser.GameObjects.Text;
   private devMenu?: Phaser.GameObjects.Container;
 
   constructor() {
@@ -61,7 +64,9 @@ export class LobbyScene extends Phaser.Scene {
 
     this.worldLayer = this.add.container(0, 0);
     this.stageLayer = this.add.container(0, 0);
-    this.selectedText = makeText(this, W / 2, 1000, '', 28, P.css.hudText, '800');
+    this.selectedText = makeText(this, W / 2, 976, '', 28, P.css.hudText, '800');
+    this.powerLeft = makeText(this, W / 2 - 12, 1010, '', 23, P.css.subText, '800').setOrigin(1, 0.5);
+    this.powerRight = makeText(this, W / 2 + 12, 1010, '', 23, P.css.good, '900').setOrigin(0, 0.5);
     makeButton(this, 236, 1075, T.lobby.startBattle, () => this.startBattle(), {
       w: 400,
       h: 100,
@@ -133,6 +138,14 @@ export class LobbyScene extends Phaser.Scene {
     this.drawStages();
     const s = buildStage(this.selected);
     this.selectedText.setText(T.stageName(s.id, s.world, s.indexInWorld, s.isBoss));
+    // 전투력 (8-3): 권장 대비 내 전투력 색 (초록 충분 / 노랑 조금 부족 / 빨강 부족)
+    const rec = recommendedPower(s.id);
+    const mine = myPower(this.save);
+    const grade = powerGrade(mine, rec);
+    this.powerLeft.setText(`${T.lobby.recommendedPower} ${T.formatNumber(rec)}`);
+    this.powerRight
+      .setText(`${T.lobby.myPower} ${T.formatNumber(mine)}`)
+      .setColor(grade === 'good' ? P.css.good : grade === 'warn' ? P.css.gold : P.css.danger);
   }
 
   // ── 월드 탭 ──

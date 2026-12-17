@@ -109,10 +109,11 @@ export async function loadRaid(force = false): Promise<RaidState | null> {
 /** 레이드 레벨은 그룹원 도전 스테이지 평균, 체력은 지금 인원 기준 */
 async function createRaid(groupId: string, week: string): Promise<void> {
   const group = cachedGroupInfo()?.id === groupId ? cachedGroupInfo() : await loadGroup(groupId);
-  const members = group?.memberUids ?? [];
   const board = (await loadStageBoard(true)) ?? [];
-  const stages = members.map((uid) => board.find((e) => e.uid === uid)?.clearedStage ?? 0);
   const myUid = currentAccount()?.uid;
+  // 8-3 전체 그룹: 가입만 하고 안 하는 사람까지 세면 보스 체력이 너무 커지므로, 랭킹 기록이 있는 사람(+ 나)만 센다
+  const members = (group?.memberUids ?? []).filter((uid) => uid === myUid || board.some((e) => e.uid === uid));
+  const stages = members.map((uid) => board.find((e) => e.uid === uid)?.clearedStage ?? 0);
   // 내 랭킹 항목이 아직 안 올라갔어도 내 진행은 넣는다
   const mi = members.indexOf(myUid ?? '');
   if (mi >= 0) stages[mi] = Math.max(stages[mi], getSave().clearedStage);

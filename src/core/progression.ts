@@ -2,7 +2,7 @@
  * 판 밖 성장 (9장): 판 결과 반영, 상자, 조각, 무기 해금.
  * 순수 함수. 저장 데이터를 바꾸지 않고 새 데이터를 돌려준다.
  */
-import { BLACKHOLE, REWARDS, SKILL_CARD, STAGE_FORMULA } from '../config/balance';
+import { BLACKHOLE, POWER, REWARDS, SKILL_CARD, STAGE_FORMULA } from '../config/balance';
 import { ALL_WEAPONS, WEAPONS, type WeaponId } from '../config/weapons';
 import { addQuestProgress } from './quests';
 import { stageRecord, unlockedWeapons, type SaveData } from './save';
@@ -77,6 +77,33 @@ export function meetsUnlock(s: SaveData, w: WeaponId): boolean {
     case 'endless':
       return s.endless.bestScore > 0 && s.endless.bestScore >= BLACKHOLE.unlockScore;
   }
+}
+
+/** 카드 레벨의 피해 배수 → 전투력 */
+function powerOfLevel(level: number): number {
+  return Math.pow(1 + SKILL_CARD.damagePerLevel, level - 1);
+}
+
+/** 내 전투력: 열린 카드 중 높은 몇 장의 피해 배수 평균 × base */
+export function myPower(s: SaveData): number {
+  const levels = ALL_WEAPONS.filter((w) => s.cards[w]?.unlocked)
+    .map((w) => s.cards[w].level)
+    .sort((a, b) => b - a)
+    .slice(0, POWER.topCards);
+  if (!levels.length) return POWER.base;
+  const avg = levels.reduce((a, l) => a + powerOfLevel(l), 0) / levels.length;
+  return Math.round(avg * POWER.base);
+}
+
+/** 권장 전투력: 10-1 난이도 기준 카드 레벨의 피해 배수 × base */
+export function recommendedPower(stage: number): number {
+  return Math.round(powerOfLevel(1 + POWER.levelPerStage * (stage - 1)) * POWER.base);
+}
+
+/** 권장 대비 내 전투력 등급 */
+export function powerGrade(mine: number, recommended: number): 'good' | 'warn' | 'low' {
+  const r = mine / recommended;
+  return r >= POWER.good ? 'good' : r >= POWER.warn ? 'warn' : 'low';
 }
 
 /** 새로 열리는 무기의 시작 레벨: 이미 열린 카드 중 높은 몇 장 평균 − 간격 (최소 1) */

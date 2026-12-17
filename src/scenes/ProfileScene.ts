@@ -1,26 +1,16 @@
 /**
  * 닉네임·친구 그룹 화면 (4장 로그인, 12-1·12-2장).
  * mode
- *   setup    : 첫 로그인. 닉네임 → 그룹(만들기 / 코드로 참가 / 나중에)
+ *   setup    : 첫 로그인. 닉네임 → 전체 그룹에 자동 참가 (8-3)
  *   nickname : 설정에서 닉네임 바꾸기
- *   group    : 설정에서 그룹 보기·참가·나가기
+ *   group    : 전체 그룹에 참가 (예전 기록이 다른 그룹에 있거나 참가에 실패했을 때)
  */
 import Phaser from 'phaser';
 import { ONLINE, SCREEN } from '../config/balance';
 import { cleanNickname, nicknameError } from '../core/profile';
 import { currentAccount } from '../online/auth';
 import { applyStartupSync, planStartupSync } from '../online/cloudSave';
-import {
-  cachedGroupInfo,
-  cachedProfile,
-  createGroup,
-  joinGroup,
-  leaveGroup,
-  loadGroup,
-  loadProfile,
-  saveNickname,
-  type GroupInfo,
-} from '../online/groups';
+import { cachedProfile, ensureGlobalGroup, loadGroup, loadProfile, saveNickname } from '../online/groups';
 import { clearRankingCache, syncMyBoardEntries } from '../online/leaderboard';
 import { theme, TEX } from '../themes';
 import { ensureWorldTextures } from './BootScene';
@@ -98,6 +88,15 @@ export async function routeProfile(scene: Phaser.Scene, next: string, nextData?:
       }
     }
   }
+  // 전체 그룹 (8-3): 아직 안 들어갔으면 넣는다. 실패해도 진행 (오프라인 등)
+  if (p.groupId !== ONLINE.globalGroupId) {
+    try {
+      await ensureGlobalGroup(acc.uid, cachedProfile()?.nickname ?? p.nickname);
+      clearRankingCache();
+    } catch (e) {
+      console.warn('global group join failed', e);
+    }
+  }
   scene.scene.start(next, nextData);
 }
 
@@ -128,12 +127,8 @@ export class ProfileScene extends Phaser.Scene {
     ensureWorldTextures(this, 1);
     this.add.image(0, 0, TEX.background(1)).setOrigin(0, 0);
     this.add.rectangle(0, 0, W, H, P.hex.overlay, 0.55).setOrigin(0, 0);
-    if (this.mode === 'group') {
-      this.drawGroupStep();
-      const gid = cachedProfile()?.groupId;
-      // 최신 멤버로 다시 그림
-      if (gid) void loadGroup(gid).then(() => this.scene.isActive() && !this.busy && this.drawGroupStep()).catch(() => null);
-    } else this.drawNickStep(this.message);
+    if (this.mode === 'group') void this.joinAll();
+    else this.drawNickStep(this.message);
   }
 
   private uid(): string {
@@ -213,8 +208,7 @@ export class ProfileScene extends Phaser.Scene {
       err.setText('');
       if (this.mode === 'setup') {
         this.busy = false;
-        if (cachedProfile()?.groupId) this.finish();
-        else this.drawGroupStep();
+        void this.joinAll();
         return;
       }
       toast(this, T.saved);
@@ -226,184 +220,23 @@ export class ProfileScene extends Phaser.Scene {
     this.busy = false;
   }
 
-  // ── 그룹 ──
+  // ── 전체 그룹 (8-3 사용자 결정: 그룹 코드 없이 모든 사람이 한 랭킹) ──
 
-  private drawGroupStep(): void {
-    const g = cachedGroupInfo();
-    if (cachedProfile()?.groupId && g) {
-      this.drawGroupInfo(g, false);
-      return;
-    }
+  /** 전체 그룹에 넣고 다음 화면으로. 실패하면 알리고 그대로 진행 (다음 로그인 때 다시 시도) */
+  private async joinAll(): Promise<void> {
     const c = this.clear();
-    c.add(makeText(this, W / 2, 220, T.groupTitle, 52, P.css.title, '900'));
-    c.add(
-      this.add
-        .text(W / 2, 340, T.groupDesc, {
-          fontFamily: FONT,
-          fontSize: '26px',
-          fontStyle: '700',
-          color: P.css.subText,
-          align: 'center',
-          wordWrap: { width: 600, useAdvancedWrap: true },
-        })
-        .setOrigin(0.5),
-    );
-    const err = makeText(this, W / 2, 470, '', 24, P.css.danger, '800', false);
-    c.add(err);
-    const mk = makeButton(this, W / 2, 580, T.create, () => void this.doCreate(mk, err), {
-      w: 460,
-      h: 100,
-      size: 34,
-      fill: P.hex.rarity.epic,
-      edge: 0xffffff,
-    });
-    const jn = makeButton(this, W / 2, 710, T.join, () => void this.doJoin(jn, err), { w: 460, h: 100, size: 34 });
-    c.add([mk, jn]);
-    c.add(
-      makeButton(this, W / 2, 860, this.mode === 'setup' ? T.later : T.close, () => this.finish(), { w: 300, h: 80, size: 28 }),
-    );
-  }
-
-  private async doCreate(btn: Phaser.GameObjects.Container, err: Phaser.GameObjects.Text): Promise<void> {
-    if (this.busy) return;
+    c.add(makeText(this, W / 2, H / 2, T.joining, 32, P.css.title, '800'));
     this.busy = true;
-    const label = buttonLabel(btn);
-    const old = label.text;
-    label.setText(T.working);
     try {
-      const g = await createGroup(this.uid(), cachedProfile()?.nickname ?? this.nick);
-      toast(this, T.created);
+      await ensureGlobalGroup(this.uid(), cachedProfile()?.nickname ?? this.nick);
       clearRankingCache();
       void syncMyBoardEntries();
-      this.busy = false;
-      this.drawGroupInfo(g, true);
-      return;
-    } catch (e) {
-      err.setText(errorText(e));
-      label.setText(old);
-    }
-    this.busy = false;
-  }
-
-  private async doJoin(btn: Phaser.GameObjects.Container, err: Phaser.GameObjects.Text): Promise<void> {
-    if (this.busy) return;
-    const code = await showTextDialog({
-      title: T.codeDialog,
-      placeholder: T.codePlaceholder,
-      okLabel: T.join,
-      cancelLabel: T.cancel,
-      singleLine: true,
-      maxLength: 10,
-    });
-    if (code === null || code.trim() === '' || !this.scene.isActive()) return;
-    this.busy = true;
-    const label = buttonLabel(btn);
-    const old = label.text;
-    label.setText(T.working);
-    try {
-      const g = await joinGroup(this.uid(), cachedProfile()?.nickname ?? this.nick, code);
-      toast(this, T.joined(g.memberUids.length));
-      clearRankingCache();
-      void syncMyBoardEntries();
-      this.busy = false;
-      this.drawGroupInfo(g, false);
-      return;
-    } catch (e) {
-      err.setText(errorText(e));
-      label.setText(old);
-    }
-    this.busy = false;
-  }
-
-  /** 그룹 코드와 멤버 목록 */
-  private drawGroupInfo(g: GroupInfo, justCreated: boolean): void {
-    const c = this.clear();
-    c.add(makeText(this, W / 2, 160, T.groupTitle, 52, P.css.title, '900'));
-    c.add(makeText(this, W / 2, 250, T.yourCode, 26, P.css.subText, '800', false));
-    c.add(this.add.rectangle(W / 2, 330, 460, 110, P.hex.panel, 0.95).setStrokeStyle(4, P.hex.gold, 1));
-    c.add(makeText(this, W / 2, 330, g.code, 64, P.css.gold, '900'));
-    c.add(makeText(this, W / 2, 420, T.shareHint, 22, P.css.subText, '700', false));
-    c.add(makeButton(this, W / 2, 500, T.copyCode, () => void this.copy(g.code), { w: 300, h: 76, size: 28 }));
-
-    const names = g.memberUids.map((u) => g.names[u] ?? '?');
-    c.add(makeText(this, W / 2, 600, T.members(names.length), 28, P.css.title, '900', false));
-    c.add(
-      this.add
-        .text(W / 2, 640, names.join('  ·  '), {
-          fontFamily: FONT,
-          fontSize: '26px',
-          fontStyle: '800',
-          color: P.css.title,
-          align: 'center',
-          wordWrap: { width: 600, useAdvancedWrap: true },
-          lineSpacing: 10,
-        })
-        .setOrigin(0.5, 0),
-    );
-
-    const doneLabel = this.mode === 'setup' ? T.start : T.close;
-    c.add(
-      makeButton(this, W / 2, 960, doneLabel, () => this.finish(), {
-        w: 420,
-        h: 100,
-        size: 36,
-        fill: justCreated || this.mode === 'setup' ? P.hex.rarity.epic : P.hex.button,
-        edge: 0xffffff,
-      }),
-    );
-    if (this.mode === 'group') {
-      c.add(makeButton(this, W / 2, 1100, T.leave, () => this.askLeave(), { w: 300, h: 76, size: 26, fill: P.hex.danger }));
-    }
-  }
-
-  private async copy(code: string): Promise<void> {
-    try {
-      await navigator.clipboard.writeText(code);
-      toast(this, T.copied);
-    } catch {
-      await showTextDialog({ title: T.yourCode, value: code, readOnly: true, okLabel: T.close, singleLine: true });
-    }
-  }
-
-  private askLeave(): void {
-    if (this.busy) return;
-    const c = this.add.container(0, 0).setDepth(1000);
-    c.add(this.add.rectangle(0, 0, W, H, P.hex.overlay, 0.75).setOrigin(0, 0).setInteractive());
-    c.add(this.add.rectangle(W / 2, H / 2, 600, 360, P.hex.panel, 1).setStrokeStyle(4, P.hex.danger, 0.9));
-    c.add(
-      this.add
-        .text(W / 2, H / 2 - 70, T.leaveConfirm, {
-          fontFamily: FONT,
-          fontSize: '28px',
-          fontStyle: '800',
-          color: P.css.title,
-          align: 'center',
-          wordWrap: { width: 520, useAdvancedWrap: true },
-        })
-        .setOrigin(0.5),
-    );
-    c.add(makeButton(this, W / 2 - 135, H / 2 + 95, T.cancel, () => c.destroy(true), { w: 240, h: 84 }));
-    c.add(
-      makeButton(this, W / 2 + 135, H / 2 + 95, T.leave, () => {
-        c.destroy(true);
-        void this.doLeave();
-      }, { w: 240, h: 84, fill: P.hex.danger, edge: 0xffffff, size: 26 }),
-    );
-  }
-
-  private async doLeave(): Promise<void> {
-    this.busy = true;
-    try {
-      await leaveGroup(this.uid());
-      toast(this, T.left);
-      clearRankingCache();
-      this.busy = false;
-      this.drawGroupStep();
-      return;
     } catch (e) {
       toast(this, errorText(e));
+      await new Promise((r) => this.time.delayedCall(1200, r));
     }
     this.busy = false;
+    this.finish();
   }
 }
 
