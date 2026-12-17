@@ -15,15 +15,15 @@ describe('판 결과 반영', () => {
 
   it('첫 클리어: 기본 코인 + 첫 클리어 너트 + 상자 3개 + 다음 스테이지 열림', () => {
     const { save, rewards } = applyRunResult(createDefaultSave(), { stage: 3, isBoss: false, destroyed: 34, total: 34, cleared: true }, rng0);
-    expect(rewards.clearCoins).toBe(60);
+    expect(rewards.clearCoins).toBe(30);
     expect(rewards.firstClearNuts).toBe(REWARDS.firstClearNuts);
     expect(rewards.chestsOpened).toEqual([0, 1, 2]);
-    expect(rewards.chestCoins).toBe(50 * 3 + 100 * 3);
+    expect(rewards.chestCoins).toBe(20 * 3 + 40 * 3);
     expect(rewards.shards).toEqual([
       { weapon: 'laser', amount: 3 },
       { weapon: 'laser', amount: 6 },
     ]);
-    expect(save.coins).toBe(60 + 450);
+    expect(save.coins).toBe(30 + 180);
     expect(save.goldNuts).toBe(10);
     expect(save.cards.laser.shards).toBe(9);
     expect(save.clearedStage).toBe(3);
@@ -33,10 +33,10 @@ describe('판 결과 반영', () => {
   it('반복 클리어: 기본 코인만', () => {
     const first = applyRunResult(createDefaultSave(), { stage: 1, isBoss: false, destroyed: 30, total: 30, cleared: true }, rng0).save;
     const { save, rewards } = applyRunResult(first, { stage: 1, isBoss: false, destroyed: 30, total: 30, cleared: true }, rng0);
-    expect(rewards.totalCoins).toBe(20);
+    expect(rewards.totalCoins).toBe(10);
     expect(rewards.totalNuts).toBe(0);
     expect(rewards.chestsOpened).toEqual([]);
-    expect(save.coins).toBe(first.coins + 20);
+    expect(save.coins).toBe(first.coins + 10);
   });
 
   it('패배해도 최고 기록과 상자는 남고, 스테이지는 열리지 않음', () => {

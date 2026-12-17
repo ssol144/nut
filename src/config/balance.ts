@@ -568,13 +568,14 @@ export const FX = {
 
 /** 스테이지 보상 (8-4장). "PerStage"는 스테이지 번호를 곱한다 */
 export const REWARDS = {
-  clearCoinsPerStage: 20,
+  /** 8-3 사용자 요청 "돈이 너무 쉽게 벌린다": 클리어 20→10, 25% 상자 50→20, 100% 상자 100→40 (코인 수입 약 41%) */
+  clearCoinsPerStage: 10,
   /** 상자 기준 생존 기록 (%) */
   chestThresholds: [25, 50, 100],
-  chest25CoinsPerStage: 50,
+  chest25CoinsPerStage: 20,
   chest50Shards: 3,
   chest100Shards: 6,
-  chest100CoinsPerStage: 100,
+  chest100CoinsPerStage: 40,
   firstClearNuts: 10,
   firstClearBossNuts: 50,
 } as const;
@@ -681,7 +682,8 @@ export const REVIVE = {
 export const SHOP = {
   items: 3,
   shardsPerItem: 5,
-  prices: { common: 150, rare: 300, epic: 600, legendary: 1200 },
+  /** 8-3: 코인 수입을 줄이면서 가격 2배 (매일 다 살 수 없게, 골라서 사게) */
+  prices: { common: 300, rare: 600, epic: 1200, legendary: 2400 },
 } as const;
 
 /** 보급 캡슐 (8-2장). 1회 = 무기 하나의 조각 shardsPerDraw개 */
