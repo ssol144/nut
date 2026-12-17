@@ -1,0 +1,558 @@
+/**
+ * 모든 밸런스·경제 수치는 이 파일에만 둔다.
+ * 다른 파일에서 숫자를 직접 쓰지 말고 여기서 가져온다.
+ * (경제 수치는 3단계에서 차례로 추가)
+ */
+
+/** 기준 해상도 (세로) */
+export const SCREEN = {
+  width: 720,
+  height: 1280,
+} as const;
+
+/** 지그재그 경로 모양 */
+export const PATH = {
+  /** 경로 좌우 끝 x (U턴 반원 중심이 이 위치) */
+  left: 80,
+  right: 640,
+  /** 화면 위 바깥 진입 시작 y. 여기서 세로로 내려와 첫 줄로 꺾인다 */
+  entryY: -80,
+  /** 첫 줄 y (상단 HUD 아래) */
+  topY: 160,
+  /** 마지막 줄 y */
+  bottomY: 880,
+  /** 가로 줄 수 (U턴 수 = 줄 수 − 1) */
+  rows: 8,
+  /** 반원 U턴을 몇 개의 직선으로 근사할지 (클수록 매끄러움) */
+  arcSteps: 24,
+  /** 방어선 y. 마지막 줄 끝에서 여기까지 내려오면 패배 */
+  defenseY: 965,
+} as const;
+
+/**
+ * 배치 (5-7장). 하단형: 주인공 아래·위로 사격·좌우 이동. 중앙형: 주인공 가운데 고정·자동 조준.
+ */
+export const LAYOUT = {
+  /** 월드 안에서 중앙형이 되는 번호 */
+  centerIndices: [5, 10],
+  /** 월드별 로봇 수 (월드 1~5) */
+  robotsByWorld: [1, 1, 1, 2, 3],
+  /** 추가 로봇의 피해 배율 (2번, 3번) */
+  extraRobotDamage: [0.6, 0.4],
+  /** 하단형 3번 로봇: 가운데 고정, 주인공보다 이만큼 위 */
+  thirdRobotOffsetY: -90,
+} as const;
+
+/** 하단형 세로 기둥 경로 */
+export const COLUMN_PATH = {
+  /** 홀수. 7개면 경로 길이가 가로 줄 경로와 비슷해짐 */
+  columns: 7,
+  left: 80,
+  right: 640,
+  /** 위·아래 U턴이 반지름(기둥 간격/2 ≈ 47)만큼 불룩하므로 HUD·방어선과 떨어지게 */
+  topY: 170,
+  bottomY: 860,
+} as const;
+
+/** 중앙형: 바깥에서 안으로 감기는 둥근 사각 나선 */
+export const CENTER = {
+  x: 360,
+  y: 695,
+  /** 바깥 바퀴 반폭·반높이 */
+  halfW: 300,
+  halfH: 505,
+  /** 바퀴 사이 간격 */
+  gap: 110,
+  /** 모서리 둥글기 */
+  cornerRadius: 55,
+  /** 방어 원 반지름 (머리가 여기 닿으면 패배) */
+  defenseRadius: 150,
+  /** 진입로 시작 (화면 위 바깥) */
+  entryY: -80,
+  /** 추가 로봇 배치 반지름 (중앙형) */
+  robotRing: 80,
+} as const;
+
+/** 행렬(지네) 공통 */
+export const CHAIN = {
+  /** 마디 사이 기본 간격 (경로 거리, px) */
+  spacing: 54,
+  /**
+   * 스프링 따라잡기: 따라잡기 속도 = 현재 속도 + pull × (벌어진 거리 − 간격) + minExtra
+   * pull 10, minExtra 60 → 1칸(54px) 빈자리가 약 0.23초에 메워짐
+   */
+  catchUpPull: 10,
+  catchUpMinExtra: 60,
+  /** 시작할 때 머리가 경로 위 어디에 있을지 (px). 0이면 경로 시작점 */
+  startDistance: 60,
+  /** 충돌 반지름 */
+  segmentRadius: 25,
+  headRadius: 33,
+} as const;
+
+/**
+ * 돌진 (5-2-1장). 스테이지 n의 값 = 시작값 + 스테이지당 변화 × (n − 1)
+ * 스테이지 1: 최고 ×2.5, 대기 7~10초 / 스테이지 50: 최고 ×3.7, 대기 약 4.5~7초
+ */
+export const SURGE = {
+  peakBase: 2.5,
+  peakPerStage: 0.025,
+  waitMinBase: 7,
+  waitMinPerStage: -0.05,
+  waitMaxBase: 10,
+  waitMaxPerStage: -0.06,
+  /** 대기 시간이 이보다 짧아지지는 않음 */
+  waitFloor: 3,
+  /** 단계별 시간 (초) */
+  warnTime: 0.6,
+  rampUpTime: 0.25,
+  holdTime: 1.0,
+  rampDownTime: 0.8,
+  /** 맨 앞 마디가 경로의 이 비율을 넘으면 돌진 금지 (0.9 = 마지막 10%) */
+  safeZoneRatio: 0.9,
+  /** 첫 돌진은 전투 시작 후 최소 이만큼 지나서 */
+  firstDelay: 5,
+} as const;
+
+/** 스테이지 생성 공식 (10장) */
+export const STAGE_FORMULA = {
+  baseSegments: 30,
+  segmentsPerStage: 2,
+  maxSegments: 90,
+  baseHp: 10,
+  /** 3-3a: 1.12 → 1.043 (스킬 카드 복리 +15%와 맞춤. #sim 측정 기준) */
+  hpGrowth: 1.043,
+  /** 마디 i번째 체력 = 기본 체력 × (1 + perIndexHp × i) */
+  perIndexHp: 0.05,
+  headHpMultiplier: 8,
+  bossHpMultiplier: 40,
+  baseSpeed: 40,
+  speedPerStage: 0.8,
+  maxSpeed: 110,
+  /** n번째 마디마다 보급 상자 (2단계부터 사용) */
+  supplyEvery: 12,
+  stagesPerWorld: 10,
+  worlds: 5,
+} as const;
+
+/** 주인공 */
+export const PLAYER = {
+  y: 1110,
+  /** 좌우 이동 한계 (화면 가장자리에서 떨어진 거리) */
+  edgeMargin: 50,
+  /** 드래그 이동 배율 (1 = 손가락 움직인 만큼) */
+  dragRatio: 1.15,
+} as const;
+
+/** 시뮬레이션 한 번에 진행할 최대 시간 (초). 2배속·프레임 저하에도 탄이 마디를 뚫고 지나가지 않게 잘게 나눔 */
+export const SIM_STEP = 1 / 60;
+/** 한 프레임 최대 시간 (초). 이보다 길게 멈췄다 돌아오면 잘라냄 */
+export const MAX_FRAME = 0.1;
+
+/** 배속 버튼 */
+export const SPEED_2X = 2;
+
+/** 무기 수치 (6장). 강화 단계별 증가량은 UPGRADES */
+export const LASER = {
+  damage: 1,
+  /** 초당 발사 수 */
+  fireRate: 9,
+  bulletSpeed: 1500,
+  bulletRadius: 7,
+  /** 양팔 포구 간격의 절반 (번갈아 발사) */
+  muzzleOffsetX: 40,
+  muzzleOffsetY: -38,
+  /** 연발 줄 사이 가로 간격 */
+  streamGap: 16,
+  /** 화면에 동시에 있을 수 있는 최대 탄 수 (오브젝트 풀 크기) */
+  poolSize: 160,
+} as const;
+
+export const DRONE = {
+  count: 2,
+  damage: 2,
+  /** 같은 마디를 다시 때리기까지 (초) */
+  hitCooldown: 0.3,
+  /** 주인공 주위 회전 반지름. 하단형은 아래쪽 2~3줄까지 닿도록 크게 */
+  orbitRadiusBottom: 280,
+  orbitRadiusCenter: 210,
+  /** 회전 속도 (라디안/초) */
+  angularSpeed: 2.6,
+  radius: 18,
+} as const;
+
+export const CHAIN_LIGHTNING = {
+  interval: 1.1,
+  damage: 3,
+  bounces: 2,
+  /** 튕길 수 있는 최대 거리 */
+  bounceRange: 210,
+  speed: 1300,
+  radius: 10,
+  poolSize: 12,
+  /** 번개 선이 보이는 시간 (초) */
+  boltShowTime: 0.16,
+} as const;
+
+export const FROST = {
+  interval: 1.6,
+  damage: 2,
+  /** 감속 비율 (0.3 = 30% 느려짐) */
+  slow: 0.3,
+  duration: 2.5,
+  /** 맞은 지점에서 이 반경 안 마디가 느려짐 */
+  areaRadius: 100,
+  speed: 1200,
+  radius: 12,
+  poolSize: 12,
+} as const;
+
+export const ROLLER = {
+  interval: 2.6,
+  damage: 2,
+  hitCooldown: 0.25,
+  speed: 520,
+  /** 발사 각도 범위 (수직에서 ± 라디안) */
+  spread: 0.45,
+  /** 위/아래 끝 반사 횟수 (좌우 벽은 항상 반사) */
+  bounces: 1,
+  radius: 26,
+  poolSize: 10,
+  /** 위쪽 반사 위치 (상단 HUD 아래) */
+  topY: 120,
+  /** 중앙형: 아래쪽 반사 위치 (화면 아래 − 이 값) */
+  centerBottomMargin: 90,
+  /** 중앙형: 사방 벽에서 튕기도록 위아래 반사 횟수 추가 */
+  centerExtraBounces: 2,
+} as const;
+
+/** 유도 미사일: 가까운 칸을 쫓아가 폭발하고, 관통 수만큼 다음 칸으로 다시 쫓아감 (레일건 관통을 합침) */
+export const MISSILE = {
+  interval: 1.8,
+  /** 한 번에 쏘는 수 */
+  count: 2,
+  damage: 3,
+  /** 미사일 하나가 맞힐 수 있는 칸 수 (맞을 때마다 폭발) */
+  pierce: 2,
+  /** 폭발 범위 피해 (맞은 칸 주변) */
+  blastRadius: 60,
+  blastDamage: 1.5,
+  speed: 560,
+  /** 방향 전환 속도 (라디안/초) */
+  turnRate: 6,
+  /** 발사 각도 퍼짐 (라디안) */
+  spread: 0.7,
+  radius: 12,
+  /** 이 시간이 지나면 사라짐 (초) */
+  lifetime: 3,
+  poolSize: 24,
+} as const;
+
+/** 충격파: 로봇 중심에서 퍼지는 고리. 지나가는 모든 칸에 한 번씩 피해 */
+export const PULSE = {
+  interval: 2.4,
+  damage: 4,
+  radius: 230,
+  /** 고리가 퍼지는 속도 (px/초) */
+  speed: 700,
+  /** 고리 두께 (판정) */
+  thickness: 26,
+} as const;
+
+/** 중앙형 조준 조작 (5-7장) */
+export const AIM = {
+  /** 손가락이 로봇에서 이보다 가까우면 방향을 바꾸지 않음 (흔들림 방지, px) */
+  minFingerDist: 60,
+  /** 자동/고정 조준 버튼 크기 */
+  buttonW: 180,
+  buttonH: 64,
+  /** 조준 화살표가 로봇 중심에서 떨어진 거리 */
+  arrowRadius: 82,
+} as const;
+
+/** 카드 뽑기 가중치. 중앙형에서는 사방을 공격하는 무기 카드가 더 자주 나온다 */
+export const CARD_WEIGHT = {
+  centerFavored: ['drone', 'pulse', 'missile'],
+  centerBonus: 2,
+} as const;
+
+/** 판 안 강화 카드 (7장). perLevel은 단계당 증가량, max는 최대 단계 */
+export const UPGRADES = {
+  'laser.streams': { perLevel: 1, max: 4 },
+  'drone.count': { perLevel: 1, max: 4 },
+  'chain.bounce': { perLevel: 1, max: 4 },
+  'frost.slow': { perLevel: 0.1, max: 4 },
+  'roller.bounce': { perLevel: 1, max: 4 },
+  'missile.count': { perLevel: 1, max: 4 },
+  'missile.pierce': { perLevel: 1, max: 3 },
+  'pulse.radius': { perLevel: 40, max: 4 },
+  'common.attack': { perLevel: 0.2, max: 5 },
+  'common.rate': { perLevel: 0.15, max: 5 },
+  'common.crit': { perLevel: 0.1, max: 5 },
+} as const;
+
+export const CRIT_MULTIPLIER = 2;
+/** 한 판에 장착 가능한 무기 수 (레이저 포함) */
+export const MAX_WEAPONS = 4;
+/** 카드 선택지 수 */
+export const CARD_CHOICES = 3;
+
+/** 판 안 경험치 (5-4장). 레벨 n → n+1 필요량 = base + perLevel × (n − 1) */
+export const XP = {
+  base: 4,
+  perLevel: 3,
+  normal: 1,
+  supply: 1,
+  head: 5,
+  boss: 20,
+} as const;
+
+/** 보스 (10장) */
+export const BOSS = {
+  /** 이 체력 비율 이하가 되면 폭주 */
+  rageAt: 0.5,
+  ragePeak: 2,
+  rageHold: 5,
+  rageWarn: 1.0,
+  /** 등장 경고 표시 시간 (초) */
+  introTime: 2.2,
+  radius: 50,
+} as const;
+
+/** 무적(개발자 메뉴) 또는 부활 시 행렬을 경로 뒤로 미는 거리 */
+export const PUSH_BACK = 700;
+
+/** 진동 (ms) */
+export const HAPTICS = {
+  boss: 120,
+  supply: 40,
+  defeat: 250,
+} as const;
+
+/** 효과음 (3-3c): 전체 크기와, 같은 소리를 다시 낼 수 있는 최소 간격 (ms) */
+export const SOUND = {
+  master: 0.5,
+  minGapMs: { shoot: 90, break: 45, bigBreak: 120, button: 60, default: 40 } as Record<string, number>,
+} as const;
+
+/** 저사양 모드 (3-3c): 파편·피해 숫자를 줄이고 연기를 끔 */
+export const LOW_SPEC = {
+  debrisMul: 0.3,
+  /** 피해 숫자를 n번에 한 번만 띄움 (치명타는 항상) */
+  popupEvery: 3,
+} as const;
+
+/** 첫 판 안내 (3-3c) */
+export const TUTORIAL = {
+  /** 손가락 안내가 떠 있는 최대 시간 (초). 드래그하면 바로 사라짐 */
+  handSeconds: 6,
+  handSwingPx: 130,
+} as const;
+
+/** 연출 */
+export const FX = {
+  hitFlashMs: 60,
+  damagePopupPool: 24,
+  damagePopupMs: 450,
+  debrisPerBreak: 7,
+  headDebrisPerBreak: 16,
+} as const;
+
+/** 스테이지 보상 (8-4장). "PerStage"는 스테이지 번호를 곱한다 */
+export const REWARDS = {
+  clearCoinsPerStage: 20,
+  /** 상자 기준 생존 기록 (%) */
+  chestThresholds: [25, 50, 100],
+  chest25CoinsPerStage: 50,
+  chest50Shards: 3,
+  chest100Shards: 6,
+  chest100CoinsPerStage: 100,
+  firstClearNuts: 10,
+  firstClearBossNuts: 50,
+} as const;
+
+/** 출석 7일 반복 (8-4장). 하루 빠져도 초기화하지 않음. 7일째는 영웅 조각도 */
+export const ATTENDANCE = {
+  nuts: [20, 20, 30, 20, 30, 30, 100],
+  day7EpicShards: 3,
+} as const;
+
+/** 일일 퀘스트 4개 (8-4장): 목표치와 보상 (황금 너트) */
+export const DAILY_QUEST = {
+  targets: { clear3: 3, destroy500: 500, cardUp1: 1, bossOrEndless1: 1 },
+  rewardEach: 15,
+  allClearBonus: 40,
+} as const;
+
+/** 업적 (8-4장): 목표치와 보상 (황금 너트) */
+export const ACHIEVEMENT = {
+  worldClearNuts: 100,
+  perfect10: { target: 10, nuts: 50 },
+  allStages: { nuts: 200 },
+  allWeapons: { target: 7, nuts: 100 },
+  destroy10k: { target: 10_000, nuts: 50 },
+  cardLv10: { target: 10, nuts: 100 },
+} as const;
+
+/** 저장 (11장) */
+export const SAVE = {
+  /** 2: 레일건 카드를 유도 미사일 카드로 합침 */
+  version: 2,
+  /** 저장값이 이 범위를 벗어나면 잘라낸다 (깨진 데이터 대비) */
+  maxCurrency: 1e12,
+} as const;
+
+/** 개발자 메뉴 지급량 */
+export const DEV = {
+  giveCoins: 10_000,
+  giveNuts: 1_000,
+  /** '하루 넘기기' 한 번에 앞당기는 시간 (ms) */
+  dayMs: 24 * 60 * 60 * 1000,
+} as const;
+
+/** 하루 초기화 시각 (8-5장, 기기 시간 기준) */
+export const DAY = {
+  resetHour: 5,
+} as const;
+
+/** 너트 창고 연출 (3-3a) */
+export const DEFENSE_FX = {
+  /** 머리가 경로의 이 비율 이상 오면 창고가 떤다 */
+  shakeFromRatio: 0.85,
+  shakePx: 2.5,
+  /** 패배 시 열차로 빨려 가는 너트 수 */
+  stolenNuts: 12,
+  /** 패배 후 결과 화면까지 (ms) */
+  defeatDelayMs: 1100,
+} as const;
+
+/**
+ * 스킬 카드 (8-3, 9장). 레벨 n → n+1: 조각 shardsPerLevel × n + 코인 coinsPerLevel × n
+ * 피해는 레벨마다 ×(1 + damagePerLevel) 복리 (3-3a 난이도 조정)
+ */
+export const SKILL_CARD = {
+  damagePerLevel: 0.15,
+  shardsPerLevel: 2,
+  coinsPerLevel: 100,
+} as const;
+
+/** 판 안 카드 새로고침 가격 (황금 너트). 0 = 무료, 마지막 값이 이후 계속 (5-2 뒤 사용자 결정: 처음 2회 무료) */
+export const REFRESH = {
+  prices: [0, 0, 10, 20, 40],
+} as const;
+
+/** 부활 (8-2장) */
+export const REVIVE = {
+  price: 50,
+  perRun: 1,
+  /** 부활 시 행렬을 경로 뒤로 미는 거리 */
+  pushBack: 700,
+} as const;
+
+/** 일일 상점 (8-3장). 해금된 무기 조각 묶음, 가격은 등급별 코인 */
+export const SHOP = {
+  items: 3,
+  shardsPerItem: 5,
+  prices: { common: 150, rare: 300, epic: 600, legendary: 1200 },
+} as const;
+
+/** 보급 캡슐 (8-2장). 1회 = 무기 하나의 조각 shardsPerDraw개 */
+export const CAPSULE = {
+  singlePrice: 100,
+  tenPrice: 900,
+  shardsPerDraw: 5,
+  /** 등급 확률 (%). 해금된 무기가 없는 등급은 빼고 다시 나눈다 */
+  rarityWeights: { common: 45, rare: 40, epic: 15, legendary: 0 },
+} as const;
+
+/** 온라인: 닉네임·친구 그룹 (12-1, 12-2장) */
+export const ONLINE = {
+  nicknameMin: 2,
+  nicknameMax: 8,
+  groupCodeLength: 6,
+  /** 헷갈리는 0/O, 1/I 를 뺀 글자 */
+  groupCodeChars: 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789',
+  groupMaxMembers: 20,
+  /** 서버 응답을 기다리는 최대 시간 (ms) */
+  requestTimeoutMs: 8000,
+} as const;
+
+/** 클라우드 저장 (11-2장) */
+export const CLOUD_SAVE = {
+  /** 저장이 바뀐 뒤 클라우드에 올리는 최소 간격 (ms) */
+  minGapMs: 10_000,
+} as const;
+
+/** 무한 모드 (5-6장). 4-4 시작값: 친구들이 해본 뒤 조정 */
+export const ENDLESS = {
+  /** 이 스테이지의 기본 체력·속도·돌진으로 시작 */
+  startStage: 50,
+  /** 화면 배치(하단형, 로봇 3대)와 열차 모양은 이 스테이지 것을 쓴다 */
+  layoutStage: 49,
+  /** 칸 체력 = 시작 스테이지 기본 체력 × normalHpMul × hpGrowth^(지난 시간 / growthEverySec) */
+  normalHpMul: 3,
+  headHpMul: 8,
+  growthEverySec: 30,
+  hpGrowth: 1.15,
+  /** 속도 배수 = 1 + speedGrowth × (지난 시간 / growthEverySec), 최대 maxSpeedMul */
+  speedGrowth: 0.03,
+  maxSpeedMul: 2,
+  /** 처음 칸 수 (머리 포함) */
+  initialSegments: 60,
+  /** 살아있는 칸이 이보다 적어지면 뒤에 batch개를 이어 붙인다 */
+  keepAlive: 45,
+  batch: 20,
+  supplyEvery: 12,
+  /** 부서진 칸이 이만큼 쌓이면 정리 (메모리·속도) */
+  pruneEvery: 60,
+} as const;
+
+/** 주간 무한 모드 랭킹 보상 (8-4장): 그룹 내 1~3위, 그 밖 참가자 */
+export const WEEKLY_REWARD = {
+  rankNuts: [150, 100, 70],
+  participationNuts: 30,
+} as const;
+
+/** 랭킹 (12-3, 12-6장) */
+export const RANKING = {
+  /** 랭킹을 다시 읽기 전 최소 간격 (ms) */
+  cacheMs: 60_000,
+} as const;
+
+/** 공동 레이드 (13장, 6단계). 6단계 시작값: 친구들이 해본 뒤 조정 */
+export const RAID = {
+  /** 한 판 제한 시간 (초, 게임 시간) */
+  runSeconds: 90,
+  /** 하루 도전 횟수 (05:00 초기화) */
+  triesPerDay: 3,
+  /** 보스 체력 = 예상 1판 데미지 × 인원 × 하루 도전 × daysToKill */
+  daysToKill: 4,
+  /**
+   * 예상 1판 데미지 = 레이드 레벨 기본 체력 × 레이드 레벨이 속한 월드의 값.
+   * 6단계 자동 전투 측정 (#sim=raid, 카드 Lv = 1 + 0.3 × (레벨 − 1), 레벨마다 2~3판 중간값).
+   * 월드 4·5는 로봇이 2·3대라 크게 뛴다
+   */
+  expectedDamageMulByWorld: [95, 150, 160, 550, 950],
+  /** 레이드 레벨 = 그룹원 도전 스테이지(클리어 + 1) 평균. 이 범위로 자름 */
+  minLevel: 1,
+  maxLevel: 50,
+  /** 호위칸 체력 = 레이드 레벨 기본 체력 × escortHpMul */
+  escortHpMul: 2,
+  supplyEvery: 12,
+  /** 처음 칸 수 (보스 포함), 살아있는 칸이 keepAlive보다 적으면 batch개를 뒤에 붙임 */
+  initialSegments: 40,
+  keepAlive: 30,
+  batch: 15,
+  pruneEvery: 60,
+  /** 이동 속도 = 레이드 레벨 속도 × speedMul */
+  speedMul: 1,
+  /** 보스가 방어선에 닿으면 행렬 전체를 이만큼 뒤로 (패배 없음) */
+  pushBack: 900,
+  /** 보스에게 호위칸 1칸 체력만큼 피해를 줄 때마다 호위칸 1칸 경험치 */
+  bossXpPerEscortHp: 1,
+  /** 보상 (사용자 결정 "추천안"): 처치 시 전원 killNuts, 기여도 1~3위 추가. 못 잡으면 깎은 비율만큼 */
+  killNuts: 200,
+  rankBonusNuts: [150, 100, 70],
+  /** 그룹 문서에서 레이드 상태를 다시 읽기 전 최소 간격 (ms) */
+  cacheMs: 30_000,
+} as const;
