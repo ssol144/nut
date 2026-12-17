@@ -1,11 +1,11 @@
 /**
  * 8-2 열차 두 대: 나오는 판, 칸 나누기, 반쪽 화면 경로. 테마·Phaser와 무관한 순수 계산.
  */
-import { PATH, SCREEN, STAGE_FORMULA, TWIN } from '../config/balance';
+import { PATH, SCREEN, STAGE_FORMULA, TWIN, type TwinEntryId } from '../config/balance';
 import type { SegmentSpec } from '../config/stages';
-import { ChainPath, dedupe, mirrorX, rowPoints, type Vec } from './chainPath';
+import { ChainPath, appendRounded, dedupe, mirrorX, rowPoints, type Vec } from './chainPath';
 
-export type TwinEntry = 'top' | 'wall';
+export type TwinEntry = TwinEntryId;
 
 export function isTwinStage(world: number, indexInWorld: number): boolean {
   return (TWIN.indicesByWorld[world] ?? []).includes(indexInWorld);
@@ -46,6 +46,24 @@ export function splitSegments(specs: SegmentSpec[]): [SegmentSpec[], SegmentSpec
 /** 왼쪽 절반 경로. 오른쪽 열차는 좌우 반전 */
 export function buildTwinHalfPath(entry: TwinEntry): ChainPath {
   const o = TWIN;
+  if (entry === 'colOut' || entry === 'colIn') {
+    // 세로 기둥: 가로 줄 계산을 x·y를 바꿔 씀 (기둥 사이 반원은 위·아래로 튀어나옴)
+    const fromOuter = entry === 'colOut';
+    const xs = Array.from({ length: o.columns }, (_, i) => {
+      const t = i / (o.columns - 1);
+      return fromOuter ? o.outer + (o.inner - o.outer) * t : o.inner - (o.inner - o.outer) * t;
+    });
+    const cols = rowPoints(xs, o.colTopY, o.colBottomY, true, PATH.arcSteps).map((q) => ({ x: q.y, y: q.x }));
+    let pts: Vec[] = [{ x: xs[0], y: PATH.entryY }, ...cols];
+    // 마지막 기둥 아래에서 꺾어 아래쪽 절반을 가로 지그재그로
+    const ys = Array.from({ length: o.colRows }, (_, i) => o.colRowsTopY + ((o.bottomY - o.colRowsTopY) * i) / (o.colRows - 1));
+    const rows = rowPoints(ys, o.outer, o.inner, !fromOuter, PATH.arcSteps);
+    pts = appendRounded(pts, [rows[0], rows[1]], o.colCornerRadius);
+    pts.push(...rows.slice(2));
+    const last = pts[pts.length - 1];
+    pts.push({ x: last.x, y: PATH.defenseY });
+    return new ChainPath(dedupe(pts));
+  }
   const ys = Array.from({ length: o.rows }, (_, i) => o.topY + ((o.bottomY - o.topY) * i) / (o.rows - 1));
   // top: 가운데 틈 위에서 내려와 바깥쪽으로 / wall: 옆 벽에서 안쪽으로
   const fromOuter = entry === 'wall';

@@ -88,9 +88,10 @@ export interface Layout {
   robots: RobotSlot[];
   /**
    * 8-2 열차 두 대 (해당 판만). paths = 왼쪽·오른쪽 열차 경로,
-   * speedMul = 방어선까지 걸리는 시간이 한 대일 때와 같도록 곱하는 속도 배수
+   * speedMuls = 열차마다 곱하는 속도 배수: 방어선까지 걸리는 시간이 한 대일 때 ÷ 속도 추가 배수(TWIN)가 되게
+   * (경로 길이가 달라도 두 열차가 같은 때에 닿음)
    */
-  twin?: { paths: [ChainPath, ChainPath]; speedMul: number };
+  twin?: { paths: [ChainPath, ChainPath]; speedMuls: [number, number] };
 }
 
 export function layoutKindFor(indexInWorld: number): LayoutKind {
@@ -248,6 +249,7 @@ export function buildLayout(stage: StageDef): Layout {
 
 function twinOf(stage: StageDef, single: ChainPath): Layout['twin'] {
   const paths = buildTwinPaths(stage.world, stage.indexInWorld);
-  const len = Math.max(paths[0].length, paths[1].length);
-  return { paths, speedMul: (len / single.length) * TWIN.speedBoost };
+  const boost = TWIN.speedBoostByWorld[stage.world] ?? TWIN.speedBoost;
+  const mul = (p: ChainPath) => (p.length / single.length) * boost;
+  return { paths, speedMuls: [mul(paths[0]), mul(paths[1])] };
 }

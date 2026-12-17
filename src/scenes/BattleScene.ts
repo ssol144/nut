@@ -297,7 +297,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       this.trains = parts.map((specs, k) => ({
         chain: new Chain(specs, chainOpts),
         path: twin.paths[k],
-        speedMul: twin.speedMul,
+        speedMul: twin.speedMuls[k],
       }));
     } else {
       this.trains = [{ chain: new Chain(this.stage.segments, chainOpts), path: this.path, speedMul: 1 }];
