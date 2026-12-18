@@ -43,6 +43,11 @@ export function images(): Record<string, string> {
     'tex-proj-drone': url('drone'),
     'tex-icon-coin': url('coin'),
     'tex-icon-goldNut': url('nut'),
+    'tex-icon-chest': url('chest'),
+    'tex-icon-chestOpen': url('chest-open'),
+    'tex-icon-lock': url('lock'),
+    'tex-icon-pause': url('pause'),
+    'tex-icon-gear': url('gear'),
     [IMG.car]: url('car'),
     [IMG.link]: url('link'),
     [IMG.supply]: url('supply'),
@@ -51,6 +56,8 @@ export function images(): Record<string, string> {
     out[`tex-bg-${w}`] = url(`bg-${w}`);
     out[IMG.loco(w)] = url(`loco-${w}`);
   }
+  for (const t of ['shop', 'cards', 'battle', 'quest', 'ranking']) out[`tex-icon-tab.${t}`] = url(`tab-${t}`);
+  for (let w = 1; w <= 5; w++) out[`tex-boss-${w}`] = url(`boss-${w}`);
   for (const c of CRITTERS) out[IMG.critter(c)] = url(`critter-${c}`);
   for (const r of ['common', 'rare', 'epic', 'legendary']) out[`tex-frame-${r}`] = url(`frame-${r}`);
   return out;

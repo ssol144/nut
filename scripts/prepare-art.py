@@ -49,10 +49,10 @@ def sprite(rel, keep=0.04):
     return im.crop(im.getbbox())
 
 
-def split(rel):
-    """한 장에 여러 개가 그려진 그림 → 왼쪽부터 조각 목록"""
+def split(rel, join=4):
+    """한 장에 여러 개가 그려진 그림 → 왼쪽부터 조각 목록 (join px 안에 붙은 조각은 하나로)"""
     a = np.array(Image.open(find(rel)).convert('RGBA'))
-    m = ndimage.binary_closing(a[..., 3] > 60, iterations=4)
+    m = ndimage.binary_dilation(a[..., 3] > 60, iterations=join)
     lab, n = ndimage.label(m)
     sz = ndimage.sum(m, lab, range(1, n + 1))
     parts = []
@@ -216,5 +216,39 @@ def app_icons():
     out(os.path.join(pub, 'favicon-32.png'), masked(32, False))
     print('앱 아이콘 저장')
 
+
+
+# 3차로 받은 그림 (대화로 받은 webp, 투명 배경)
+# 보스 5종 (옆모습, 오른쪽이 앞). 월드 색에 맞춰 배정: 1 달(푸른 해골) 2 화성(녹슨 숫양 뿔) 3 소행성(긴 해골 열차) 4 기계(톱니) 5 블랙홀(보라 수정)
+for name, rel in [
+    ('boss-1', '보스_해골.webp'),
+    ('boss-2', '보스_숫양뿔.webp'),
+    ('boss-3', '보스_긴해골.webp'),
+    ('boss-4', '보스_톱니.webp'),
+    ('boss-5', '보스_보라수정.webp'),
+]:
+    save(fit(sprite(rel), 150), name)
+
+# 하단 탭 아이콘 5종 (한 장에 왼쪽부터 상점·스킬 카드·전투·퀘스트·랭킹), 버튼 아이콘 4종 (상자·자물쇠·일시정지·톱니)
+for name, part in zip(['tab-shop', 'tab-cards', 'tab-battle', 'tab-quest', 'tab-ranking'], split('탭아이콘5.webp', 20)):
+    save(fit(part, 64), name)
+chest, lock, pause, gear = split('아이콘4.webp', 30)
+def brighten(im, k=1.7):
+    """어두운 남색 칸 위에서도 보이게 밝게 (자물쇠·톱니·상자)"""
+    a = np.array(im).astype(float)
+    a[..., :3] = np.clip(a[..., :3] * k + 20, 0, 255)
+    return Image.fromarray(a.astype('uint8'))
+
+
+chest, lock, pause, gear = [brighten(x) for x in (chest, lock, pause, gear)]
+save(fit(chest, 48), 'chest')
+# 열린(받은) 상자: 같은 그림을 금색으로
+c = np.array(fit(chest, 48)).astype(float)
+lum = c[..., :3].mean(-1, keepdims=True) / 255
+c[..., :3] = np.clip(lum * np.array([255, 200, 70]) * 1.5, 0, 255)
+save(Image.fromarray(c.astype('uint8')), 'chest-open')
+save(fit(lock, 48), 'lock')
+save(fit(pause, 46), 'pause')
+save(fit(gear, 48), 'gear')
 
 app_icons()
