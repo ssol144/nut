@@ -35,7 +35,7 @@ export class ShopScene extends Phaser.Scene {
   create(): void {
     this.popup = undefined;
     ensureWorldTextures(this, 1);
-    addBackground(this, TEX.background(1));
+    addBackground(this);
     this.add.rectangle(0, 0, W, H, P.hex.overlay, 0.45).setOrigin(0, 0);
     this.topBar = createTopBar(this);
     createTabBar(this, 'shop');

@@ -63,6 +63,9 @@ export const COLORS = {
 export const palette: Palette = {
   battleDim: 0.18,
   menuDim: 0.42,
+  btnGoodTint: 0x8cffa0,
+  btnDangerTint: 0xff8a8a,
+  bossPanelTint: 0xffa0a8,
   css: {
     hpPlate: 'rgba(20, 26, 43, 0.8)',
     hudText: '#EAF0FF',

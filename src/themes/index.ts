@@ -26,6 +26,10 @@ export const TEX = {
   bossBackground: 'tex-bg-boss',
   /** 9단계 카드 테두리 그림 (등급별, 가운데가 빈 9조각용) */
   cardFrame: (rarity: string) => `tex-frame-${rarity}`,
+  /** 9-4 메뉴 화면 배경 (그림이 없으면 월드 1 배경) */
+  menuBackground: 'tex-bg-menu',
+  /** 9-4 화면 UI 조각 (btn-orange·btn-blue·btn-purple·btn-gray·panel·panel-on·topbar·tab-on·tabbar·pill) */
+  ui: (name: string) => `tex-ui-${name}`,
   warehouse: 'tex-warehouse',
   nutPile: 'tex-nut-pile',
 } as const;

@@ -2,7 +2,7 @@
 사용자가 준 AI 그림(zip을 푼 폴더)을 게임용 그림으로 만든다 (9단계).
 - 오른쪽 아래 AI 표시(✦)를 지우고, 그림 둘레 빈 곳을 잘라낸 뒤 게임에서 쓰는 크기로 줄여 webp로 저장한다.
 - 그림이 바뀌었을 때만 개발 PC에서 실행하고 결과(src/themes/mecha/assets)를 커밋한다. APK 빌드 때는 실행하지 않는다.
-실행: python3 -I scripts/prepare-art.py <첫 zip 폴더> <추가 zip 폴더>
+실행: python3 -I scripts/prepare-art.py <첫 zip 폴더> <추가 zip 폴더> <채팅 그림 폴더>
 필요: Python 3, Pillow, numpy, scipy
 """
 import os
@@ -253,5 +253,25 @@ save(fit(gear, 48), 'gear')
 
 # 레이드 호위칸: 위에서 본 차 (오른쪽이 앞, 사용자 결정 "레이드 호위칸으로")
 save(fit(sprite('위에서본차.webp'), 160), 'raid-car')
+
+# 화면 UI (9-4): 격납고 배경 + UI 키트 한 장(1024×1024, 투명)에서 좌표로 잘라냄
+save(background('격납고배경.webp'), 'bg-lobby')
+kit = Image.open(find('UI키트.webp')).convert('RGBA')
+for name, box in [
+    ('ui-btn-orange', (49, 49, 490, 207)),
+    ('ui-btn-blue', (534, 49, 975, 207)),
+    ('ui-btn-purple', (105, 236, 434, 392)),
+    ('ui-btn-gray', (534, 236, 975, 392)),
+    ('ui-panel', (49, 423, 490, 614)),
+    ('ui-panel-on', (521, 410, 988, 627)),
+    ('ui-topbar', (49, 716, 782, 834)),
+    ('ui-tab-on', (809, 688, 988, 858)),
+    ('ui-tabbar', (49, 865, 733, 982)),
+]:
+    save(kit.crop(box), name)
+# 숫자 칸: 가운데 AI 표시(✦)가 있어서 깨끗한 세로줄로 가운데를 덮음
+pill = np.array(kit.crop((772, 878, 975, 966)))
+pill[:, 62:157] = pill[:, 58:59]
+save(Image.fromarray(pill), 'ui-pill')
 
 app_icons()

@@ -37,7 +37,7 @@ export class CardsScene extends Phaser.Scene {
 
   create(): void {
     ensureWorldTextures(this, 1);
-    addBackground(this, TEX.background(1));
+    addBackground(this);
     this.add.rectangle(0, 0, W, H, P.hex.overlay, 0.45).setOrigin(0, 0);
     this.topBar = createTopBar(this);
     makeText(this, W / 2, TOP_BAR_H + 45, T.cards.title, 40, P.css.title, '900');

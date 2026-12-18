@@ -30,7 +30,7 @@ export class LoginScene extends Phaser.Scene {
 
   create(): void {
     ensureWorldTextures(this, 1);
-    addBackground(this, TEX.background(1));
+    addBackground(this);
     this.add.rectangle(0, 0, W, H, P.hex.overlay, 0.45).setOrigin(0, 0);
     makeText(this, W / 2, 330, T.gameTitle, 84, P.css.title, '900');
     this.add.image(W / 2, 520, TEX.player).setScale(1.6);

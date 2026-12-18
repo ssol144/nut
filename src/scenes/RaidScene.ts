@@ -40,7 +40,7 @@ export class RaidScene extends Phaser.Scene {
 
   create(): void {
     ensureWorldTextures(this, 1);
-    const bg = addBackground(this, TEX.background(1));
+    const bg = addBackground(this);
     this.add.rectangle(0, 0, W, H, P.hex.overlay, 0.5).setOrigin(0, 0);
     this.topBar = createTopBar(this);
     createTabBar(this, 'battle');

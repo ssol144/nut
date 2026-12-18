@@ -62,6 +62,10 @@ export function images(): Record<string, string> {
   for (let w = 1; w <= 5; w++) out[`tex-boss-${w}`] = url(`boss-${w}`);
   for (const c of CRITTERS) out[IMG.critter(c)] = url(`critter-${c}`);
   for (const r of ['common', 'rare', 'epic', 'legendary']) out[`tex-frame-${r}`] = url(`frame-${r}`);
+  // 9-4 화면 UI: 메뉴 배경(격납고), 버튼·판·상단 바·하단 탭·숫자 칸
+  out['tex-bg-menu'] = url('bg-lobby');
+  for (const k of ['btn-orange', 'btn-blue', 'btn-purple', 'btn-gray', 'panel', 'panel-on', 'topbar', 'tab-on', 'tabbar', 'pill'])
+    out[`tex-ui-${k}`] = url(`ui-${k}`);
   return out;
 }
 

@@ -72,7 +72,7 @@ import { showDevMenu } from './DevMenu';
 import { submitEndlessRun, submitStageRun } from '../online/leaderboard';
 import { submitRaidDamage, type RaidRun } from '../online/raid';
 import type { ResultData } from './ResultScene';
-import { FONT } from './ui';
+import { buttonSkin, FONT } from './ui';
 import { showUpgradeOverlay } from './UpgradeOverlay';
 
 type State = 'ready' | 'playing' | 'paused' | 'picking' | 'reviving' | 'ended';
@@ -1765,9 +1765,17 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   }
 
   private addButton(c: Phaser.GameObjects.Container, x: number, y: number, label: string, onTap: () => void): void {
-    const bg = this.add.rectangle(0, 0, 230, 86, P.hex.button, 1).setStrokeStyle(4, P.hex.buttonEdge, 0.9);
+    const skin = buttonSkin(this, P.hex.button, 230, 86);
+    const bg = skin ?? this.add.rectangle(0, 0, 230, 86, P.hex.button, 1).setStrokeStyle(4, P.hex.buttonEdge, 0.9);
     const t = this.add
-      .text(0, 0, label, { fontFamily: FONT, fontSize: '30px', fontStyle: '800', color: P.css.title })
+      .text(0, 0, label, {
+        fontFamily: FONT,
+        fontSize: '30px',
+        fontStyle: '800',
+        color: P.css.title,
+        stroke: P.css.numberStroke,
+        strokeThickness: skin ? 5 : 0,
+      })
       .setOrigin(0.5);
     const btn = this.add.container(x, y, [bg, t]).setSize(230, 86).setInteractive({ useHandCursor: true });
     btn.on('pointerdown', () => btn.setScale(0.95));

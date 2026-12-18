@@ -15,7 +15,7 @@ import { myPower, powerGrade, recommendedPower } from '../core/progression';
 import { theme, TEX } from '../themes';
 import { ensureWorldTextures } from './BootScene';
 import { showDevMenu } from './DevMenu';
-import { createTabBar, createTopBar, FONT, makeButton, makeText, onFiveTaps, toast, addBackground } from './ui';
+import { createTabBar, createTopBar, FONT, makeButton, makeText, onFiveTaps, toast, addBackground, addFrame, buttonSkin } from './ui';
 
 const W = SCREEN.width;
 const H = SCREEN.height;
@@ -32,7 +32,6 @@ export class LobbyScene extends Phaser.Scene {
   private save!: SaveData;
   private world = 1;
   private selected = 1;
-  private bg!: Phaser.GameObjects.Image;
   private topBar!: { refresh: () => void };
   private worldLayer!: Phaser.GameObjects.Container;
   private stageLayer!: Phaser.GameObjects.Container;
@@ -55,7 +54,7 @@ export class LobbyScene extends Phaser.Scene {
 
   create(): void {
     ensureWorldTextures(this, this.world);
-    this.bg = addBackground(this, TEX.background(this.world));
+    addBackground(this);
     this.add.rectangle(0, 0, W, H, P.hex.overlay, 0.35).setOrigin(0, 0);
 
     this.topBar = createTopBar(this);
@@ -133,7 +132,6 @@ export class LobbyScene extends Phaser.Scene {
     this.save = getSave();
     this.topBar.refresh();
     ensureWorldTextures(this, this.world);
-    this.bg.setTexture(TEX.background(this.world));
     this.drawWorldTabs();
     this.drawStages();
     const s = buildStage(this.selected);
@@ -163,12 +161,21 @@ export class LobbyScene extends Phaser.Scene {
         .rectangle(x, 262, tw, 64, on ? P.hex.buttonEdge : P.hex.button, on ? 0.95 : 0.9)
         .setStrokeStyle(3, P.hex.buttonEdge, open ? 0.8 : 0.25)
         .setInteractive({ useHandCursor: true });
+      // 9-4 그림 버튼: 고른 월드 주황, 열림 파랑, 잠김 회색 (누르는 판정은 위 사각형)
+      const skin = buttonSkin(this, on ? P.hex.rarity.epic : open ? P.hex.button : P.hex.panel, tw, 64);
+      if (skin) {
+        bg.setFillStyle(0, 0.001).setStrokeStyle();
+        skin.setPosition(x, 262);
+        this.worldLayer.add(skin);
+      }
       const label = this.add
         .text(x, 262, open ? `${w}` : '', {
           fontFamily: FONT,
           fontSize: '30px',
           fontStyle: '900',
-          color: on ? P.css.numberStroke : P.css.title,
+          color: on && !skin ? P.css.numberStroke : P.css.title,
+          stroke: P.css.numberStroke,
+          strokeThickness: skin ? 5 : 0,
         })
         .setOrigin(0.5);
       this.worldLayer.add([bg, label]);
@@ -213,6 +220,13 @@ export class LobbyScene extends Phaser.Scene {
       .rectangle(0, 0, CELL_W, CELL_H, sel ? P.hex.button : P.hex.panel, open ? 0.95 : 0.55)
       .setStrokeStyle(sel ? 5 : 3, edge, open ? (sel ? 1 : 0.6) : 0.2);
     const c = this.add.container(x, y, [bg]).setSize(CELL_W, CELL_H);
+    // 9-4 판 그림: 고른 칸은 빛나는 판, 보스 칸은 빨간 빛을 곱함
+    const frame = addFrame(this, TEX.ui(sel ? 'panel-on' : 'panel'), CELL_W + (sel ? 14 : 0), CELL_H + (sel ? 14 : 0), 56, 0.5, true);
+    if (frame) {
+      bg.setVisible(false);
+      if (def.isBoss && !sel) for (const part of frame.list as Phaser.GameObjects.Image[]) part.setTint(P.bossPanelTint);
+      c.add(frame);
+    }
     const num = this.add
       .text(-CELL_W / 2 + 22, -20, `${def.world}-${def.indexInWorld}`, {
         fontFamily: FONT,

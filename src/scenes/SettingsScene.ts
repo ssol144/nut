@@ -13,10 +13,10 @@ import { isOnlineConfigured } from '../online/firebase';
 import { clearRankingCache } from '../online/leaderboard';
 import { cachedGroupInfo, cachedProfile, clearProfileCache, loadGroup } from '../online/groups';
 import { getSave, setSave, updateSave } from '../platform/storage';
-import { theme, TEX } from '../themes';
+import { theme } from '../themes';
 import { ensureWorldTextures } from './BootScene';
 import { showTextDialog } from './textDialog';
-import { buttonLabel, FONT, makeButton, makeText, toast, addBackground } from './ui';
+import { buttonLabel, setButtonFill, FONT, makeButton, makeText, toast, addBackground } from './ui';
 
 const W = SCREEN.width;
 const H = SCREEN.height;
@@ -42,7 +42,7 @@ export class SettingsScene extends Phaser.Scene {
 
   create(): void {
     ensureWorldTextures(this, 1);
-    addBackground(this, TEX.background(1));
+    addBackground(this);
     this.add.rectangle(0, 0, W, H, P.hex.overlay, 0.55).setOrigin(0, 0);
     makeText(this, W / 2, 110, T.settings.title, 52, P.css.title, '900');
 
@@ -154,7 +154,7 @@ export class SettingsScene extends Phaser.Scene {
     const paint = () => {
       const on = getSave().settings[key];
       buttonLabel(b).setText(on ? T.settings.on : T.settings.off);
-      (b.list[0] as Phaser.GameObjects.Rectangle).setFillStyle(on ? P.hex.rarity.common : P.hex.button, 1);
+      setButtonFill(b, on ? P.hex.rarity.common : P.hex.panel);
     };
     paint();
   }

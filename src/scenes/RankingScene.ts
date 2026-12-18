@@ -47,7 +47,7 @@ export class RankingScene extends Phaser.Scene {
 
   create(): void {
     ensureWorldTextures(this, 1);
-    addBackground(this, TEX.background(1));
+    addBackground(this);
     this.add.rectangle(0, 0, W, H, P.hex.overlay, 0.45).setOrigin(0, 0);
     createTopBar(this);
     createTabBar(this, 'ranking');

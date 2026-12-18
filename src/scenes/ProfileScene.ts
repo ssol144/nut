@@ -12,7 +12,7 @@ import { currentAccount } from '../online/auth';
 import { applyStartupSync, planStartupSync } from '../online/cloudSave';
 import { cachedProfile, ensureGlobalGroup, loadGroup, loadProfile, saveNickname } from '../online/groups';
 import { clearRankingCache, syncMyBoardEntries } from '../online/leaderboard';
-import { theme, TEX } from '../themes';
+import { theme } from '../themes';
 import { ensureWorldTextures } from './BootScene';
 import { showTextDialog } from './textDialog';
 import { buttonLabel, FONT, makeButton, makeText, toast, addBackground } from './ui';
@@ -125,7 +125,7 @@ export class ProfileScene extends Phaser.Scene {
 
   create(): void {
     ensureWorldTextures(this, 1);
-    addBackground(this, TEX.background(1));
+    addBackground(this);
     this.add.rectangle(0, 0, W, H, P.hex.overlay, 0.55).setOrigin(0, 0);
     if (this.mode === 'group') void this.joinAll();
     else this.drawNickStep(this.message);

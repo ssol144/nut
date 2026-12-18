@@ -35,6 +35,11 @@ export interface Palette {
   battleDim: number;
   /** 9단계: 메뉴 화면 배경 그림을 덮는 검은 막의 진하기 */
   menuDim: number;
+  /** 9-4: 초록(가능) 버튼은 파랑 그림에, 빨강(위험) 버튼은 주황 그림에 곱하는 색 */
+  btnGoodTint: number;
+  btnDangerTint: number;
+  /** 9-4: 로비 보스 칸 판 그림에 곱하는 색 */
+  bossPanelTint: number;
   /** Phaser 색 숫자 */
   hex: {
     bg: number;
