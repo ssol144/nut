@@ -20,6 +20,11 @@ export interface SegView {
   link?: Phaser.GameObjects.Image;
   /** 9단계: 2안 적은 돌지 않고 가는 쪽을 봄 (숫자는 그림 아래) */
   upright?: boolean;
+  /** 2안 적: 옆모습·정면 텍스처와 그릴 크기 (내려올 때 정면) */
+  sideKey?: string;
+  frontKey?: string;
+  artSize?: number;
+  facingFront?: boolean;
   /** 숫자를 그림 중심에서 아래로 얼마나 내릴지 */
   labelDy?: number;
   /** 칸 그림에 늘 곱하는 색 (없으면 원래 색) */

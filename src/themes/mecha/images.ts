@@ -14,6 +14,7 @@ const url = (name: string): string => {
 /** 그림 텍스처 이름 */
 export const IMG = {
   critter: (name: string) => `img-critter-${name}`,
+  critterFront: (name: string) => `img-critter-${name}-front`,
   loco: (world: number) => `img-loco-${world}`,
   car: 'img-car',
   raidCar: 'img-raid-car',
@@ -24,6 +25,9 @@ export const IMG = {
 const CRITTERS = ['chick', 'cheese', 'slime', 'pot', 'crow', 'owl', 'bug', 'larva'] as const;
 
 /** 월드별 적 3종 (첫째가 머리). 미리보기 C안 + 곤충·애벌레 */
+/** 내려올 때 정면 그림을 쓰는 캐릭터 (사용자 결정 "비슷한 4종만 정면": 나머지 4종은 받은 정면 그림이 옆모습과 다른 캐릭터처럼 보임) */
+const FRONT_CRITTERS: readonly string[] = ['cheese', 'larva', 'bug', 'pot'];
+
 const WORLD_CRITTERS: readonly (readonly string[])[] = [
   ['chick', 'cheese', 'slime'],
   ['pot', 'larva', 'chick'],
@@ -61,6 +65,7 @@ export function images(): Record<string, string> {
   for (const t of ['shop', 'cards', 'battle', 'quest', 'ranking']) out[`tex-icon-tab.${t}`] = url(`tab-${t}`);
   for (let w = 1; w <= 5; w++) out[`tex-boss-${w}`] = url(`boss-${w}`);
   for (const c of CRITTERS) out[IMG.critter(c)] = url(`critter-${c}`);
+  for (const c of FRONT_CRITTERS) out[IMG.critterFront(c)] = url(`critter-${c}-front`);
   for (const r of ['common', 'rare', 'epic', 'legendary']) out[`tex-frame-${r}`] = url(`frame-${r}`);
   // 9-4 화면 UI: 메뉴 배경(격납고), 버튼·판·상단 바·하단 탭·숫자 칸
   out['tex-bg-menu'] = url('bg-lobby');
@@ -115,6 +120,7 @@ export function enemyArt(world: number, indexInWorld: number, mode: 'stage' | 'e
     style: 'critter',
     head: IMG.critter(kind),
     body: [IMG.critter(kind)],
+    ...(FRONT_CRITTERS.includes(kind) ? { front: IMG.critterFront(kind) } : {}),
     supply: IMG.supply,
     link: IMG.link,
     headSize: 74,

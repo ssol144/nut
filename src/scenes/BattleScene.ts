@@ -675,6 +675,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
         link,
         upright,
         labelDy: plate ? artSize * 0.46 : 0,
+        ...(art?.front && seg.type !== 'supply' ? { sideKey: key, frontKey: art.front, artSize } : {}),
         baseTint,
       };
       this.fitLabel(view);
@@ -1337,7 +1338,19 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       if (v.upright) {
         // 2안 적: 돌지 않고 가는 쪽(왼쪽·오른쪽)을 봄. 위아래로 갈 때는 보던 쪽 그대로
         const c = Math.cos(pose.angle);
-        const flip = c < -0.2 ? true : c > 0.2 ? false : v.sprite.flipX;
+        if (v.frontKey && v.sideKey && v.artSize) {
+          // 아래로 내려올 때는 정면 그림 (흔들리지 않게 들어갈 때·나올 때 기준을 다르게)
+          const s = Math.sin(pose.angle);
+          const front = v.facingFront ? s > 0.5 : s > 0.8;
+          if (front !== !!v.facingFront) {
+            v.facingFront = front;
+            const k = front ? v.frontKey : v.sideKey;
+            v.sprite.setTexture(k);
+            v.sprite.setScale(v.artSize / Math.max(v.sprite.width, v.sprite.height));
+            v.shadow?.setTexture(k).setScale(v.sprite.scaleX);
+          }
+        }
+        const flip = v.facingFront ? false : c < -0.2 ? true : c > 0.2 ? false : v.sprite.flipX;
         v.sprite.setPosition(pose.x, pose.y).setRotation(0).setFlipX(flip);
         v.shadow?.setPosition(pose.x + FX.shadowDx, pose.y + FX.shadowDy).setRotation(0).setFlipX(flip);
       } else {

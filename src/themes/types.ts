@@ -421,6 +421,8 @@ export interface EnemyArt {
   head: string;
   /** 머리 뒤 칸 그림 (칸 번호 순서로 돌려 씀) */
   body: string[];
+  /** critter: 아래로 내려올 때 쓰는 정면 그림 (머리·몸 공통, 없으면 늘 옆모습) */
+  front?: string;
   supply: string;
   /** 칸 사이 연결고리 */
   link?: string;
