@@ -140,11 +140,11 @@ export class SettingsScene extends Phaser.Scene {
   private toggleRow(y: number, key: ToggleKey, label: string, desc?: string): void {
     addPanel(this, W / 2, y, 640, 90);
     this.add
-      .text(W / 2 - 296, desc ? y - 16 : y, label, { fontFamily: FONT, fontSize: '30px', fontStyle: '800', color: P.css.title })
+      .text(W / 2 - 296, desc ? y - 14 : y, label, { fontFamily: FONT, fontSize: '30px', fontStyle: '800', color: P.css.title })
       .setOrigin(0, 0.5);
     if (desc) {
       this.add
-        .text(W / 2 - 296, y + 22, desc, { fontFamily: FONT, fontSize: '18px', fontStyle: '700', color: P.css.subText })
+        .text(W / 2 - 296, y + 18, desc, { fontFamily: FONT, fontSize: '18px', fontStyle: '700', color: P.css.subText })
         .setOrigin(0, 0.5);
     }
     const b = makeButton(this, W / 2 + 230, y, '', () => {

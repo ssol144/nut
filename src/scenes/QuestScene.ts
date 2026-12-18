@@ -169,14 +169,14 @@ export class QuestScene extends Phaser.Scene {
       fontFamily: FONT, fontSize: '24px', fontStyle: '900', color: isToday ? P.css.gold : P.css.hudText,
     }).setOrigin(0.5);
     const last = i === 6;
-    this.add.image(x, y + (last ? -4 : 4), TEX.icon('goldNut')).setScale(0.9);
-    this.add.text(x, y + (last ? 38 : 52), `×${ATTENDANCE.nuts[i]}`, {
+    this.add.image(x, y + (last ? -10 : 4), TEX.icon('goldNut')).setScale(last ? 0.8 : 0.9);
+    this.add.text(x, y + (last ? 26 : 52), `×${ATTENDANCE.nuts[i]}`, {
       fontFamily: FONT, fontSize: '26px', fontStyle: '900', color: P.css.gold,
     }).setOrigin(0.5);
     if (i === 6) {
       this.add.text(x, y + h / 2 + 2, T.quest.epicShards(ATTENDANCE.day7EpicShards), {
         fontFamily: FONT, fontSize: '18px', fontStyle: '800', color: P.css.rarity.epic,
-      }).setOrigin(0.5, 1).setY(y + h / 2 - 4);
+      }).setOrigin(0.5, 1).setY(y + h / 2 - 14); // 판 그림 테두리(약 14px) 안쪽
     }
     if (done) {
       this.add.rectangle(x, y, w, h, 0x000000, 0.45);
