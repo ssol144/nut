@@ -254,6 +254,10 @@ save(fit(gear, 48), 'gear')
 # 레이드 호위칸: 위에서 본 차 (오른쪽이 앞, 사용자 결정 "레이드 호위칸으로")
 save(fit(sprite('위에서본차.webp'), 160), 'raid-car')
 
+# 랜덤 보급 무기 (보급 캡슐 그림): 카드·상점 아이콘·로봇 위 룰렛 표시 64. 어두운 회색이라 남색 칸 위에서 보이게 밝게
+gacha = sprite('랜덤보급무기.png')
+save(brighten(fit(gacha, 64), 1.35), 'gacha')
+
 # 화면 UI (9-4): 격납고 배경 + UI 키트 한 장(1024×1024, 투명)에서 좌표로 잘라냄
 save(background('격납고배경.webp'), 'bg-lobby')
 kit = Image.open(find('UI키트.webp')).convert('RGBA')

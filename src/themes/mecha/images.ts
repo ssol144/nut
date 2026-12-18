@@ -64,6 +64,9 @@ export function images(): Record<string, string> {
   for (const r of ['common', 'rare', 'epic', 'legendary']) out[`tex-frame-${r}`] = url(`frame-${r}`);
   // 9-4 화면 UI: 메뉴 배경(격납고), 버튼·판·상단 바·하단 탭·숫자 칸
   out['tex-bg-menu'] = url('bg-lobby');
+  // 랜덤 보급 무기: 카드 아이콘과 로봇 위 룰렛 표시
+  out['tex-icon-gacha'] = url('gacha');
+  out['tex-proj-gacha'] = url('gacha');
   for (const k of ['btn-orange', 'btn-blue', 'btn-purple', 'btn-gray', 'panel', 'panel-on', 'topbar', 'tab-on', 'tabbar', 'pill'])
     out[`tex-ui-${k}`] = url(`ui-${k}`);
   return out;
