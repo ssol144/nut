@@ -104,12 +104,19 @@ export class BootScene extends Phaser.Scene {
     super('Boot');
   }
 
+  /** 9단계: 사용자가 준 그림 파일을 먼저 불러온다 */
+  preload(): void {
+    const imgs = theme.images?.() ?? {};
+    for (const [key, url] of Object.entries(imgs)) this.load.image(key, url);
+  }
+
   create(): void {
     const hashStage = stageFromHash();
     const save = getSave();
     const stage = hashStage || maxPlayableStage(save);
     const world = Math.ceil(stage / STAGE_FORMULA.stagesPerWorld);
     const make = (key: string, draw: (g: G) => Size) => {
+      if (this.textures.exists(key)) return;
       const g = this.add.graphics();
       const size = draw(g);
       g.generateTexture(key, Math.ceil(size.w), Math.ceil(size.h));

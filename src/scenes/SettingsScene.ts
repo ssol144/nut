@@ -16,7 +16,7 @@ import { getSave, setSave, updateSave } from '../platform/storage';
 import { theme, TEX } from '../themes';
 import { ensureWorldTextures } from './BootScene';
 import { showTextDialog } from './textDialog';
-import { buttonLabel, FONT, makeButton, makeText, toast } from './ui';
+import { buttonLabel, FONT, makeButton, makeText, toast, addBackground } from './ui';
 
 const W = SCREEN.width;
 const H = SCREEN.height;
@@ -42,7 +42,7 @@ export class SettingsScene extends Phaser.Scene {
 
   create(): void {
     ensureWorldTextures(this, 1);
-    this.add.image(0, 0, TEX.background(1)).setOrigin(0, 0);
+    addBackground(this, TEX.background(1));
     this.add.rectangle(0, 0, W, H, P.hex.overlay, 0.55).setOrigin(0, 0);
     makeText(this, W / 2, 110, T.settings.title, 52, P.css.title, '900');
 

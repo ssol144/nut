@@ -16,7 +16,7 @@ import { getSave } from '../platform/storage';
 import { theme, TEX } from '../themes';
 import { ensureWorldTextures } from './BootScene';
 import { showTextDialog } from './textDialog';
-import { FONT, makeButton, makeText, toast } from './ui';
+import { FONT, makeButton, makeText, toast, addBackground } from './ui';
 
 const W = SCREEN.width;
 const H = SCREEN.height;
@@ -85,7 +85,7 @@ export class ResultScene extends Phaser.Scene {
     const r = d.rewards;
     const stage = buildStage(d.stage);
     ensureWorldTextures(this, stage.world);
-    this.add.image(0, 0, TEX.background(stage.world)).setOrigin(0, 0);
+    addBackground(this, TEX.background(stage.world));
     this.add.rectangle(0, 0, W, H, P.hex.overlay, 0.55).setOrigin(0, 0);
     this.add.rectangle(W / 2, H / 2, 620, RESULT_PANEL_H, P.hex.panel, 0.96).setStrokeStyle(4, P.hex.panelEdge, 0.7);
 
@@ -213,7 +213,7 @@ export class ResultScene extends Phaser.Scene {
   private createEndless(e: EndlessRewards): void {
     const d = this.d;
     ensureWorldTextures(this, 5);
-    this.add.image(0, 0, TEX.background(5)).setOrigin(0, 0);
+    addBackground(this, TEX.background(5));
     this.add.rectangle(0, 0, W, H, P.hex.overlay, 0.55).setOrigin(0, 0);
     this.add.rectangle(W / 2, H / 2, 620, RESULT_PANEL_H, P.hex.panel, 0.96).setStrokeStyle(4, P.hex.panelEdge, 0.7);
     makeText(this, W / 2, 190, T.result.endlessTitle, 56, P.css.title, '900');
@@ -254,7 +254,7 @@ export class ResultScene extends Phaser.Scene {
     const d = this.d;
     const R = T.raid;
     ensureWorldTextures(this, r.run.bossWorld);
-    this.add.image(0, 0, TEX.background(r.run.bossWorld)).setOrigin(0, 0);
+    addBackground(this, TEX.background(r.run.bossWorld));
     this.add.rectangle(0, 0, W, H, P.hex.overlay, 0.55).setOrigin(0, 0);
     this.add.rectangle(W / 2, H / 2, 620, RESULT_PANEL_H, P.hex.panel, 0.96).setStrokeStyle(4, P.hex.panelEdge, 0.7);
     makeText(this, W / 2, 180, r.killed ? R.killedTitle : R.resultTitle, 56, r.killed ? P.css.gold : P.css.title, '900');

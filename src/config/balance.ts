@@ -256,9 +256,9 @@ export const LASER = {
   fireRate: 9,
   bulletSpeed: 1500,
   bulletRadius: 7,
-  /** 양팔 포구 간격의 절반 (번갈아 발사) */
-  muzzleOffsetX: 40,
-  muzzleOffsetY: -38,
+  /** 양손 총구 간격의 절반 (번갈아 발사). 9단계 햄스터 그림의 총 위치 (예전 로봇 40) */
+  muzzleOffsetX: 31,
+  muzzleOffsetY: -66,
   /** 연발 줄 사이 가로 간격 */
   streamGap: 16,
   /** 관통 카드: 칸을 뚫을 때마다 피해 배수 (1 = 그대로) */

@@ -22,6 +22,8 @@ export const TEX = {
   debris: (kind: number) => `tex-debris-${kind}`,
   fx: (id: string) => `tex-fx-${id}`,
   background: (world: number) => `tex-bg-${world}`,
+  /** 보스판·레이드 배경 (그림이 없으면 월드 배경) */
+  bossBackground: 'tex-bg-boss',
   warehouse: 'tex-warehouse',
   nutPile: 'tex-nut-pile',
 } as const;

@@ -15,7 +15,7 @@ import { sortHits, type RaidHit } from '../core/raid';
 import { now } from '../platform/clock';
 import { theme, TEX } from '../themes';
 import { ensureWorldTextures } from './BootScene';
-import { createTabBar, createTopBar, FONT, makeButton, makeText, TAB_BAR_H, TOP_BAR_H } from './ui';
+import { createTabBar, createTopBar, FONT, makeButton, makeText, TAB_BAR_H, TOP_BAR_H, addBackground } from './ui';
 
 const W = SCREEN.width;
 const H = SCREEN.height;
@@ -47,7 +47,7 @@ export class RankingScene extends Phaser.Scene {
 
   create(): void {
     ensureWorldTextures(this, 1);
-    this.add.image(0, 0, TEX.background(1)).setOrigin(0, 0);
+    addBackground(this, TEX.background(1));
     this.add.rectangle(0, 0, W, H, P.hex.overlay, 0.45).setOrigin(0, 0);
     createTopBar(this);
     createTabBar(this, 'ranking');

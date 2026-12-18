@@ -8,7 +8,7 @@ import { setGuest, signInWithGoogle } from '../online/auth';
 import { theme, TEX } from '../themes';
 import { ensureWorldTextures } from './BootScene';
 import { routeAfterLogin } from './ProfileScene';
-import { buttonLabel, FONT, makeButton, makeText, toast } from './ui';
+import { buttonLabel, FONT, makeButton, makeText, toast, addBackground } from './ui';
 
 const W = SCREEN.width;
 const H = SCREEN.height;
@@ -30,7 +30,7 @@ export class LoginScene extends Phaser.Scene {
 
   create(): void {
     ensureWorldTextures(this, 1);
-    this.add.image(0, 0, TEX.background(1)).setOrigin(0, 0);
+    addBackground(this, TEX.background(1));
     this.add.rectangle(0, 0, W, H, P.hex.overlay, 0.45).setOrigin(0, 0);
     makeText(this, W / 2, 330, T.gameTitle, 84, P.css.title, '900');
     this.add.image(W / 2, 520, TEX.player).setScale(1.6);

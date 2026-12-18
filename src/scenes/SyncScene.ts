@@ -8,7 +8,7 @@ import { applyStartupSync, type SyncPlan } from '../online/cloudSave';
 import { theme, TEX } from '../themes';
 import { ensureWorldTextures } from './BootScene';
 import { routeProfile } from './ProfileScene';
-import { FONT, makeButton, makeText } from './ui';
+import { FONT, makeButton, makeText, addBackground } from './ui';
 
 const W = SCREEN.width;
 const H = SCREEN.height;
@@ -34,7 +34,7 @@ export class SyncScene extends Phaser.Scene {
 
   create(): void {
     ensureWorldTextures(this, 1);
-    this.add.image(0, 0, TEX.background(1)).setOrigin(0, 0);
+    addBackground(this, TEX.background(1));
     this.add.rectangle(0, 0, W, H, P.hex.overlay, 0.6).setOrigin(0, 0);
     makeText(this, W / 2, 170, T.title, 48, P.css.title, '900');
     makeText(this, W / 2, 245, T.desc, 26, P.css.subText, '700', false);

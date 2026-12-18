@@ -28,7 +28,13 @@ export interface Palette {
     good: string;
     gold: string;
     rarity: Record<Rarity, string>;
+    /** 9단계: 2안 적 아래 체력 숫자 판 배경 */
+    hpPlate: string;
   };
+  /** 9단계: 전투 화면 그림 배경을 덮는 검은 막의 진하기 (0~1) */
+  battleDim: number;
+  /** 9단계: 메뉴 화면 배경 그림을 덮는 검은 막의 진하기 */
+  menuDim: number;
   /** Phaser 색 숫자 */
   hex: {
     bg: number;
@@ -398,6 +404,27 @@ export interface StageLook {
   pattern: number[];
 }
 
+/** 9단계: 그림 파일로 그린 적 (판마다 하나의 그림체) */
+export interface EnemyArt {
+  /** critter: 2안 캐릭터, 늘 똑바로 서서 가는 쪽을 봄 / train: 1안 열차, 길을 따라 돌아감 */
+  style: 'critter' | 'train';
+  /** 텍스처 이름 (그림은 오른쪽을 봄) */
+  head: string;
+  /** 머리 뒤 칸 그림 (칸 번호 순서로 돌려 씀) */
+  body: string[];
+  supply: string;
+  /** 칸 사이 연결고리 */
+  link?: string;
+  /** 칸 그림에 곱할 색 */
+  tint?: number;
+  /** 화면에 그릴 크기 (긴 쪽 px) */
+  headSize: number;
+  /** 머리 그림에서 앞쪽이 차지하는 비율 (긴 기관차는 뒤로 길게) */
+  headFront: number;
+  bodySize: number;
+  supplySize: number;
+}
+
 export interface Theme {
   id: string;
   palette: Palette;
@@ -439,6 +466,10 @@ export interface Theme {
   appIconVariants: number;
   /** 효과음 (id → 합성할 음 목록). 재생은 platform/sound.ts */
   sounds: Record<string, SoundSpec>;
+  /** 9단계: 그림 파일 (텍스처 이름 → 주소). 같은 이름의 코드 그림은 만들지 않음 */
+  images?: () => Record<string, string>;
+  /** 9단계: 판의 적 그림. 없으면 코드로 그린 열차 */
+  enemyArt?(world: number, indexInWorld: number, mode: 'stage' | 'endless' | 'raid'): EnemyArt;
 }
 
 /** 합성 음 하나 */

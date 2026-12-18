@@ -109,6 +109,14 @@ export function onFiveTaps(scene: Phaser.Scene, obj: Phaser.GameObjects.GameObje
 
 // ── 화면 공통: 상단 화폐 표시, 하단 탭 ──
 
+/** 화면 배경 그림 + 글씨가 잘 보이게 덮는 검은 막 (9단계 그림 배경은 밝음) */
+export function addBackground(scene: Phaser.Scene, key: string): Phaser.GameObjects.Image {
+  const img = scene.add.image(0, 0, key).setOrigin(0, 0);
+  const dim = theme.palette.menuDim;
+  if (dim > 0) scene.add.rectangle(0, 0, scene.scale.width, scene.scale.height, 0x000000, dim).setOrigin(0, 0);
+  return img;
+}
+
 export const TOP_BAR_H = 96;
 export const TAB_BAR_H = 112;
 

@@ -12,7 +12,7 @@ import { playSound } from '../platform/sound';
 import { getSave, updateSave } from '../platform/storage';
 import { theme, TEX } from '../themes';
 import { ensureWorldTextures } from './BootScene';
-import { createTabBar, createTopBar, FONT, makeButton, makeText, TOP_BAR_H, toast } from './ui';
+import { createTabBar, createTopBar, FONT, makeButton, makeText, TOP_BAR_H, toast, addBackground } from './ui';
 
 const W = SCREEN.width;
 const H = SCREEN.height;
@@ -35,7 +35,7 @@ export class ShopScene extends Phaser.Scene {
   create(): void {
     this.popup = undefined;
     ensureWorldTextures(this, 1);
-    this.add.image(0, 0, TEX.background(1)).setOrigin(0, 0);
+    addBackground(this, TEX.background(1));
     this.add.rectangle(0, 0, W, H, P.hex.overlay, 0.45).setOrigin(0, 0);
     this.topBar = createTopBar(this);
     createTabBar(this, 'shop');

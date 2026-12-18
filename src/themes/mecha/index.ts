@@ -6,6 +6,7 @@ import * as trains from './trains';
 import { sounds } from './sounds';
 import * as warehouse from './warehouse';
 import * as appIcon from './appIcon';
+import { enemyArt, images } from './images';
 
 export const mechaTheme: Theme = {
   id: 'mecha',
@@ -28,6 +29,8 @@ export const mechaTheme: Theme = {
   drawWarehouse: warehouse.drawWarehouse,
   drawNutPile: warehouse.drawNutPile,
   sounds,
+  images,
+  enemyArt,
   drawAppIconBackground: appIcon.drawAppIconBackground,
   drawAppIconForeground: appIcon.drawAppIconForeground,
   appIconBg: appIcon.appIconBg,

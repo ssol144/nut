@@ -15,7 +15,7 @@ import { clearRankingCache, syncMyBoardEntries } from '../online/leaderboard';
 import { theme, TEX } from '../themes';
 import { ensureWorldTextures } from './BootScene';
 import { showTextDialog } from './textDialog';
-import { buttonLabel, FONT, makeButton, makeText, toast } from './ui';
+import { buttonLabel, FONT, makeButton, makeText, toast, addBackground } from './ui';
 
 const W = SCREEN.width;
 const H = SCREEN.height;
@@ -125,7 +125,7 @@ export class ProfileScene extends Phaser.Scene {
 
   create(): void {
     ensureWorldTextures(this, 1);
-    this.add.image(0, 0, TEX.background(1)).setOrigin(0, 0);
+    addBackground(this, TEX.background(1));
     this.add.rectangle(0, 0, W, H, P.hex.overlay, 0.55).setOrigin(0, 0);
     if (this.mode === 'group') void this.joinAll();
     else this.drawNickStep(this.message);

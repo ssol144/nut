@@ -63,7 +63,7 @@ import { now } from '../platform/clock';
 import { playSound } from '../platform/sound';
 import { getSave, updateSave } from '../platform/storage';
 import { theme, TEX } from '../themes';
-import type { StageLook } from '../themes/types';
+import type { EnemyArt, StageLook } from '../themes/types';
 import { ensureStageTextures, ensureWorldTextures, type SimOptions } from './BootScene';
 import { devState } from './battle/devState';
 import type { SegView, Target, TintKey, WeaponHost } from './battle/types';
@@ -103,6 +103,8 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   private layout!: Layout;
   /** 이번 스테이지 열차 모양 */
   private look!: StageLook;
+  /** 9단계: 그림 파일로 그린 적 (없으면 코드 그림 열차) */
+  private art?: EnemyArt;
   /** 중앙형 직접 조준: 손가락 쪽 각도. 손을 떼도 유지하고, null이면 자동 조준 */
   private manualAim: number | null = null;
   private aimDragging = false;
@@ -282,7 +284,13 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   create(): void {
     ensureWorldTextures(this, this.stage.world);
     ensureWorldTextures(this, this.bossWorld);
-    this.add.image(0, 0, TEX.background(this.bossWorld)).setOrigin(0, 0);
+    const bossBg = (this.stage.isBoss && !this.endless) || !!this.raid;
+    this.add
+      .image(0, 0, bossBg && this.textures.exists(TEX.bossBackground) ? TEX.bossBackground : TEX.background(this.bossWorld))
+      .setOrigin(0, 0);
+    // 그림 배경은 밝아서 적·숫자가 묻히지 않게 살짝 어둡게
+    if (P.battleDim > 0) this.add.rectangle(0, 0, W, H, 0x000000, P.battleDim).setOrigin(0, 0);
+    this.art = theme.enemyArt?.(this.stage.world, this.stage.indexInWorld, this.endless ? 'endless' : this.raid ? 'raid' : 'stage');
 
     this.look = theme.stageLook(this.stage.id, this.stage.world, this.stage.indexInWorld);
     ensureStageTextures(this, this.look);
@@ -584,8 +592,14 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       const isBoss = seg.type === 'boss';
       const isHead = seg.type === 'head' || isBoss;
       const pat = this.look.pattern;
-      const key =
-        seg.type === 'head'
+      const art = isBoss ? undefined : this.art;
+      const key = art
+        ? seg.type === 'head'
+          ? art.head
+          : seg.type === 'supply'
+            ? art.supply
+            : art.body[(seg.index - 1) % art.body.length]
+        : seg.type === 'head'
           ? TEX.head(this.look.key)
           : isBoss
             ? TEX.boss(this.bossWorld)
@@ -593,6 +607,15 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
               ? TEX.supply
               : TEX.segment(this.look.key, pat[(seg.index - 1) % pat.length]);
       const sprite = this.add.image(0, 0, key).setDepth(this.segDepth(seg.index, false));
+      const upright = art?.style === 'critter' || (!!art && seg.type === 'supply');
+      const baseTint = art && seg.type === 'normal' ? art.tint : undefined;
+      let artSize = 0;
+      if (art) {
+        artSize = seg.type === 'head' ? art.headSize : seg.type === 'supply' ? art.supplySize : art.bodySize;
+        sprite.setScale(artSize / Math.max(sprite.width, sprite.height));
+        if (seg.type === 'head') sprite.setOrigin(1 - art.headFront, 0.5);
+        if (baseTint !== undefined) sprite.setTint(baseTint);
+      }
       // 그림자는 모든 칸보다 아래 (앞 칸 위에 뒤 칸 그림자가 겹치지 않게)
       const shadow = this.lowSpec
         ? undefined
@@ -601,12 +624,21 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
             .setTintFill(P.hex.shadow)
             .setAlpha(FX.shadowAlpha)
             .setDepth(this.endless || this.raid ? 150 : 5);
-      if (seg.type === 'supply') {
+      if (art) shadow?.setScale(sprite.scaleX).setOrigin(sprite.originX, sprite.originY);
+      else if (seg.type === 'supply') {
         sprite.setScale(SUPPLY_FX.carScale);
         shadow?.setScale(SUPPLY_FX.carScale);
       }
       const badge =
-        seg.type === 'supply' ? this.add.image(0, 0, TEX.supplyBow).setDepth(this.segDepth(seg.index, true) - 0.5) : undefined;
+        seg.type === 'supply' && !art
+          ? this.add.image(0, 0, TEX.supplyBow).setDepth(this.segDepth(seg.index, true) - 0.5)
+          : undefined;
+      // 9단계: 앞 칸과 잇는 연결고리 (머리 뒤 칸마다 하나, 칸 그림 아래)
+      const link =
+        art?.link && seg.type !== 'head' && !isBoss
+          ? this.add.image(0, 0, art.link).setDepth(this.endless || this.raid ? 160 : 7).setVisible(false)
+          : undefined;
+      const plate = upright && art?.style === 'critter';
       const aura =
         seg.type === 'supply'
           ? this.add
@@ -618,11 +650,12 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       const label = this.add
         .text(0, 0, T.formatNumber(seg.hp), {
           fontFamily: FONT,
-          fontSize: isBoss ? '34px' : isHead ? '28px' : '22px',
+          fontSize: isBoss ? '34px' : plate ? (isHead ? '19px' : '16px') : isHead ? '28px' : '22px',
           fontStyle: '900',
           color: P.css.numberText,
           stroke: P.css.numberStroke,
-          strokeThickness: isHead ? 7 : 6,
+          strokeThickness: plate ? 4 : isHead ? 7 : 6,
+          ...(plate ? { backgroundColor: P.css.hpPlate, padding: { x: 5, y: 1 } } : {}),
         })
         .setOrigin(0.5)
         .setDepth(this.segDepth(seg.index, true));
@@ -639,6 +672,10 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
         radius: isBoss ? BOSS.radius : isHead ? CHAIN.headRadius : CHAIN.segmentRadius,
         tint: 'none',
         train,
+        link,
+        upright,
+        labelDy: plate ? artSize * 0.46 : 0,
+        baseTint,
       };
       this.fitLabel(view);
       this.views.push(view);
@@ -1073,6 +1110,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       v.shadow?.destroy();
       v.aura?.destroy();
       v.badge?.destroy();
+      v.link?.destroy();
       v.label.destroy();
       return false;
     });
@@ -1296,8 +1334,18 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
     for (const v of this.views) {
       if (!v.seg.alive) continue;
       const pose = this.trains[v.train ?? 0].path.poseAt(v.seg.d);
-      v.sprite.setPosition(pose.x, pose.y).setRotation(pose.angle);
-      v.shadow?.setPosition(pose.x + FX.shadowDx, pose.y + FX.shadowDy).setRotation(pose.angle);
+      if (v.upright) {
+        // 2안 적: 돌지 않고 가는 쪽(왼쪽·오른쪽)을 봄. 위아래로 갈 때는 보던 쪽 그대로
+        const c = Math.cos(pose.angle);
+        const flip = c < -0.2 ? true : c > 0.2 ? false : v.sprite.flipX;
+        v.sprite.setPosition(pose.x, pose.y).setRotation(0).setFlipX(flip);
+        v.shadow?.setPosition(pose.x + FX.shadowDx, pose.y + FX.shadowDy).setRotation(0).setFlipX(flip);
+      } else {
+        // 열차는 길을 따라 돌고, 왼쪽으로 갈 때 뒤집혀 보이지 않게 위아래를 뒤집음
+        const flip = !!this.art && Math.cos(pose.angle) < 0;
+        v.sprite.setPosition(pose.x, pose.y).setRotation(pose.angle).setFlipY(flip);
+        v.shadow?.setPosition(pose.x + FX.shadowDx, pose.y + FX.shadowDy).setRotation(pose.angle).setFlipY(flip);
+      }
       if (v.aura) {
         // 보급 상자: 금빛이 숨 쉬듯 커졌다 작아짐 (부수면 카드가 나온다는 표시)
         const k = 0.5 + 0.5 * Math.sin((this.time.now / SUPPLY_FX.pulseMs) * Math.PI * 2);
@@ -1306,11 +1354,45 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
           .setRotation(Math.sin((this.time.now / SUPPLY_FX.pulseMs) * Math.PI) * SUPPLY_FX.bowSway);
         v.aura.setPosition(pose.x, pose.y).setScale(SUPPLY_FX.auraScale * (1 + SUPPLY_FX.auraPulse * k)).setAlpha(SUPPLY_FX.auraAlpha * (0.7 + 0.3 * k));
       }
-      v.label.setPosition(pose.x, pose.y);
+      v.label.setPosition(pose.x, pose.y + (v.labelDy ?? 0));
       // 화면에 들어온 마디만 맞을 수 있다
       const r = v.radius;
       if (pose.y > -r && pose.y < H + r && pose.x > -r && pose.x < W + r)
         this.targets.push({ x: pose.x, y: pose.y, r, view: v });
+    }
+    this.layoutLinks();
+  }
+
+  /** 9단계: 살아 있는 칸과 바로 앞 칸 사이에 연결고리 (멀리 떨어지면 숨김) */
+  private layoutLinks(): void {
+    if (!this.art?.link) return;
+    const prev: (SegView | undefined)[] = [];
+    const maxGap = CHAIN.spacing * 1.6;
+    for (const v of this.views) {
+      const t = v.train ?? 0;
+      if (!v.seg.alive) {
+        v.link?.setVisible(false);
+        continue;
+      }
+      const p = prev[t];
+      prev[t] = v;
+      if (!v.link) continue;
+      if (!p) {
+        v.link.setVisible(false);
+        continue;
+      }
+      const dx = p.sprite.x - v.sprite.x;
+      const dy = p.sprite.y - v.sprite.y;
+      const d = Math.hypot(dx, dy);
+      if (d > maxGap || d < 1) {
+        v.link.setVisible(false);
+        continue;
+      }
+      v.link
+        .setVisible(true)
+        .setPosition(v.sprite.x + dx / 2, v.sprite.y + dy / 2)
+        .setRotation(Math.atan2(dy, dx))
+        .setDisplaySize(d, Math.min(14, v.link.height));
     }
   }
 
@@ -1553,6 +1635,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       if (key === 'flash') v.sprite.setTintFill(P.hex.hitFlash);
       else if (key === 'danger') v.sprite.setTint(P.hex.danger);
       else if (key === 'frost') v.sprite.setTint(P.hex.frostTint);
+      else if (v.baseTint !== undefined) v.sprite.setTint(v.baseTint);
       else v.sprite.clearTint();
     }
   }

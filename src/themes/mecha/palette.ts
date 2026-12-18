@@ -61,7 +61,10 @@ export const COLORS = {
 } as const;
 
 export const palette: Palette = {
+  battleDim: 0.18,
+  menuDim: 0.42,
   css: {
+    hpPlate: 'rgba(20, 26, 43, 0.8)',
     hudText: '#EAF0FF',
     numberText: '#FFFFFF',
     numberStroke: '#141A2B',

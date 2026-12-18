@@ -15,7 +15,7 @@ import { myPower, powerGrade, recommendedPower } from '../core/progression';
 import { theme, TEX } from '../themes';
 import { ensureWorldTextures } from './BootScene';
 import { showDevMenu } from './DevMenu';
-import { createTabBar, createTopBar, FONT, makeButton, makeText, onFiveTaps, toast } from './ui';
+import { createTabBar, createTopBar, FONT, makeButton, makeText, onFiveTaps, toast, addBackground } from './ui';
 
 const W = SCREEN.width;
 const H = SCREEN.height;
@@ -55,7 +55,7 @@ export class LobbyScene extends Phaser.Scene {
 
   create(): void {
     ensureWorldTextures(this, this.world);
-    this.bg = this.add.image(0, 0, TEX.background(this.world)).setOrigin(0, 0);
+    this.bg = addBackground(this, TEX.background(this.world));
     this.add.rectangle(0, 0, W, H, P.hex.overlay, 0.35).setOrigin(0, 0);
 
     this.topBar = createTopBar(this);

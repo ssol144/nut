@@ -16,6 +16,14 @@ export interface SegView {
   /** 보급 상자 위 리본 매듭 (늘 똑바로 섬) */
   badge?: Phaser.GameObjects.Image;
   label: Phaser.GameObjects.Text;
+  /** 9단계: 앞 칸과 이어 주는 연결고리 그림 */
+  link?: Phaser.GameObjects.Image;
+  /** 9단계: 2안 적은 돌지 않고 가는 쪽을 봄 (숫자는 그림 아래) */
+  upright?: boolean;
+  /** 숫자를 그림 중심에서 아래로 얼마나 내릴지 */
+  labelDy?: number;
+  /** 칸 그림에 늘 곱하는 색 (없으면 원래 색) */
+  baseTint?: number;
   shownHp: number;
   flashUntil: number;
   /** 다음 번쩍임·타격 불꽃을 띄울 수 있는 시각 */
