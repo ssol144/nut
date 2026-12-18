@@ -8,6 +8,9 @@
 import type { G, Size, StageLook } from '../types';
 import { COLORS as C } from './palette';
 
+/** 시안: 파스텔 장난감 열차 (햄스터·새 배경에 맞춤). 테두리는 검정 대신 진한 자주갈색 */
+const OL = 0x4a3048;
+
 const HEADS = ['steam', 'drill', 'claw', 'plow', 'radar', 'cannon', 'shield', 'magnet', 'bullet'] as const;
 const CARS = ['container', 'tank', 'crate', 'ore', 'nuts', 'barrels', 'pipes'] as const;
 type HeadKind = (typeof HEADS)[number];
@@ -22,14 +25,14 @@ interface WorldStyle {
 
 /** 월드 1 달 기지 ~ 5 블랙홀 */
 const WORLD_STYLES: WorldStyle[] = [
-  { main: 0xa3afc2, light: 0xd4dcea, dark: 0x5d677c, trim: 0xffd15c },
-  { main: 0xc8674a, light: 0xeba07f, dark: 0x7d3526, trim: 0xffe0a0 },
-  { main: 0x9a7b5c, light: 0xc9a883, dark: 0x5c4532, trim: 0xff9a3c },
-  { main: 0x555b68, light: 0x858c99, dark: 0x2a2e36, trim: 0xffcc33 },
-  { main: 0x5b3f8f, light: 0x8e6fd0, dark: 0x34205a, trim: 0x49e0ff },
+  { main: 0xc9d6ec, light: 0xf0f5fc, dark: 0x8fa0c4, trim: 0xffd97a },
+  { main: 0xf4a990, light: 0xffd8c8, dark: 0xc8735e, trim: 0xffe6a8 },
+  { main: 0xdcbc98, light: 0xf5e4cc, dark: 0xa9845f, trim: 0xffb070 },
+  { main: 0xa6b6cc, light: 0xdbe4f0, dark: 0x6f80a0, trim: 0xffd36b },
+  { main: 0xbca2f2, light: 0xe6daff, dark: 0x8366c6, trim: 0x8ff0ff },
 ];
 
-const ACCENTS = [0x5cf2a6, 0xff6a78, 0x49e0ff, 0xffd15c, 0xff9a3c, 0xb98bff];
+const ACCENTS = [0x8ff0c0, 0xff9db0, 0x8fe3ff, 0xffe08a, 0xffb877, 0xcdb2ff];
 
 /** 칸 순서 (화물칸 3종의 번호) */
 const PATTERNS: number[][] = [
@@ -79,10 +82,10 @@ export function stageLook(stage: number, world: number, indexInWorld: number): T
 /** 바퀴: 몸체 위아래로 살짝 보이는 검은 바퀴 */
 function wheels(g: G, xs: number[], top: number, bottom: number, size = 9): void {
   for (const x of xs) {
-    g.fillStyle(C.outline, 1);
+    g.fillStyle(OL, 1);
     g.fillRoundedRect(x - size / 2 - 2, top - 2, size + 4, 9, 3);
     g.fillRoundedRect(x - size / 2 - 2, bottom - 7, size + 4, 9, 3);
-    g.fillStyle(0x7b8496, 1);
+    g.fillStyle(0xc2b2d6, 1);
     g.fillRect(x - 1.5, top, 3, 5);
     g.fillRect(x - 1.5, bottom - 5, 3, 5);
   }
@@ -90,26 +93,31 @@ function wheels(g: G, xs: number[], top: number, bottom: number, size = 9): void
 
 /** 연결 고리 */
 function coupler(g: G, x: number, cy: number, w = 8): void {
-  g.fillStyle(C.outline, 1);
+  g.fillStyle(OL, 1);
   g.fillRoundedRect(x, cy - 5, w, 10, 3);
-  g.fillStyle(0x7b8496, 1);
+  g.fillStyle(0xc2b2d6, 1);
   g.fillRect(x + 2, cy - 2, w - 4, 4);
 }
 
 /** 테두리가 있는 둥근 상자 */
 function box(g: G, x: number, y: number, w: number, h: number, r: number, fill: number, edge = 4): void {
-  g.fillStyle(C.outline, 1);
+  g.fillStyle(OL, 1);
   g.fillRoundedRect(x - edge, y - edge, w + edge * 2, h + edge * 2, r + edge);
   g.fillStyle(fill, 1);
   g.fillRoundedRect(x, y, w, h, r);
   // 입체감: 가장자리는 어둡게, 가운데 줄은 밝게 (진행 방향이 바뀌어 뒤집혀도 같아 보이게 위아래 대칭)
   const band = Math.max(3, h * 0.18);
   const rr = Math.min(r, band / 2);
-  g.fillStyle(0x000000, 0.26);
+  g.fillStyle(0x5a2f5a, 0.2);
   g.fillRoundedRect(x, y, w, band, rr);
   g.fillRoundedRect(x, y + h - band, w, band, rr);
-  g.fillStyle(0xffffff, 0.2);
-  g.fillRoundedRect(x + 2, y + h * 0.4, w - 4, h * 0.2, Math.min(r, h * 0.1));
+  // 안쪽 밝은 테 + 가운데 광택 (말랑한 장난감 느낌)
+  g.lineStyle(2, 0xffffff, 0.45);
+  g.strokeRoundedRect(x + 2, y + 2, w - 4, h - 4, Math.max(1, r - 2));
+  g.fillStyle(0xffffff, 0.32);
+  g.fillRoundedRect(x + 4, y + h * 0.38, w - 8, h * 0.24, Math.min(r, h * 0.12));
+  g.fillStyle(0xffffff, 0.7);
+  g.fillCircle(x + Math.min(8, w * 0.2), y + h * 0.5, Math.max(1.5, h * 0.06));
 }
 
 function hexNut(g: G, cx: number, cy: number, r: number, color: number, hole: number): void {
@@ -146,7 +154,7 @@ export function drawCar(g: G, lookIn: StageLook, kindIndex: number): Size {
   switch (kind) {
     case 'container': {
       box(g, x0, y0, bw, bh, 5, look.accent);
-      g.fillStyle(C.outline, 0.25);
+      g.fillStyle(OL, 0.25);
       for (let x = x0 + 6; x < x0 + bw - 2; x += 7) g.fillRect(x, y0 + 3, 3, bh - 6);
       g.fillStyle(0xffffff, 0.25);
       g.fillRect(x0 + 2, y0 + 2, bw - 4, 5);
@@ -158,17 +166,17 @@ export function drawCar(g: G, lookIn: StageLook, kindIndex: number): Size {
       g.fillRoundedRect(x0 + 3, y0 + bh / 2, bw - 6, bh / 2 - 4, 10);
       g.fillStyle(0xffffff, 0.45);
       g.fillRoundedRect(x0 + 8, y0 + 6, bw - 16, 5, 3);
-      g.fillStyle(C.outline, 1);
+      g.fillStyle(OL, 1);
       g.fillCircle(x0 + bw / 2, cy, 7);
       g.fillStyle(look.accent, 1);
       g.fillCircle(x0 + bw / 2, cy, 4.5);
       break;
     }
     case 'crate': {
-      box(g, x0, y0, bw, bh, 3, 0xb07a45);
-      g.fillStyle(0x8a5a2e, 1);
+      box(g, x0, y0, bw, bh, 3, 0xe0b27a);
+      g.fillStyle(0xc08f58, 1);
       for (let y = y0 + 9; y < y0 + bh; y += 9) g.fillRect(x0, y, bw, 2);
-      g.lineStyle(4, 0x6d4422, 1);
+      g.lineStyle(4, 0x9a6b40, 1);
       g.lineBetween(x0 + 3, y0 + 3, x0 + bw - 3, y0 + bh - 3);
       g.lineBetween(x0 + bw - 3, y0 + 3, x0 + 3, y0 + bh - 3);
       g.fillStyle(look.accent, 1);
@@ -187,9 +195,9 @@ export function drawCar(g: G, lookIn: StageLook, kindIndex: number): Size {
         [26, 28, 5],
       ];
       for (const [rx, ry, rr] of rocks) {
-        g.fillStyle(0x6b7489, 1);
+        g.fillStyle(0x9a8fb0, 1);
         g.fillCircle(x0 + rx, y0 + ry, rr);
-        g.fillStyle(0xaab3c4, 1);
+        g.fillStyle(0xe2dcef, 1);
         g.fillCircle(x0 + rx - 2, y0 + ry - 2, rr * 0.45);
       }
       g.fillStyle(look.accent, 1);
@@ -222,7 +230,7 @@ export function drawCar(g: G, lookIn: StageLook, kindIndex: number): Size {
         [12, 27],
         [32, 27],
       ]) {
-        g.fillStyle(C.outline, 1);
+        g.fillStyle(OL, 1);
         g.fillCircle(x0 + bx, y0 + by, 9.5);
         g.fillStyle(look.accent, 1);
         g.fillCircle(x0 + bx, y0 + by, 7.5);
@@ -234,7 +242,7 @@ export function drawCar(g: G, lookIn: StageLook, kindIndex: number): Size {
     case 'pipes': {
       box(g, x0, y0, bw, bh, 4, s.dark);
       for (const py of [y0 + 7, y0 + bh / 2, y0 + bh - 7]) {
-        g.fillStyle(C.outline, 1);
+        g.fillStyle(OL, 1);
         g.fillRoundedRect(x0 - 2, py - 6, bw + 4, 12, 6);
         g.fillStyle(s.light, 1);
         g.fillRoundedRect(x0, py - 4, bw, 8, 4);
@@ -290,7 +298,7 @@ export function drawSupplyBow(g: G): Size {
   const cx = 30;
   const cy = 20;
   // 꼬리
-  g.fillStyle(C.outline, 1);
+  g.fillStyle(OL, 1);
   g.fillTriangle(cx - 3, cy, cx - 15, cy + 20, cx - 5, cy + 22);
   g.fillTriangle(cx + 3, cy, cx + 15, cy + 20, cx + 5, cy + 22);
   g.fillStyle(shade, 1);
@@ -304,7 +312,7 @@ export function drawSupplyBow(g: G): Size {
       { x: cx + sgn * 26, y: cy + 1 },
       { x: cx + sgn * 20, y: cy + 9 },
     ];
-    g.fillStyle(C.outline, 1);
+    g.fillStyle(OL, 1);
     g.fillPoints(pts.map((q) => ({ x: cx + (q.x - cx) * 1.13, y: cy + (q.y - cy) * 1.3 })), true);
     g.fillStyle(color, 1);
     g.fillPoints(pts, true);
@@ -312,7 +320,7 @@ export function drawSupplyBow(g: G): Size {
     g.fillTriangle(cx, cy, cx + sgn * 18, cy - 3, cx + sgn * 16, cy + 6);
   }
   // 매듭
-  g.fillStyle(C.outline, 1);
+  g.fillStyle(OL, 1);
   g.fillRoundedRect(cx - 8, cy - 8, 16, 16, 5);
   g.fillStyle(color, 1);
   g.fillRoundedRect(cx - 5.5, cy - 5.5, 11, 11, 3);
@@ -328,15 +336,21 @@ const HEAD_H = 84;
 
 /** 바이저 눈 (앞쪽을 보는 귀여운 얼굴) */
 function visorFace(g: G, x: number, cy: number, h: number): void {
-  g.fillStyle(C.outline, 1);
-  g.fillRoundedRect(x - 3, cy - h / 2 - 3, 20, h + 6, 9);
-  g.fillStyle(C.visor, 1);
-  g.fillRoundedRect(x, cy - h / 2, 14, h, 7);
-  g.fillStyle(0xffffff, 0.95);
-  g.fillCircle(x + 9, cy - h / 4, 3);
-  g.fillCircle(x + 9, cy + h / 4, 3);
-  g.fillStyle(C.visorLight, 0.8);
-  g.fillRect(x + 2, cy - h / 2 + 3, 3, h - 6);
+  // 시안: 빨간 바이저 대신 동그란 눈 2개 + 볼터치 (햄스터처럼 귀엽게)
+  const ex = x + 8;
+  for (const sgn of [-1, 1]) {
+    const ey = cy + sgn * h * 0.3;
+    g.fillStyle(0xff9db0, 0.75);
+    g.fillEllipse(ex - 6, cy + sgn * h * 0.55, 9, 6);
+    g.fillStyle(OL, 1);
+    g.fillCircle(ex, ey, 7.5);
+    g.fillStyle(0xffffff, 1);
+    g.fillCircle(ex, ey, 6);
+    g.fillStyle(OL, 1);
+    g.fillCircle(ex + 1.5, ey, 4);
+    g.fillStyle(0xffffff, 1);
+    g.fillCircle(ex + 2.5, ey - 1.5, 1.6);
+  }
 }
 
 export function drawHead(g: G, lookIn: StageLook): Size {
@@ -360,16 +374,16 @@ export function drawHead(g: G, lookIn: StageLook): Size {
       g.fillStyle(look.accent, 1);
       g.fillRect(front + 4, cy - 20, 5, 40);
       g.fillRect(front + 16, cy - 18, 4, 36);
-      g.fillStyle(C.outline, 1);
+      g.fillStyle(OL, 1);
       g.fillCircle(front + 12, cy, 12);
-      g.fillStyle(0x3a3f4c, 1);
+      g.fillStyle(0x6e5a7e, 1);
       g.fillCircle(front + 12, cy, 9);
-      g.fillStyle(0x1a1a24, 1);
+      g.fillStyle(OL, 1);
       g.fillCircle(front + 12, cy, 5);
       break;
     }
     case 'drill': {
-      g.fillStyle(C.outline, 1);
+      g.fillStyle(OL, 1);
       g.fillTriangle(front - 4, cy - 26, front - 4, cy + 26, HEAD_W, cy);
       g.fillStyle(C.drill, 1);
       g.fillTriangle(front, cy - 21, front, cy + 21, HEAD_W - 5, cy);
@@ -392,7 +406,7 @@ export function drawHead(g: G, lookIn: StageLook): Size {
           { x: front + 14, y: cy + sgn * 20 },
           { x: front - 4, y: cy + sgn * 4 },
         ];
-        g.fillStyle(C.outline, 1);
+        g.fillStyle(OL, 1);
         g.fillPoints(pts.map((q) => ({ x: q.x + (q.x > front ? 2 : -2), y: q.y + sgn * 2 })), true);
         g.fillStyle(look.accent, 1);
         g.fillPoints(pts, true);
@@ -400,11 +414,11 @@ export function drawHead(g: G, lookIn: StageLook): Size {
       break;
     }
     case 'plow': {
-      g.fillStyle(C.outline, 1);
+      g.fillStyle(OL, 1);
       g.fillTriangle(front - 4, cy - 34, front - 4, cy + 34, HEAD_W - 4, cy);
       g.fillStyle(look.accent, 1);
       g.fillTriangle(front, cy - 28, front, cy + 28, HEAD_W - 10, cy);
-      g.lineStyle(3, C.outline, 0.7);
+      g.lineStyle(3, OL, 0.7);
       for (let k = 1; k <= 3; k++) g.lineBetween(front, cy - 28 + k * 14, front + 22, cy);
       break;
     }
@@ -413,22 +427,22 @@ export function drawHead(g: G, lookIn: StageLook): Size {
       break;
     }
     case 'cannon': {
-      g.fillStyle(C.outline, 1);
+      g.fillStyle(OL, 1);
       g.fillCircle(front + 2, cy, 20);
       g.fillStyle(s.dark, 1);
       g.fillCircle(front + 2, cy, 16);
-      g.fillStyle(C.outline, 1);
+      g.fillStyle(OL, 1);
       g.fillRoundedRect(front, cy - 9, 36, 18, 6);
       g.fillStyle(s.light, 1);
       g.fillRoundedRect(front + 2, cy - 6, 32, 12, 5);
-      g.fillStyle(C.outline, 1);
+      g.fillStyle(OL, 1);
       g.fillCircle(front + 33, cy, 7);
       g.fillStyle(look.accent, 1);
       g.fillCircle(front + 33, cy, 3.5);
       break;
     }
     case 'shield': {
-      g.lineStyle(16, C.outline, 1);
+      g.lineStyle(16, OL, 1);
       g.beginPath();
       g.arc(front - 22, cy, 44, -0.95, 0.95);
       g.strokePath();
@@ -439,7 +453,7 @@ export function drawHead(g: G, lookIn: StageLook): Size {
       break;
     }
     case 'magnet': {
-      g.lineStyle(18, C.outline, 1);
+      g.lineStyle(18, OL, 1);
       g.beginPath();
       g.arc(front + 8, cy, 22, -Math.PI / 2, Math.PI / 2);
       g.strokePath();
@@ -447,7 +461,7 @@ export function drawHead(g: G, lookIn: StageLook): Size {
       g.beginPath();
       g.arc(front + 8, cy, 22, -Math.PI / 2, Math.PI / 2);
       g.strokePath();
-      g.fillStyle(C.outline, 1);
+      g.fillStyle(OL, 1);
       g.fillRect(front - 6, cy - 31, 18, 18);
       g.fillRect(front - 6, cy + 13, 18, 18);
       g.fillStyle(0xe8ecf5, 1);
@@ -456,7 +470,7 @@ export function drawHead(g: G, lookIn: StageLook): Size {
       break;
     }
     case 'bullet': {
-      g.fillStyle(C.outline, 1);
+      g.fillStyle(OL, 1);
       g.fillEllipse(front + 2, cy, 64, 52);
       g.fillStyle(s.light, 1);
       g.fillEllipse(front + 1, cy, 56, 44);
@@ -478,7 +492,7 @@ export function drawHead(g: G, lookIn: StageLook): Size {
     // 경고 줄무늬
     g.fillStyle(look.accent, 1);
     g.fillRect(bx + 3, by + bh - 11, bw - 6, 8);
-    g.fillStyle(C.outline, 0.8);
+    g.fillStyle(OL, 0.8);
     for (let x = bx + 6; x < bx + bw - 8; x += 10) g.fillTriangle(x, by + bh - 3, x + 5, by + bh - 11, x + 9, by + bh - 11);
   } else {
     // 지붕 패널 2장
@@ -492,7 +506,7 @@ export function drawHead(g: G, lookIn: StageLook): Size {
 
   if (look.head === 'radar') {
     // 지붕 위 큰 레이더 접시
-    g.fillStyle(C.outline, 1);
+    g.fillStyle(OL, 1);
     g.fillCircle(bx + 22, cy, 17);
     g.fillStyle(0xe8ecf5, 1);
     g.fillCircle(bx + 22, cy, 14);
@@ -502,11 +516,11 @@ export function drawHead(g: G, lookIn: StageLook): Size {
     g.fillCircle(bx + 22, cy, 4);
   } else if (look.head !== 'steam') {
     // 굴뚝 (위에서 본 동그라미)
-    g.fillStyle(C.outline, 1);
+    g.fillStyle(OL, 1);
     g.fillCircle(bx + 14, cy, 9);
     g.fillStyle(s.dark, 1);
     g.fillCircle(bx + 14, cy, 6);
-    g.fillStyle(0x1a1a24, 1);
+    g.fillStyle(OL, 1);
     g.fillCircle(bx + 14, cy, 3);
   }
 
@@ -529,7 +543,7 @@ function bossCab(g: G, s: WorldStyle, x: number, w: number, stripe: number): voi
   g.fillStyle(stripe, 1);
   g.fillRect(x + 8, BOSS_H - 34, w - 16, 9);
   for (const ey of [cy - 15, cy + 15]) {
-    g.fillStyle(C.outline, 1);
+    g.fillStyle(OL, 1);
     g.fillCircle(x + w - 18, ey, 12);
     g.fillStyle(C.visor, 1);
     g.fillCircle(x + w - 18, ey, 9);
@@ -545,7 +559,7 @@ export function drawBoss(g: G, world: number): Size {
   switch (world) {
     case 1: {
       // 굴착 드릴 기관차
-      g.fillStyle(C.outline, 1);
+      g.fillStyle(OL, 1);
       g.fillTriangle(84, cy - 40, 84, cy + 40, BOSS_W, cy);
       g.fillStyle(C.drill, 1);
       g.fillTriangle(89, cy - 34, 89, cy + 34, BOSS_W - 6, cy);
@@ -556,30 +570,30 @@ export function drawBoss(g: G, world: number): Size {
         g.lineBetween(x, cy - half, x + 7, cy + half * 0.6);
       }
       bossCab(g, s, 10, 86, C.hazard);
-      g.fillStyle(C.outline, 1);
+      g.fillStyle(OL, 1);
       for (let x = 20; x < 88; x += 14) g.fillTriangle(x, BOSS_H - 25, x + 7, BOSS_H - 34, x + 13, BOSS_H - 34);
       break;
     }
     case 2: {
       // 전갈 꼬리포 열차: 앞 집게 2개 + 몸 위로 휘어진 꼬리 포
       for (const sgn of [-1, 1]) {
-        g.fillStyle(C.outline, 1);
+        g.fillStyle(OL, 1);
         g.fillEllipse(112, cy + sgn * 34, 50, 26);
         g.fillStyle(s.light, 1);
         g.fillEllipse(112, cy + sgn * 34, 42, 18);
-        g.fillStyle(C.outline, 1);
+        g.fillStyle(OL, 1);
         g.fillTriangle(128, cy + sgn * 28, 140, cy + sgn * 18, 132, cy + sgn * 36);
       }
       bossCab(g, s, 12, 96, s.trim);
       // 꼬리 (위에서 본 마디 고리)
       for (let k = 0; k < 4; k++) {
         const x = 26 + k * 15;
-        g.fillStyle(C.outline, 1);
+        g.fillStyle(OL, 1);
         g.fillCircle(x, cy, 11 - k);
         g.fillStyle(s.dark, 1);
         g.fillCircle(x, cy, 8 - k);
       }
-      g.fillStyle(C.outline, 1);
+      g.fillStyle(OL, 1);
       g.fillTriangle(86, cy - 8, 86, cy + 8, 100, cy);
       g.fillStyle(C.visor, 1);
       g.fillCircle(86, cy, 5);
@@ -588,11 +602,11 @@ export function drawBoss(g: G, world: number): Size {
     case 3: {
       // 소행성 분쇄 열차: 앞에 톱니 롤러 2개
       for (const ry of [cy - 24, cy + 24]) {
-        g.fillStyle(C.outline, 1);
+        g.fillStyle(OL, 1);
         g.fillCircle(116, ry, 24);
         g.fillStyle(0x8d96a8, 1);
         g.fillCircle(116, ry, 20);
-        g.fillStyle(C.outline, 1);
+        g.fillStyle(OL, 1);
         for (let k = 0; k < 8; k++) {
           const a = (Math.PI / 4) * k;
           g.fillCircle(116 + Math.cos(a) * 20, ry + Math.sin(a) * 20, 4);
@@ -612,29 +626,29 @@ export function drawBoss(g: G, world: number): Size {
     case 4: {
       // 공장 거신 기관차: 각진 몸체, 경고 줄무늬, 굴뚝 2개, 피스톤 팔
       for (const sgn of [-1, 1]) {
-        g.fillStyle(C.outline, 1);
+        g.fillStyle(OL, 1);
         g.fillRoundedRect(96, cy + sgn * 30 - 8, 40, 16, 5);
         g.fillStyle(0xcfd5df, 1);
         g.fillRoundedRect(98, cy + sgn * 30 - 5, 36, 10, 4);
-        g.fillStyle(C.outline, 1);
+        g.fillStyle(OL, 1);
         g.fillRoundedRect(126, cy + sgn * 30 - 13, 14, 26, 4);
       }
       bossCab(g, s, 8, 100, C.hazard);
-      g.fillStyle(C.outline, 1);
+      g.fillStyle(OL, 1);
       for (let x = 18; x < 100; x += 14) g.fillTriangle(x, BOSS_H - 25, x + 7, BOSS_H - 34, x + 13, BOSS_H - 34);
       for (const sx of [32, 58]) {
-        g.fillStyle(C.outline, 1);
+        g.fillStyle(OL, 1);
         g.fillCircle(sx, cy - 4, 12);
         g.fillStyle(0x2a2e36, 1);
         g.fillCircle(sx, cy - 4, 8);
-        g.fillStyle(0x1a1a24, 1);
+        g.fillStyle(OL, 1);
         g.fillCircle(sx, cy - 4, 4);
       }
       break;
     }
     default: {
       // 차원 전함 열차: 매끈한 보라 선체, 네온 선, 앞쪽 차원 고리
-      g.lineStyle(10, C.outline, 1);
+      g.lineStyle(10, OL, 1);
       g.strokeCircle(118, cy, 24);
       g.lineStyle(6, s.trim, 1);
       g.strokeCircle(118, cy, 24);
@@ -643,7 +657,7 @@ export function drawBoss(g: G, world: number): Size {
       g.fillStyle(0xb98bff, 0.8);
       g.fillCircle(118, cy, 9);
       wheels(g, [24, 48, 72], 8, BOSS_H - 8, 13);
-      g.fillStyle(C.outline, 1);
+      g.fillStyle(OL, 1);
       g.fillEllipse(56, cy, 112, 96);
       g.fillStyle(s.main, 1);
       g.fillEllipse(56, cy, 102, 86);
@@ -653,7 +667,7 @@ export function drawBoss(g: G, world: number): Size {
       g.lineBetween(16, cy + 18, 92, cy + 18);
       g.lineBetween(22, cy - 4, 70, cy - 4);
       for (const ey of [cy - 15, cy + 15]) {
-        g.fillStyle(C.outline, 1);
+        g.fillStyle(OL, 1);
         g.fillCircle(86, ey, 11);
         g.fillStyle(s.trim, 1);
         g.fillCircle(86, ey, 8);

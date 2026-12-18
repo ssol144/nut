@@ -63,7 +63,6 @@ export function images(): Record<string, string> {
     out[IMG.loco(w)] = url(`loco-${w}`);
   }
   for (const t of ['shop', 'cards', 'battle', 'quest', 'ranking']) out[`tex-icon-tab.${t}`] = url(`tab-${t}`);
-  for (let w = 1; w <= 5; w++) out[`tex-boss-${w}`] = url(`boss-${w}`);
   for (const c of CRITTERS) out[IMG.critter(c)] = url(`critter-${c}`);
   for (const c of FRONT_CRITTERS) out[IMG.critterFront(c)] = url(`critter-${c}-front`);
   for (const r of ['common', 'rare', 'epic', 'legendary']) out[`tex-frame-${r}`] = url(`frame-${r}`);

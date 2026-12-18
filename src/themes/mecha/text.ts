@@ -93,7 +93,7 @@ export const text: ThemeText = {
   weaponNames: WEAPON_NAMES,
   gachaEffects: ['번개 폭풍!', '열차 정지!', '공격력 UP!', '미사일 폭격!'],
   worldNames: ['달 기지', '화성 사막', '소행성대', '기계 행성', '블랙홀'],
-  bossNames: ['해골 기관차', '숫양뿔 장갑 열차', '가시 해골 열차', '톱니 공장 기관차', '보라 수정 열차'],
+  bossNames: ['굴착 드릴 기관차', '전갈 꼬리포 열차', '소행성 분쇄 열차', '공장 거신 기관차', '차원 전함 열차'],
   rarityNames: { common: '일반', rare: '희귀', epic: '영웅', legendary: '전설' },
   cardTitle(card: CardId) {
     if (isNewWeaponCard(card)) return WEAPON_NAMES[cardWeapon(card)!] ?? card;
