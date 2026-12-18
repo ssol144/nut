@@ -9,8 +9,9 @@ import { playSound } from '../platform/sound';
 import { getSave } from '../platform/storage';
 import { theme, TEX } from '../themes';
 
-/** 시스템 글꼴만 사용, 외부 파일 없음 */
-export const FONT = '"Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif';
+/** 테마 글꼴(9-4 뒤 주아) → 없는 글자는 기기 글꼴 */
+export const FONT =
+  (theme.font ? `"${theme.font.family}", ` : '') + '"Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif';
 
 const P = theme.palette;
 

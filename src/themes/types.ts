@@ -475,6 +475,8 @@ export interface Theme {
   sounds: Record<string, SoundSpec>;
   /** 9단계: 그림 파일 (텍스처 이름 → 주소). 같은 이름의 코드 그림은 만들지 않음 */
   images?: () => Record<string, string>;
+  /** 9-4 뒤: 화면 글꼴 파일 (없으면 기기 글꼴). 게임 시작 전에 불러옴 */
+  font?: { family: string; url: string };
   /** 9단계: 판의 적 그림. 없으면 코드로 그린 열차 */
   enemyArt?(world: number, indexInWorld: number, mode: 'stage' | 'endless' | 'raid'): EnemyArt;
 }

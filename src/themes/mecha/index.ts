@@ -7,6 +7,7 @@ import { sounds } from './sounds';
 import * as warehouse from './warehouse';
 import * as appIcon from './appIcon';
 import { enemyArt, images } from './images';
+import juaUrl from './font/jua.woff2?url';
 
 export const mechaTheme: Theme = {
   id: 'mecha',
@@ -31,6 +32,8 @@ export const mechaTheme: Theme = {
   sounds,
   images,
   enemyArt,
+  // 주아 (OFL, 게임에서 쓰는 글자만 남김: scripts/subset-font.py)
+  font: { family: 'Jua', url: juaUrl },
   drawAppIconBackground: appIcon.drawAppIconBackground,
   drawAppIconForeground: appIcon.drawAppIconForeground,
   appIconBg: appIcon.appIconBg,
