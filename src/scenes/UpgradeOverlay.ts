@@ -22,7 +22,7 @@ export interface UpgradeOverlayOptions {
   build: RunBuild;
   onPick: (card: CardId) => void;
   /** 새로고침 가격과 보유 황금 너트. 없으면 버튼을 그리지 않음 */
-  refresh?: { price: number; owned: number; onRefresh: () => void };
+  refresh?: { price: number; freeLeft: number; owned: number; onRefresh: () => void };
   /** 첫 판 안내: 부제 대신 보여줄 설명 */
   hint?: string;
 }
@@ -168,8 +168,8 @@ export function showUpgradeOverlay(scene: Phaser.Scene, o: UpgradeOverlayOptions
     );
     const style = { fontFamily: FONT, fontSize: '28px', fontStyle: '800', color: P.css.title };
     if (r.price === 0) {
-      btn.add(scene.add.text(-50, 0, T.ui.refresh, style).setOrigin(0.5));
-      btn.add(scene.add.text(62, 0, T.ui.free, { ...style, color: P.css.gold }).setOrigin(0.5));
+      btn.add(scene.add.text(-44, 0, T.ui.refresh, style).setOrigin(0.5));
+      btn.add(scene.add.text(76, 0, T.ui.freeLeft(r.freeLeft), { ...style, color: P.css.gold }).setOrigin(0.5));
     } else {
       btn.add(scene.add.text(-30, 0, T.ui.refresh, style).setOrigin(0.5));
       btn.add(scene.add.image(62, 0, TEX.icon('goldNut')).setScale(0.45));
@@ -177,11 +177,14 @@ export function showUpgradeOverlay(scene: Phaser.Scene, o: UpgradeOverlayOptions
     }
     btn.setAlpha(ok ? 1 : 0.6);
     c.add(btn);
-    c.add(
-      scene.add
-        .text(W / 2, by + 62, `${T.ui.owned} ${T.formatNumber(r.owned)}`, { fontFamily: FONT, fontSize: '20px', fontStyle: '700', color: P.css.gold })
-        .setOrigin(0.5),
-    );
+    const ownedText = scene.add
+      .text(0, by + 62, `${T.ui.ownedNuts} ${T.formatNumber(r.owned)}`, { fontFamily: FONT, fontSize: '22px', fontStyle: '700', color: P.css.gold })
+      .setOrigin(0, 0.5);
+    const nutIcon = scene.add.image(0, by + 62, TEX.icon('goldNut')).setScale(0.32);
+    const rowW = nutIcon.displayWidth + 8 + ownedText.width;
+    nutIcon.setX(W / 2 - rowW / 2 + nutIcon.displayWidth / 2);
+    ownedText.setX(W / 2 - rowW / 2 + nutIcon.displayWidth + 8);
+    c.add([nutIcon, ownedText]);
   }
 
   return c;

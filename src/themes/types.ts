@@ -136,8 +136,10 @@ export interface ThemeText {
     aimAuto: string;
     aimHold: string;
     free: string;
+    freeLeft: (n: number) => string;
     reviveTitle: string;
     owned: string;
+    ownedNuts: string;
     revived: string;
     reviveDesc: string;
     revive: string;

@@ -126,3 +126,13 @@ describe('보급 캡슐', () => {
     expect(count.legendary).toBe(0);
   });
 });
+
+describe('freeRefreshesLeft', () => {
+  it('판 시작 2회 무료, 그 뒤 0', async () => {
+    const { freeRefreshesLeft } = await import('../src/core/economy');
+    expect(freeRefreshesLeft(0)).toBe(2);
+    expect(freeRefreshesLeft(1)).toBe(1);
+    expect(freeRefreshesLeft(2)).toBe(0);
+    expect(freeRefreshesLeft(9)).toBe(0);
+  });
+});

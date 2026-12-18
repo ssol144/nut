@@ -55,7 +55,7 @@ import {
   type RunBuild,
   type XpState,
 } from '../core/upgrades';
-import { canRevive, cardDamageMul, refreshPrice, spendNuts } from '../core/economy';
+import { canRevive, cardDamageMul, freeRefreshesLeft, refreshPrice, spendNuts } from '../core/economy';
 import { applyRunResult, applyUnlocks, emptyRunRewards } from '../core/progression';
 import { createDefaultSave, unlockedWeapons } from '../core/save';
 import { vibrate } from '../platform/haptics';
@@ -1523,6 +1523,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       },
       refresh: {
         price: refreshPrice(this.refreshCount),
+        freeLeft: freeRefreshesLeft(this.refreshCount),
         owned: getSave().goldNuts,
         onRefresh: () => {
           const cost = refreshPrice(this.refreshCount);

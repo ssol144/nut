@@ -51,6 +51,13 @@ export function refreshPrice(n: number): number {
   return p[Math.min(n, p.length - 1)];
 }
 
+/** 이번 판에 남은 무료 새로고침 횟수 (n = 이미 한 횟수) */
+export function freeRefreshesLeft(n: number): number {
+  let left = 0;
+  for (let i = n; i < REFRESH.prices.length && REFRESH.prices[i] === 0; i++) left++;
+  return left;
+}
+
 export function spendNuts(s: SaveData, amount: number): SaveData | null {
   if (amount < 0 || s.goldNuts < amount) return null;
   return { ...s, goldNuts: s.goldNuts - amount };
