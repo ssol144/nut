@@ -15,7 +15,7 @@ import { sortHits, type RaidHit } from '../core/raid';
 import { now } from '../platform/clock';
 import { theme, TEX } from '../themes';
 import { ensureWorldTextures } from './BootScene';
-import { createTabBar, createTopBar, FONT, makeButton, makeText, TAB_BAR_H, TOP_BAR_H, addBackground } from './ui';
+import { createTabBar, createTopBar, FONT, makeButton, makeText, TAB_BAR_H, TOP_BAR_H, addBackground, addPanel } from './ui';
 
 const W = SCREEN.width;
 const H = SCREEN.height;
@@ -153,9 +153,7 @@ export class RankingScene extends Phaser.Scene {
     const mine = uid === currentAccount()?.uid;
     const c = this.add.container(W / 2, y);
     c.add(
-      this.add
-        .rectangle(0, 0, W - 48, ROW_H - 8, mine ? P.hex.button : P.hex.panel, 0.92)
-        .setStrokeStyle(mine ? 4 : 2, mine ? P.hex.gold : P.hex.buttonEdge, mine ? 1 : 0.4),
+      addPanel(this, 0, 0, W - 48, ROW_H - 8, { glow: mine, fillAlpha: 0.92, stroke: mine ? 4 : 2, edge: mine ? P.hex.gold : P.hex.buttonEdge, edgeAlpha: mine ? 1 : 0.4 }),
     );
     const rankColor = rank === 1 ? P.css.gold : rank <= 3 ? P.css.title : P.css.subText;
     c.add(makeText(this, -W / 2 + 70, 0, `${rank}`, 34, rankColor, '900', false));

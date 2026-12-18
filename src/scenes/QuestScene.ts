@@ -24,7 +24,7 @@ import { playSound } from '../platform/sound';
 import { getSave, updateSave } from '../platform/storage';
 import { theme, TEX } from '../themes';
 import { ensureWorldTextures } from './BootScene';
-import { createTabBar, createTopBar, FONT, makeButton, makeText, TAB_BAR_H, TOP_BAR_H, toast, addBackground } from './ui';
+import { createTabBar, createTopBar, FONT, makeButton, makeText, TAB_BAR_H, TOP_BAR_H, toast, addBackground, addPanel } from './ui';
 
 const W = SCREEN.width;
 const H = SCREEN.height;
@@ -164,7 +164,7 @@ export class QuestScene extends Phaser.Scene {
     const done = i < s.attendance.dayIndex || (!can && s.attendance.dayIndex === 0 && i === 6);
     const isToday = i === todayIdx;
     const edge = isToday && can ? P.hex.gold : P.hex.panelEdge;
-    this.add.rectangle(x, y, w, h, P.hex.panel, 0.95).setStrokeStyle(isToday && can ? 5 : 3, edge, 1);
+    addPanel(this, x, y, w, h, { glow: isToday && can, stroke: isToday && can ? 5 : 3, edge });
     this.add.text(x, y - h / 2 + 24, isToday ? T.quest.today : T.quest.day(i + 1), {
       fontFamily: FONT, fontSize: '24px', fontStyle: '900', color: isToday ? P.css.gold : P.css.hudText,
     }).setOrigin(0.5);
@@ -230,9 +230,12 @@ export class QuestScene extends Phaser.Scene {
   ): void {
     const w = 660;
     const left = W / 2 - w / 2;
-    this.add
-      .rectangle(W / 2, y, w, h, P.hex.panel, 0.95)
-      .setStrokeStyle(can ? 4 : 2, can ? P.hex.gold : highlight ? P.hex.rarity.epic : P.hex.panelEdge, 1);
+    addPanel(this, W / 2, y, w, h, {
+      glow: can,
+      tint: !can && highlight ? P.highlightPanelTint : undefined,
+      stroke: can ? 4 : 2,
+      edge: can ? P.hex.gold : highlight ? P.hex.rarity.epic : P.hex.panelEdge,
+    });
     const compact = h < 110;
     this.add.text(left + 24, y - (compact ? 16 : 24), name, {
       fontFamily: FONT, fontSize: compact ? '24px' : '27px', fontStyle: '800', color: P.css.title,

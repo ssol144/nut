@@ -72,7 +72,7 @@ import { showDevMenu } from './DevMenu';
 import { submitEndlessRun, submitStageRun } from '../online/leaderboard';
 import { submitRaidDamage, type RaidRun } from '../online/raid';
 import type { ResultData } from './ResultScene';
-import { buttonSkin, FONT } from './ui';
+import { addPanel, buttonSkin, FONT } from './ui';
 import { showUpgradeOverlay } from './UpgradeOverlay';
 
 type State = 'ready' | 'playing' | 'paused' | 'picking' | 'reviving' | 'ended';
@@ -1733,9 +1733,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   private makeOverlay(panelH: number): Phaser.GameObjects.Container {
     this.closeOverlay();
     const dim = this.add.rectangle(0, 0, W, H, P.hex.overlay, 0.6).setOrigin(0, 0);
-    const panel = this.add
-      .rectangle(W / 2, H / 2, 560, panelH, P.hex.panel, 0.96)
-      .setStrokeStyle(4, P.hex.panelEdge, 0.7);
+    const panel = addPanel(this, W / 2, H / 2, 560, panelH, { solid: true, fillAlpha: 0.96, stroke: 4, edgeAlpha: 0.7 });
     const c = this.add.container(0, 0, [dim, panel]).setDepth(1000);
     this.overlay = c;
     return c;

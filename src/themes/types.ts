@@ -40,6 +40,8 @@ export interface Palette {
   btnDangerTint: number;
   /** 9-4: 로비 보스 칸 판 그림에 곱하는 색 */
   bossPanelTint: number;
+  /** 9-4: 퀘스트 강조 줄(업적 등) 판 그림에 곱하는 색 */
+  highlightPanelTint: number;
   /** Phaser 색 숫자 */
   hex: {
     bg: number;

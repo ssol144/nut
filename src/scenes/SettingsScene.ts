@@ -16,7 +16,7 @@ import { getSave, setSave, updateSave } from '../platform/storage';
 import { theme } from '../themes';
 import { ensureWorldTextures } from './BootScene';
 import { showTextDialog } from './textDialog';
-import { buttonLabel, setButtonFill, FONT, makeButton, makeText, toast, addBackground } from './ui';
+import { addPanel, buttonLabel, setButtonFill, FONT, makeButton, makeText, toast, addBackground } from './ui';
 
 const W = SCREEN.width;
 const H = SCREEN.height;
@@ -51,7 +51,7 @@ export class SettingsScene extends Phaser.Scene {
     this.toggleRow(405, 'lowSpec', T.settings.lowSpec, T.settings.lowSpecDesc);
 
     // 백업 코드
-    this.add.rectangle(W / 2, 590, 640, 250, P.hex.panel, 0.95).setStrokeStyle(3, P.hex.panelEdge, 1);
+    addPanel(this, W / 2, 590, 640, 250);
     makeText(this, W / 2, 498, T.settings.backup, 30, P.css.title, '900', false);
     this.add
       .text(W / 2, 556, T.settings.backupDesc, {
@@ -77,7 +77,7 @@ export class SettingsScene extends Phaser.Scene {
 
   /** 계정: 닉네임(또는 로그인 안 함) + 변경·로그아웃 / 로그인 */
   private accountRow(y: number): void {
-    this.add.rectangle(W / 2, y, 640, 100, P.hex.panel, 0.95).setStrokeStyle(3, P.hex.panelEdge, 1);
+    addPanel(this, W / 2, y, 640, 100);
     const acc = currentAccount();
     const nick = cachedProfile()?.nickname;
     makeText(this, W / 2 - 296, y - 20, T.settings.account, 22, P.css.subText, '800', false).setOrigin(0, 0.5);
@@ -92,7 +92,7 @@ export class SettingsScene extends Phaser.Scene {
 
   /** 친구 그룹: 코드·인원 + 보기 / 그룹 없음 + 참가 */
   private groupRow(y: number): void {
-    this.add.rectangle(W / 2, y, 640, 100, P.hex.panel, 0.95).setStrokeStyle(3, P.hex.panelEdge, 1);
+    addPanel(this, W / 2, y, 640, 100);
     makeText(this, W / 2 - 296, y - 20, T.settings.group, 22, P.css.subText, '800', false).setOrigin(0, 0.5);
     const p = cachedProfile();
     const g = cachedGroupInfo();
@@ -138,7 +138,7 @@ export class SettingsScene extends Phaser.Scene {
   }
 
   private toggleRow(y: number, key: ToggleKey, label: string, desc?: string): void {
-    this.add.rectangle(W / 2, y, 640, 90, P.hex.panel, 0.95).setStrokeStyle(3, P.hex.panelEdge, 1);
+    addPanel(this, W / 2, y, 640, 90);
     this.add
       .text(W / 2 - 296, desc ? y - 16 : y, label, { fontFamily: FONT, fontSize: '30px', fontStyle: '800', color: P.css.title })
       .setOrigin(0, 0.5);
@@ -207,7 +207,7 @@ export class SettingsScene extends Phaser.Scene {
     this.confirm?.destroy(true);
     const c = this.add.container(0, 0).setDepth(1000);
     c.add(this.add.rectangle(0, 0, W, H, P.hex.overlay, 0.75).setOrigin(0, 0).setInteractive());
-    c.add(this.add.rectangle(W / 2, H / 2, 600, 360, P.hex.panel, 1).setStrokeStyle(4, P.hex.danger, 0.9));
+    c.add(addPanel(this, W / 2, H / 2, 600, 360, { solid: true, tint: P.btnDangerTint, fillAlpha: 1, stroke: 4, edge: P.hex.danger, edgeAlpha: 0.9 }));
     c.add(
       this.add
         .text(W / 2, H / 2 - 70, T.settings.restoreConfirm, {

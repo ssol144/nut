@@ -16,7 +16,7 @@ import { getSave } from '../platform/storage';
 import { theme, TEX } from '../themes';
 import { ensureWorldTextures } from './BootScene';
 import { showTextDialog } from './textDialog';
-import { FONT, makeButton, makeText, toast, addBackground } from './ui';
+import { FONT, makeButton, makeText, toast, addBackground, addPanel } from './ui';
 
 const W = SCREEN.width;
 const H = SCREEN.height;
@@ -87,7 +87,7 @@ export class ResultScene extends Phaser.Scene {
     ensureWorldTextures(this, stage.world);
     addBackground(this, TEX.background(stage.world));
     this.add.rectangle(0, 0, W, H, P.hex.overlay, 0.55).setOrigin(0, 0);
-    this.add.rectangle(W / 2, H / 2, 620, RESULT_PANEL_H, P.hex.panel, 0.96).setStrokeStyle(4, P.hex.panelEdge, 0.7);
+    addPanel(this, W / 2, H / 2, 620, RESULT_PANEL_H, { solid: true, fillAlpha: 0.96, stroke: 4, edgeAlpha: 0.7 });
 
     let y = 170;
     makeText(this, W / 2, y, d.cleared ? T.ui.cleared : T.ui.defeated, 60, d.cleared ? P.css.good : P.css.danger, '900');
@@ -215,7 +215,7 @@ export class ResultScene extends Phaser.Scene {
     ensureWorldTextures(this, 5);
     addBackground(this, TEX.background(5));
     this.add.rectangle(0, 0, W, H, P.hex.overlay, 0.55).setOrigin(0, 0);
-    this.add.rectangle(W / 2, H / 2, 620, RESULT_PANEL_H, P.hex.panel, 0.96).setStrokeStyle(4, P.hex.panelEdge, 0.7);
+    addPanel(this, W / 2, H / 2, 620, RESULT_PANEL_H, { solid: true, fillAlpha: 0.96, stroke: 4, edgeAlpha: 0.7 });
     makeText(this, W / 2, 190, T.result.endlessTitle, 56, P.css.title, '900');
     makeText(this, W / 2, 330, T.ui.endlessScore(T.formatNumber(e.score)), 64, P.css.gold, '900');
     if (e.newBest || e.newWeekBest) {
@@ -256,7 +256,7 @@ export class ResultScene extends Phaser.Scene {
     ensureWorldTextures(this, r.run.bossWorld);
     addBackground(this, TEX.background(r.run.bossWorld));
     this.add.rectangle(0, 0, W, H, P.hex.overlay, 0.55).setOrigin(0, 0);
-    this.add.rectangle(W / 2, H / 2, 620, RESULT_PANEL_H, P.hex.panel, 0.96).setStrokeStyle(4, P.hex.panelEdge, 0.7);
+    addPanel(this, W / 2, H / 2, 620, RESULT_PANEL_H, { solid: true, fillAlpha: 0.96, stroke: 4, edgeAlpha: 0.7 });
     makeText(this, W / 2, 180, r.killed ? R.killedTitle : R.resultTitle, 56, r.killed ? P.css.gold : P.css.title, '900');
     makeText(this, W / 2, 250, T.bossNames[r.run.bossWorld - 1] ?? '', 28, P.css.hudText);
     this.add.image(W / 2, 360, TEX.boss(r.run.bossWorld)).setScale(0.9);

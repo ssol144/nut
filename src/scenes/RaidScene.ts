@@ -15,7 +15,7 @@ import { now } from '../platform/clock';
 import { playSound } from '../platform/sound';
 import { theme, TEX } from '../themes';
 import { ensureWorldTextures } from './BootScene';
-import { createTabBar, createTopBar, FONT, makeButton, makeText, TAB_BAR_H, TOP_BAR_H, toast, addBackground } from './ui';
+import { createTabBar, createTopBar, FONT, makeButton, makeText, TAB_BAR_H, TOP_BAR_H, toast, addBackground, addPanel } from './ui';
 
 const W = SCREEN.width;
 const H = SCREEN.height;
@@ -173,9 +173,7 @@ export class RaidScene extends Phaser.Scene {
       const ry = y + i * rowH;
       const me = h.uid === uid;
       c.add(
-        this.add
-          .rectangle(W / 2, ry, W - 80, rowH - 6, me ? P.hex.button : P.hex.panel, 0.9)
-          .setStrokeStyle(me ? 3 : 1, me ? P.hex.gold : P.hex.buttonEdge, me ? 1 : 0.4),
+        addPanel(this, W / 2, ry, W - 80, rowH - 6, { glow: me, fillAlpha: 0.9, stroke: me ? 3 : 1, edge: me ? P.hex.gold : P.hex.buttonEdge, edgeAlpha: me ? 1 : 0.4 }),
       );
       const rc = i === 0 ? P.css.gold : i < 3 ? P.css.title : P.css.subText;
       c.add(makeText(this, 80, ry, `${i + 1}`, 26, rc, '900', false));

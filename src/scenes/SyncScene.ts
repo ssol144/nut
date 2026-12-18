@@ -8,7 +8,7 @@ import { applyStartupSync, type SyncPlan } from '../online/cloudSave';
 import { theme } from '../themes';
 import { ensureWorldTextures } from './BootScene';
 import { routeProfile } from './ProfileScene';
-import { FONT, makeButton, makeText, addBackground } from './ui';
+import { FONT, makeButton, makeText, addBackground, addPanel } from './ui';
 
 const W = SCREEN.width;
 const H = SCREEN.height;
@@ -44,7 +44,7 @@ export class SyncScene extends Phaser.Scene {
   }
 
   private card(y: number, label: string, s: SaveData, which: 'local' | 'cloud'): void {
-    this.add.rectangle(W / 2, y, 620, 300, P.hex.panel, 0.95).setStrokeStyle(3, P.hex.panelEdge, 1);
+    addPanel(this, W / 2, y, 620, 300);
     makeText(this, W / 2, y - 110, label, 32, P.css.title, '900', false);
     const lines = [T.stage(s.clearedStage), T.money(theme.text.formatNumber(s.coins), theme.text.formatNumber(s.goldNuts)), T.savedAt(s.updatedAt)];
     this.add

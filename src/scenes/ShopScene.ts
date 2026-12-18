@@ -12,7 +12,7 @@ import { playSound } from '../platform/sound';
 import { getSave, updateSave } from '../platform/storage';
 import { theme, TEX } from '../themes';
 import { ensureWorldTextures } from './BootScene';
-import { createTabBar, createTopBar, FONT, makeButton, makeText, TOP_BAR_H, toast, addBackground } from './ui';
+import { createTabBar, createTopBar, FONT, makeButton, makeText, TOP_BAR_H, toast, addBackground, addPanel } from './ui';
 
 const W = SCREEN.width;
 const H = SCREEN.height;
@@ -110,10 +110,14 @@ export class ShopScene extends Phaser.Scene {
     const color = P.hex.rarity[rarity];
     const c = this.add.container(x, y);
     const g = this.add.graphics();
-    g.fillStyle(P.hex.panel, 0.97);
-    g.fillRoundedRect(-ITEM_W / 2, -ITEM_H / 2, ITEM_W, ITEM_H, 20);
-    g.lineStyle(5, color, 1);
-    g.strokeRoundedRect(-ITEM_W / 2, -ITEM_H / 2, ITEM_W, ITEM_H, 20);
+    // 9-4 판 그림에 등급 색을 곱함 (그림이 없으면 둥근 사각형)
+    if (this.textures.exists(TEX.ui('panel'))) c.add(addPanel(this, 0, 0, ITEM_W, ITEM_H, { solid: true, tint: color }));
+    else {
+      g.fillStyle(P.hex.panel, 0.97);
+      g.fillRoundedRect(-ITEM_W / 2, -ITEM_H / 2, ITEM_W, ITEM_H, 20);
+      g.lineStyle(5, color, 1);
+      g.strokeRoundedRect(-ITEM_W / 2, -ITEM_H / 2, ITEM_W, ITEM_H, 20);
+    }
     g.fillStyle(color, 0.18);
     g.fillCircle(0, -ITEM_H / 2 + 80, 52);
     c.add(g);
@@ -170,7 +174,7 @@ export class ShopScene extends Phaser.Scene {
     const c = this.add.container(0, 0).setDepth(1500);
     const dim = this.add.rectangle(0, 0, W, H, P.hex.overlay, 0.75).setOrigin(0, 0).setInteractive();
     const ph = 220 + rows.length * 84;
-    const panel = this.add.rectangle(W / 2, H / 2, 520, ph, P.hex.panel, 1).setStrokeStyle(4, P.hex.panelEdge, 0.8);
+    const panel = addPanel(this, W / 2, H / 2, 520, ph, { solid: true, fillAlpha: 1, stroke: 4, edgeAlpha: 0.8 });
     c.add([dim, panel]);
     const top = H / 2 - ph / 2;
     c.add(makeText(this, W / 2, top + 60, T.shop.results, 44, P.css.gold, '900'));

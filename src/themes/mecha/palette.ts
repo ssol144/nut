@@ -66,6 +66,7 @@ export const palette: Palette = {
   btnGoodTint: 0x8cffa0,
   btnDangerTint: 0xff8a8a,
   bossPanelTint: 0xffa0a8,
+  highlightPanelTint: 0xffd0a0,
   css: {
     hpPlate: 'rgba(20, 26, 43, 0.8)',
     hudText: '#EAF0FF',

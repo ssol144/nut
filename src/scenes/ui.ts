@@ -211,6 +211,49 @@ export function addFrame(
   return scene.add.container(0, 0, parts);
 }
 
+export interface PanelOpts {
+  /** 빛나는 판 (받을 것·내 줄·오늘처럼 눈에 띄어야 할 칸) */
+  glow?: boolean;
+  /** 판 그림에 곱하는 색 (등급 색·위험 등) */
+  tint?: number;
+  /** 창: 판 그림 안쪽이 반투명이라 진한 바탕을 깔아 글씨가 읽히게 */
+  solid?: boolean;
+  /** 그림이 없을 때 코드 사각형: 바탕 진하기, 테두리 색·굵기·진하기 */
+  fillAlpha?: number;
+  edge?: number;
+  stroke?: number;
+  edgeAlpha?: number;
+}
+
+/**
+ * 9-4 칸·창: UI 키트의 판 그림(9조각). (x, y)가 가운데인 컨테이너를 돌려줌.
+ * 그림이 없으면 예전처럼 남색 사각형 + 테두리
+ */
+export function addPanel(scene: Phaser.Scene, x: number, y: number, w: number, h: number, o: PanelOpts = {}): Phaser.GameObjects.Container {
+  const c = scene.add.container(x, y);
+  const key = TEX.ui(o.glow ? 'panel-on' : 'panel');
+  if (!scene.textures.exists(key)) {
+    c.add(
+      scene.add
+        .rectangle(0, 0, w, h, P.hex.panel, o.fillAlpha ?? 0.95)
+        .setStrokeStyle(o.stroke ?? 3, o.edge ?? P.hex.panelEdge, o.edgeAlpha ?? 1),
+    );
+    return c;
+  }
+  // 빛나는 판은 둘레 빛(그림 13px)만큼 크게 그려 안쪽 판 크기를 맞춤
+  const slice = o.glow ? 69 : 56;
+  const scale = Math.min(0.5, (Math.min(w, h) / 2 / slice) * 0.9);
+  const pad = o.glow ? 26 * scale : 0;
+  // 창은 그림 가운데(밝은 반투명)를 빼고 진한 바탕을 깖
+  if (o.solid) c.add(scene.add.rectangle(0, 0, w - 16, h - 16, P.hex.panel, 0.96));
+  const f = addFrame(scene, key, w + pad, h + pad, slice, scale, !o.solid);
+  if (f) {
+    if (o.tint !== undefined) for (const part of f.list as Phaser.GameObjects.Image[]) part.setTint(o.tint);
+    c.add(f);
+  }
+  return c;
+}
+
 export const TOP_BAR_H = 96;
 export const TAB_BAR_H = 112;
 
