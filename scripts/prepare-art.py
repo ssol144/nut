@@ -123,6 +123,20 @@ for name, rel in [
 ]:
     save(fit(sprite(rel), 144), name)
 
+# 2안 적 정면 (아래로 내려올 때, 사용자 요청 "내려올 때는 앞을 봐야")
+F = '적/적_2안/'
+for name, rel in [
+    ('critter-chick-front', F + '적3_병아리.png'),
+    ('critter-cheese-front', F + '적5_치즈.png'),
+    ('critter-slime-front', F + '적6_슬라임.png'),
+    ('critter-pot-front', F + '적7_항아리.png'),
+    ('critter-crow-front', F + '적4_까마귀.png'),
+    ('critter-owl-front', F + '적8_부엉이.png'),
+    ('critter-bug-front', F + '적1_곤충.png'),
+    ('critter-larva-front', F + '적2_애벌레.png'),
+]:
+    save(fit(sprite(rel), 144), name)
+
 # 1안 열차 (옆모습, 기관차는 오른쪽이 앞)
 T = '적/적1안 열차/'
 for name, rel in [
