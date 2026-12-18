@@ -16,6 +16,7 @@ export const IMG = {
   critter: (name: string) => `img-critter-${name}`,
   loco: (world: number) => `img-loco-${world}`,
   car: 'img-car',
+  raidCar: 'img-raid-car',
   link: 'img-link',
   supply: 'img-supply',
 } as const;
@@ -49,6 +50,7 @@ export function images(): Record<string, string> {
     'tex-icon-pause': url('pause'),
     'tex-icon-gear': url('gear'),
     [IMG.car]: url('car'),
+    [IMG.raidCar]: url('raid-car'),
     [IMG.link]: url('link'),
     [IMG.supply]: url('supply'),
   };
@@ -65,11 +67,25 @@ export function images(): Record<string, string> {
 
 /**
  * 판마다 적 그림 (사용자 결정 "홀짝"): 월드 안 홀수 판은 2안 적, 짝수 판(보스판 포함)은 1안 열차.
- * 무한 모드는 2안 적, 레이드는 열차.
+ * 무한 모드는 2안 적, 레이드는 보스 + 위에서 본 차.
  */
 export function enemyArt(world: number, indexInWorld: number, mode: 'stage' | 'endless' | 'raid'): EnemyArt {
   const w = Math.min(5, Math.max(1, world));
   const train = mode === 'raid' || (mode === 'stage' && indexInWorld % 2 === 0);
+  if (mode === 'raid') {
+    // 레이드: 맨 앞 보스 뒤로 위에서 본 차들이 호위
+    return {
+      style: 'train',
+      head: IMG.loco(w),
+      body: [IMG.raidCar],
+      supply: IMG.supply,
+      link: IMG.link,
+      headSize: 100,
+      headFront: 0.38,
+      bodySize: 62,
+      supplySize: 58,
+    };
+  }
   if (train) {
     return {
       style: 'train',

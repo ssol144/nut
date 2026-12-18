@@ -251,4 +251,7 @@ save(fit(lock, 48), 'lock')
 save(fit(pause, 46), 'pause')
 save(fit(gear, 48), 'gear')
 
+# 레이드 호위칸: 위에서 본 차 (오른쪽이 앞, 사용자 결정 "레이드 호위칸으로")
+save(fit(sprite('위에서본차.webp'), 160), 'raid-car')
+
 app_icons()
