@@ -107,11 +107,14 @@ export function enemyArt(world: number, indexInWorld: number, mode: 'stage' | 'e
       supplySize: 58,
     };
   }
+  // 한 판은 한 종류로 통일 (사용자 요청 "1-1 병아리면 뒤도 다 병아리"): 월드 3종을 홀수 판마다 돌림
+  // (1·7판 첫째, 3·9판 둘째, 5판 셋째). 무한 모드는 첫째
   const list = WORLD_CRITTERS[w - 1];
+  const kind = mode === 'stage' ? list[Math.floor((indexInWorld - 1) / 2) % list.length] : list[0];
   return {
     style: 'critter',
-    head: IMG.critter(list[0]),
-    body: list.map((c) => IMG.critter(c)),
+    head: IMG.critter(kind),
+    body: [IMG.critter(kind)],
     supply: IMG.supply,
     link: IMG.link,
     headSize: 74,
