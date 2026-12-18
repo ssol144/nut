@@ -144,3 +144,77 @@ save(fit(sprite('회전 드론 1개.png'), 46), 'drone')
 coin, nut = split('토큰 정면.png')
 save(fit(coin, 48), 'coin')
 save(fit(nut, 48), 'nut')
+
+# 카드 테두리 (등급색: 일반 초록, 희귀 보라, 영웅 주황, 전설 빨강). 가운데는 비어 있음, 9조각으로 늘려 씀
+for name, rel in [
+    ('frame-common', '카드 초록.png'),
+    ('frame-rare', '카드보라.png'),
+    ('frame-epic', '카드주황.png'),
+    ('frame-legendary', '카드빨강.png'),
+]:
+    im = sprite(rel)
+    save(im.resize((200, round(im.height * 200 / im.width)), Image.LANCZOS), name, 90)
+
+
+def app_icons():
+    """앱 아이콘 (앱아이콘_귀여운버전, 사용자 결정): 안드로이드 런처·시작 화면, 웹 아이콘"""
+    src = Image.open(find('아이콘/앱아이콘_귀여운버전.png')).convert('RGB')
+    bg = (30, 27, 58)
+    res = os.path.join(ROOT, 'android', 'app', 'src', 'main', 'res')
+
+    def out(path, im):
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        im.save(path, 'PNG', optimize=True)
+
+    def masked(size, round_):
+        im = src.resize((size * 4, size * 4), Image.LANCZOS)
+        m = Image.new('L', im.size, 0)
+        from PIL import ImageDraw
+
+        d = ImageDraw.Draw(m)
+        if round_:
+            d.ellipse((0, 0, im.width - 1, im.height - 1), fill=255)
+        else:
+            d.rounded_rectangle((0, 0, im.width - 1, im.height - 1), radius=int(im.width * 0.18), fill=255)
+        im = im.convert('RGBA')
+        im.putalpha(m)
+        return im.resize((size, size), Image.LANCZOS)
+
+    for d, m in {'mdpi': 1, 'hdpi': 1.5, 'xhdpi': 2, 'xxhdpi': 3, 'xxxhdpi': 4}.items():
+        legacy = round(48 * m)
+        layer = round(108 * m)
+        out(f'{res}/mipmap-{d}/ic_launcher.png', masked(legacy, False))
+        out(f'{res}/mipmap-{d}/ic_launcher_round.png', masked(legacy, True))
+        # 적응형: 기기가 가운데 72/108만 보여 주므로 그림을 85/108 크기로 가운데에, 둘레는 바탕색
+        b = Image.new('RGB', (layer, layer), bg)
+        k = round(layer * 85 / 108)
+        b.paste(src.resize((k, k), Image.LANCZOS), ((layer - k) // 2, (layer - k) // 2))
+        out(f'{res}/mipmap-{d}/ic_launcher_background.png', b)
+        out(f'{res}/mipmap-{d}/ic_launcher_foreground.png', Image.new('RGBA', (layer, layer), (0, 0, 0, 0)))
+    splash = {
+        'drawable/splash.png': (480, 320),
+        'drawable-port-mdpi/splash.png': (320, 480),
+        'drawable-port-hdpi/splash.png': (480, 800),
+        'drawable-port-xhdpi/splash.png': (720, 1280),
+        'drawable-port-xxhdpi/splash.png': (960, 1600),
+        'drawable-port-xxxhdpi/splash.png': (1280, 1920),
+        'drawable-land-mdpi/splash.png': (480, 320),
+        'drawable-land-hdpi/splash.png': (800, 480),
+        'drawable-land-xhdpi/splash.png': (1280, 720),
+        'drawable-land-xxhdpi/splash.png': (1600, 960),
+        'drawable-land-xxxhdpi/splash.png': (1920, 1280),
+    }
+    for p, (w, h) in splash.items():
+        im = Image.new('RGB', (w, h), bg)
+        s = round(min(w, h) * 0.5)
+        ic = masked(s, False)
+        im.paste(ic, ((w - s) // 2, (h - s) // 2), ic)
+        out(f'{res}/{p}', im)
+    pub = os.path.join(ROOT, 'public')
+    out(os.path.join(pub, 'icon-192.png'), masked(192, False))
+    out(os.path.join(pub, 'apple-touch-icon.png'), src.resize((180, 180), Image.LANCZOS))
+    out(os.path.join(pub, 'favicon-32.png'), masked(32, False))
+    print('앱 아이콘 저장')
+
+
+app_icons()

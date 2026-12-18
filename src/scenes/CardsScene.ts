@@ -14,7 +14,7 @@ import { getSave, updateSave } from '../platform/storage';
 import { myPower } from '../core/progression';
 import { theme, TEX } from '../themes';
 import { ensureWorldTextures } from './BootScene';
-import { createTabBar, createTopBar, FONT, makeButton, makeText, TOP_BAR_H, toast, addBackground } from './ui';
+import { createTabBar, createTopBar, FONT, makeButton, makeText, TOP_BAR_H, toast, addBackground, addFrame } from './ui';
 
 const W = SCREEN.width;
 const H = SCREEN.height;
@@ -76,11 +76,16 @@ export class CardsScene extends Phaser.Scene {
     const g = this.add.graphics();
     g.fillStyle(P.hex.panel, 0.97);
     g.fillRoundedRect(-CARD_W / 2, -CARD_H / 2, CARD_W, CARD_H, 20);
-    g.lineStyle(5, color, open ? 1 : 0.35);
-    g.strokeRoundedRect(-CARD_W / 2, -CARD_H / 2, CARD_W, CARD_H, 20);
+    // 9단계: 등급 테두리 그림 (잠긴 카드는 흐리게)
+    const frame = addFrame(this, TEX.cardFrame(rarity), CARD_W + 8, CARD_H + 8, 40, 0.55);
+    if (!frame) {
+      g.lineStyle(5, color, open ? 1 : 0.35);
+      g.strokeRoundedRect(-CARD_W / 2, -CARD_H / 2, CARD_W, CARD_H, 20);
+    }
     g.fillStyle(color, 0.18);
     g.fillCircle(-CARD_W / 2 + 46, -CARD_H / 2 + 46, 34);
     box.add(g);
+    if (frame) box.add(frame.setAlpha(open ? 1 : 0.4));
     box.add(this.add.image(-CARD_W / 2 + 46, -CARD_H / 2 + 46, TEX.icon(w)).setScale(0.82).setAlpha(open ? 1 : 0.35));
     const tx = -CARD_W / 2 + 90;
     const txt = (yy: number, s2: string, size: number, col: string, weight = '800') =>

@@ -6,7 +6,7 @@ import Phaser from 'phaser';
 import { SCREEN } from '../config/balance';
 import { cardEffect, cardRarity, cardWeapon, isNewWeaponCard, isRareCard, type CardId, type RunBuild } from '../core/upgrades';
 import { theme, TEX } from '../themes';
-import { FONT, makeButton } from './ui';
+import { addFrame, FONT, makeButton } from './ui';
 
 const W = SCREEN.width;
 const H = SCREEN.height;
@@ -79,8 +79,12 @@ export function showUpgradeOverlay(scene: Phaser.Scene, o: UpgradeOverlayOptions
       g.lineStyle(14, P.hex.gold, 0.25);
       g.strokeRoundedRect(-cardW / 2 - 4, -cardH / 2 - 4, cardW + 8, cardH + 8, 30);
     }
-    g.lineStyle(rare ? 8 : 6, color, 1);
-    g.strokeRoundedRect(-cardW / 2, -cardH / 2, cardW, cardH, 26);
+    // 9단계: 등급 테두리 그림 (특별 카드는 금색 선 그대로)
+    const frame = rare ? undefined : addFrame(scene, TEX.cardFrame(rarity), cardW + 12, cardH + 12, 40, 0.8);
+    if (!frame) {
+      g.lineStyle(rare ? 8 : 6, color, 1);
+      g.strokeRoundedRect(-cardW / 2, -cardH / 2, cardW, cardH, 26);
+    }
     // 아이콘 바탕
     g.fillStyle(color, 0.18);
     g.fillCircle(-cardW / 2 + 100, 0, 66);
@@ -109,7 +113,7 @@ export function showUpgradeOverlay(scene: Phaser.Scene, o: UpgradeOverlayOptions
         wordWrap: { width: cardW - 220 },
       })
       .setOrigin(0, 0.5);
-    const parts: Phaser.GameObjects.GameObject[] = [g, icon, tagText, name, desc];
+    const parts: Phaser.GameObjects.GameObject[] = [g, ...(frame ? [frame] : []), icon, tagText, name, desc];
     if (effect) {
       const lv = scene.add
         .text(cardW / 2 - 26, -58, `${T.ui.level} ${effect.level + 1}/${effect.max}`, {

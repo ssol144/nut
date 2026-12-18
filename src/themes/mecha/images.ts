@@ -52,6 +52,7 @@ export function images(): Record<string, string> {
     out[IMG.loco(w)] = url(`loco-${w}`);
   }
   for (const c of CRITTERS) out[IMG.critter(c)] = url(`critter-${c}`);
+  for (const r of ['common', 'rare', 'epic', 'legendary']) out[`tex-frame-${r}`] = url(`frame-${r}`);
   return out;
 }
 

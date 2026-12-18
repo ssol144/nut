@@ -24,6 +24,8 @@ export const TEX = {
   background: (world: number) => `tex-bg-${world}`,
   /** 보스판·레이드 배경 (그림이 없으면 월드 배경) */
   bossBackground: 'tex-bg-boss',
+  /** 9단계 카드 테두리 그림 (등급별, 가운데가 빈 9조각용) */
+  cardFrame: (rarity: string) => `tex-frame-${rarity}`,
   warehouse: 'tex-warehouse',
   nutPile: 'tex-nut-pile',
 } as const;

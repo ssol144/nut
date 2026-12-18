@@ -117,6 +117,44 @@ export function addBackground(scene: Phaser.Scene, key: string): Phaser.GameObje
   return img;
 }
 
+/**
+ * 9조각 테두리: 그림의 네 모서리는 그대로(× scale), 변은 늘려서 w×h 상자를 감싼다.
+ * Phaser NineSlice는 WebGL 전용이라 캔버스에서도 되게 이미지 9장으로 만든다. 그림이 없으면 undefined
+ */
+export function addFrame(
+  scene: Phaser.Scene,
+  key: string,
+  w: number,
+  h: number,
+  slice: number,
+  scale = 1,
+): Phaser.GameObjects.Container | undefined {
+  if (!scene.textures.exists(key)) return undefined;
+  const tex = scene.textures.get(key);
+  const src = tex.getSourceImage() as { width: number; height: number };
+  const sw = src.width;
+  const sh = src.height;
+  const xs = [0, slice, sw - slice, sw];
+  const ys = [0, slice, sh - slice, sh];
+  const c = slice * scale;
+  const dx = [-w / 2, -w / 2 + c, w / 2 - c, w / 2];
+  const dy = [-h / 2, -h / 2 + c, h / 2 - c, h / 2];
+  const parts: Phaser.GameObjects.Image[] = [];
+  for (let j = 0; j < 3; j++)
+    for (let i = 0; i < 3; i++) {
+      if (i === 1 && j === 1) continue;
+      const name = `s${slice}-${i}${j}`;
+      if (!tex.has(name)) tex.add(name, 0, xs[i], ys[j], xs[i + 1] - xs[i], ys[j + 1] - ys[j]);
+      parts.push(
+        scene.add
+          .image(dx[i], dy[j], key, name)
+          .setOrigin(0, 0)
+          .setDisplaySize(Math.max(1, dx[i + 1] - dx[i]), Math.max(1, dy[j + 1] - dy[j])),
+      );
+    }
+  return scene.add.container(0, 0, parts);
+}
+
 export const TOP_BAR_H = 96;
 export const TAB_BAR_H = 112;
 
