@@ -2,10 +2,19 @@
  * 스테이지 정의를 공식으로 만든다 (10장).
  * 계수는 balance.ts의 STAGE_FORMULA에 있다.
  */
+import { layoutKindFor, variantFor } from '../core/layouts';
 import { STAGE_FORMULA as F, WORLD_TUNE } from './balance';
 
 function tuneOf(stage: number): { speedMul: number; segmentMul: number; hpMul: number } {
-  return WORLD_TUNE[Math.ceil(stage / F.stagesPerWorld)] ?? { speedMul: 1, segmentMul: 1, hpMul: 1 };
+  const world = Math.ceil(stage / F.stagesPerWorld);
+  const t = WORLD_TUNE[world];
+  if (!t) return { speedMul: 1, segmentMul: 1, hpMul: 1 };
+  if (t.hpExceptVariants) {
+    const indexInWorld = stage - (world - 1) * F.stagesPerWorld;
+    const variant = variantFor(stage, world, layoutKindFor(indexInWorld));
+    if (t.hpExceptVariants.includes(variant)) return { ...t, hpMul: 1 };
+  }
+  return t;
 }
 
 export type SegmentType = 'normal' | 'supply' | 'head' | 'boss';

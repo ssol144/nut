@@ -220,8 +220,16 @@ export const STAGE_FORMULA = {
  * 월드별 보정 (8-3 사용자 요청 "1-9가 새 계정으로 해도 너무 쉬워 카드를 금방 모은다", C안):
  * 속도 배수, 칸 수 배수 (반올림), 체력 배수. 없는 월드는 1
  */
-export const WORLD_TUNE: Record<number, { speedMul: number; segmentMul: number; hpMul: number }> = {
+export const WORLD_TUNE: Record<
+  number,
+  { speedMul: number; segmentMul: number; hpMul: number; hpExceptVariants?: readonly string[] }
+> = {
   1: { speedMul: 1.3, segmentMul: 1.2, hpMul: 1.5 },
+  /**
+   * 8-3 사용자 요청 "월드 3이 너무 쉽다 (전투력 226 < 권장 262인데 3-1~3-6 모두 100%)".
+   * 세로 지그재그 판(3-3·3-9)은 이미 기준 레벨 근처라 체력을 올리지 않음
+   */
+  3: { speedMul: 1, segmentMul: 1, hpMul: 1.3, hpExceptVariants: ['columnsLeft', 'columnsRight'] },
 };
 
 /** 주인공 */

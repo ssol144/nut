@@ -19,6 +19,16 @@ describe('stages', () => {
     expect(stageSpeed(50)).toBeCloseTo(80);
   });
 
+  it('월드 3 보정: 체력 ×1.3, 세로 지그재그 판(3-3·3-9)은 그대로', () => {
+    expect(buildStage(21).segments[0].hp).toBe(Math.round(baseHp(21) * 1.3 * 8));
+    expect(buildStage(24).segments[0].hp).toBe(Math.round(baseHp(24) * 1.3 * 8));
+    expect(buildStage(23).segments[0].hp).toBe(Math.round(baseHp(23) * 8));
+    expect(buildStage(29).segments[0].hp).toBe(Math.round(baseHp(29) * 8));
+    // 월드 2·4는 그대로
+    expect(buildStage(19).segments[0].hp).toBe(Math.round(baseHp(19) * 8));
+    expect(buildStage(31).segments[0].hp).toBe(Math.round(baseHp(31) * 8));
+  });
+
   it('스테이지 1 (월드 1 보정: 체력 ×1.5, 칸 ×1.2, 속도 ×1.3): 머리 120, 첫 마디 16(15.75 반올림)', () => {
     const s = buildStage(1);
     expect(s.segments).toHaveLength(36);
