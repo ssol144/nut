@@ -2,6 +2,7 @@
  * 공동 레이드 화면 (13장): 이번 주 보스, 그룹 합계 체력 바, 오늘 남은 도전, 기여도 상위, 도전 버튼.
  * 로그인 + 그룹이 있어야 한다 (없으면 랭킹 화면과 같은 안내).
  */
+import { playMusic } from '../platform/music';
 import Phaser from 'phaser';
 import { RAID, SCREEN } from '../config/balance';
 import { isRaidKilled, raidRatio, raidRemainingHp, sortHits, triesLeft } from '../core/raid';
@@ -39,6 +40,7 @@ export class RaidScene extends Phaser.Scene {
   }
 
   create(): void {
+    playMusic('menu');
     ensureWorldTextures(this, 1);
     const bg = addBackground(this);
     this.add.rectangle(0, 0, W, H, P.hex.overlay, 0.5).setOrigin(0, 0);

@@ -42,7 +42,7 @@ export interface SaveData {
   /** 보상 받은 레이드 주간 id (13장) */
   raidRewardsClaimed: string[];
   tutorialDone: boolean;
-  settings: { speed2x: boolean; sound: boolean; vibration: boolean; lowSpec: boolean };
+  settings: { speed2x: boolean; sound: boolean; music: boolean; vibration: boolean; lowSpec: boolean };
 }
 
 const MAX_STAGE = STAGE_FORMULA.stagesPerWorld * STAGE_FORMULA.worlds;
@@ -68,7 +68,7 @@ export function createDefaultSave(now = 0): SaveData {
     weeklyRewardsClaimed: [],
     raidRewardsClaimed: [],
     tutorialDone: false,
-    settings: { speed2x: false, sound: true, vibration: true, lowSpec: false },
+    settings: { speed2x: false, sound: true, music: true, vibration: true, lowSpec: false },
   };
 }
 
@@ -164,6 +164,7 @@ function normalize(raw: Obj): SaveData {
     d.settings = {
       speed2x: bool(s.speed2x, false),
       sound: bool(s.sound, true),
+      music: bool(s.music, true),
       vibration: bool(s.vibration, true),
       lowSpec: bool(s.lowSpec, false),
     };

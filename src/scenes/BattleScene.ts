@@ -3,6 +3,7 @@
  * 게임 규칙은 core/, 수치는 config/, 그림·문구는 themes/에서 가져온다.
  * 무기 처리는 battle/WeaponSystem.ts, 3장 선택 창은 UpgradeOverlay.ts.
  */
+import { playMusic, setMusicPaused } from '../platform/music';
 import Phaser from 'phaser';
 import {
   AIM,
@@ -282,6 +283,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   }
 
   create(): void {
+    playMusic(this.stage.isBoss || this.raid ? 'boss' : 'battle');
     ensureWorldTextures(this, this.stage.world);
     ensureWorldTextures(this, this.bossWorld);
     const bossBg = (this.stage.isBoss && !this.endless) || !!this.raid;
@@ -303,6 +305,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       catchUpPull: CHAIN.catchUpPull,
       catchUpMinExtra: CHAIN.catchUpMinExtra,
       startDistance: CHAIN.startDistance,
+      leadGap: this.stage.isBoss || this.raid ? BOSS.followGap : 0,
     };
     const twin = !this.endless && !this.raid ? this.layout.twin : undefined;
     if (twin) {
@@ -939,16 +942,19 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
   private pause(auto: boolean): void {
     this.state = 'paused';
     this.dragging = false;
+    setMusicPaused(true);
     this.showPauseOverlay(auto);
   }
 
   private resume(): void {
     this.closeOverlay();
     this.state = 'playing';
+    setMusicPaused(false);
   }
 
   private endBattle(cleared: boolean): void {
     this.state = 'ended';
+    setMusicPaused(true);
     this.dragging = false;
     for (const w of this.weapons) w.clear();
     playSound(cleared || this.raid ? 'clear' : 'defeat');

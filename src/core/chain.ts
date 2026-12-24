@@ -27,6 +27,8 @@ export interface ChainOptions {
   catchUpPull: number;
   catchUpMinExtra: number;
   startDistance: number;
+  /** 맨 앞 칸(0번) 바로 뒤에 더 띄울 거리 (보스처럼 큰 머리 뒤 칸이 가려지지 않게). 없으면 0 */
+  leadGap?: number;
 }
 
 export class Chain {
@@ -38,6 +40,7 @@ export class Chain {
   private nextIndex: number;
   readonly catchUpPull: number;
   readonly catchUpMinExtra: number;
+  readonly leadGap: number;
   destroyedCount = 0;
 
   constructor(specs: SegmentSpec[], o: ChainOptions) {
@@ -45,13 +48,14 @@ export class Chain {
     this.catchUpPull = o.catchUpPull;
     this.catchUpMinExtra = o.catchUpMinExtra;
     this.startDistance = o.startDistance;
+    this.leadGap = o.leadGap ?? 0;
     this.nextIndex = specs.length;
     this.segments = specs.map((s, i) => ({
       index: i,
       type: s.type,
       hp: s.hp,
       maxHp: s.hp,
-      d: o.startDistance - i * o.spacing,
+      d: o.startDistance - i * o.spacing - (i > 0 ? this.leadGap : 0),
       alive: true,
       slow: 0,
       slowLeft: 0,
@@ -137,8 +141,9 @@ export class Chain {
       if (!prev) {
         s.d += v0 * dt;
       } else {
-        const target = prev.d - this.spacing;
-        const excess = prev.d - s.d - this.spacing;
+        const gap = this.spacing + (prev.index === 0 ? this.leadGap : 0);
+        const target = prev.d - gap;
+        const excess = prev.d - s.d - gap;
         const v = excess > 0.01 ? v0 + this.catchUpPull * excess + this.catchUpMinExtra : v0;
         s.d = Math.min(s.d + v * dt, target);
       }

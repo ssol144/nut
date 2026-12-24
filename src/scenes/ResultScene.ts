@@ -3,6 +3,7 @@
  * 기록 복사: 결과를 한 줄 문구로 클립보드에 (14장). 그룹에 있으면 순위 변화도 보여준다 (12-3장).
  * 무한 모드 판은 점수·최고 기록을 따로 보여준다.
  */
+import { playMusic } from '../platform/music';
 import Phaser from 'phaser';
 import { REWARDS, SCREEN, STAGE_FORMULA } from '../config/balance';
 import { buildStage } from '../config/stages';
@@ -73,6 +74,7 @@ export class ResultScene extends Phaser.Scene {
   }
 
   create(): void {
+    playMusic('menu');
     if (this.d.raid) {
       this.createRaid(this.d.raid);
       return;

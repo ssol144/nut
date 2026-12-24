@@ -2,6 +2,7 @@
  * 로비 (4장). 상단: 닉네임·코인·황금 너트. 중앙: 월드 탭, 스테이지 10칸(잠금·최고 기록·상자 3개).
  * 하단: 전투 개시 버튼, 탭 5개 (상점·스킬 카드·퀘스트·랭킹은 이후 단계).
  */
+import { playMusic } from '../platform/music';
 import Phaser from 'phaser';
 import { REWARDS, SCREEN, STAGE_FORMULA } from '../config/balance';
 import { buildStage } from '../config/stages';
@@ -53,6 +54,7 @@ export class LobbyScene extends Phaser.Scene {
   }
 
   create(): void {
+    playMusic('menu');
     ensureWorldTextures(this, this.world);
     addBackground(this);
     this.add.rectangle(0, 0, W, H, P.hex.overlay, 0.35).setOrigin(0, 0);

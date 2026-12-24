@@ -2,6 +2,7 @@
  * 설정 화면 (4장): 효과음, 진동, 저사양 모드, 백업 코드(복사·복원), 버전.
  * 계정(닉네임·로그인·로그아웃)과 친구 그룹 줄은 Firebase 설정이 있을 때만 보인다.
  */
+import { refreshMusic } from '../platform/music';
 import Phaser from 'phaser';
 import { ONLINE, SCREEN } from '../config/balance';
 import { APP_VERSION } from '../config/version';
@@ -23,7 +24,7 @@ const H = SCREEN.height;
 const T = theme.text;
 const P = theme.palette;
 
-type ToggleKey = 'sound' | 'vibration' | 'lowSpec';
+type ToggleKey = 'sound' | 'music' | 'vibration' | 'lowSpec';
 
 export class SettingsScene extends Phaser.Scene {
   private back = 'Lobby';
@@ -46,15 +47,16 @@ export class SettingsScene extends Phaser.Scene {
     this.add.rectangle(0, 0, W, H, P.hex.overlay, 0.55).setOrigin(0, 0);
     makeText(this, W / 2, 110, T.settings.title, 52, P.css.title, '900');
 
-    this.toggleRow(205, 'sound', T.settings.sound);
-    this.toggleRow(305, 'vibration', T.settings.vibration);
-    this.toggleRow(405, 'lowSpec', T.settings.lowSpec, T.settings.lowSpecDesc);
+    this.toggleRow(190, 'sound', T.settings.sound);
+    this.toggleRow(285, 'music', T.settings.music, undefined, () => refreshMusic());
+    this.toggleRow(380, 'vibration', T.settings.vibration);
+    this.toggleRow(475, 'lowSpec', T.settings.lowSpec, T.settings.lowSpecDesc);
 
     // 백업 코드
-    addPanel(this, W / 2, 590, 640, 250);
-    makeText(this, W / 2, 498, T.settings.backup, 30, P.css.title, '900', false);
+    addPanel(this, W / 2, 655, 640, 250);
+    makeText(this, W / 2, 563, T.settings.backup, 30, P.css.title, '900', false);
     this.add
-      .text(W / 2, 556, T.settings.backupDesc, {
+      .text(W / 2, 621, T.settings.backupDesc, {
         fontFamily: FONT,
         fontSize: '21px',
         fontStyle: '700',
@@ -63,15 +65,15 @@ export class SettingsScene extends Phaser.Scene {
         wordWrap: { width: 580, useAdvancedWrap: true },
       })
       .setOrigin(0.5);
-    makeButton(this, W / 2 - 150, 652, T.settings.copyCode, () => void this.copyCode(), { w: 270, h: 76, size: 28 });
-    makeButton(this, W / 2 + 150, 652, T.settings.restore, () => void this.restore(), { w: 270, h: 76, size: 28 });
+    makeButton(this, W / 2 - 150, 717, T.settings.copyCode, () => void this.copyCode(), { w: 270, h: 76, size: 28 });
+    makeButton(this, W / 2 + 150, 717, T.settings.restore, () => void this.restore(), { w: 270, h: 76, size: 28 });
 
     if (isOnlineConfigured()) {
-      this.accountRow(790);
-      if (currentAccount()) this.groupRow(900);
+      this.accountRow(850);
+      if (currentAccount()) this.groupRow(955);
     }
 
-    makeButton(this, W / 2, 1060, T.settings.close, () => this.scene.start(this.back), { w: 420, h: 96, size: 34 });
+    makeButton(this, W / 2, 1090, T.settings.close, () => this.scene.start(this.back), { w: 420, h: 96, size: 34 });
     makeText(this, W / 2, 1200, T.settings.version(APP_VERSION), 22, P.css.subText, '700', false);
   }
 
@@ -137,7 +139,7 @@ export class SettingsScene extends Phaser.Scene {
     }
   }
 
-  private toggleRow(y: number, key: ToggleKey, label: string, desc?: string): void {
+  private toggleRow(y: number, key: ToggleKey, label: string, desc?: string, onChange?: () => void): void {
     addPanel(this, W / 2, y, 640, 90);
     this.add
       .text(W / 2 - 296, desc ? y - 14 : y, label, { fontFamily: FONT, fontSize: '30px', fontStyle: '800', color: P.css.title })
@@ -150,6 +152,7 @@ export class SettingsScene extends Phaser.Scene {
     const b = makeButton(this, W / 2 + 230, y, '', () => {
       updateSave((s) => ({ ...s, settings: { ...s.settings, [key]: !s.settings[key] } }));
       paint();
+      onChange?.();
     }, { w: 140, h: 64, size: 26 });
     const paint = () => {
       const on = getSave().settings[key];

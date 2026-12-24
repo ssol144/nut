@@ -202,6 +202,7 @@ export const text: ThemeText = {
   settings: {
     title: '설정',
     sound: '효과음',
+    music: '배경음악',
     vibration: '진동',
     lowSpec: '저사양 모드',
     lowSpecDesc: '파편·피해 숫자를 줄여 느린 폰에서 부드럽게',

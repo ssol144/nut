@@ -154,3 +154,15 @@ describe('무한 모드: 이어 붙이기와 정리', () => {
     expect(c.aliveCount).toBe(3);
   });
 });
+
+describe('leadGap (보스 뒤 간격)', () => {
+  it('0번 칸 뒤만 더 띄우고, 움직여도 유지된다', () => {
+    const c = new Chain(specs(4), { spacing: 50, catchUpPull: 10, catchUpMinExtra: 60, startDistance: 1000, leadGap: 40 });
+    const d = () => c.segments.map((s) => s.d);
+    expect(d()).toEqual([1000, 910, 860, 810]);
+    for (let i = 0; i < 60; i++) c.update(1 / 60, 100);
+    const [a, b, e] = d();
+    expect(a - b).toBeCloseTo(90, 5);
+    expect(b - e).toBeCloseTo(50, 5);
+  });
+});

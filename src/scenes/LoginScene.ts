@@ -2,6 +2,7 @@
  * 로그인 화면 (4장, 12-1장): Google로 로그인 / 로그인 없이 하기.
  * Firebase 설정이 없거나, 이미 로그인했거나, "로그인 없이 하기"를 고른 적이 있으면 Boot에서 건너뛴다.
  */
+import { playMusic } from '../platform/music';
 import Phaser from 'phaser';
 import { SCREEN } from '../config/balance';
 import { setGuest, signInWithGoogle } from '../online/auth';
@@ -29,6 +30,7 @@ export class LoginScene extends Phaser.Scene {
   }
 
   create(): void {
+    playMusic('menu');
     ensureWorldTextures(this, 1);
     addBackground(this);
     this.add.rectangle(0, 0, W, H, P.hex.overlay, 0.45).setOrigin(0, 0);

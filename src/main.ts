@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { SCREEN } from './config/balance';
 import { initSound } from './platform/sound';
+import { initMusic } from './platform/music';
 import { theme } from './themes';
 import { BootScene } from './scenes/BootScene';
 import { BattleScene } from './scenes/BattleScene';
@@ -21,6 +22,7 @@ import { ResultScene } from './scenes/ResultScene';
 document.title = theme.text.gameTitle;
 
 initSound();
+initMusic();
 
 /** 테마 글꼴을 먼저 불러온 뒤 시작 (캔버스 글씨는 글꼴이 없으면 기기 글꼴로 그려지고 다시 그리지 않음). 실패하거나 2초가 넘으면 그냥 시작 */
 async function loadFont(): Promise<void> {

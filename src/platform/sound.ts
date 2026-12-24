@@ -31,6 +31,11 @@ function ensureCtx(): AudioContext | null {
   return ctx;
 }
 
+/** 배경음악(platform/music.ts)이 같은 오디오를 쓴다 */
+export function audioContext(): AudioContext | null {
+  return ensureCtx();
+}
+
 /** 아이폰·크롬은 사용자가 화면을 눌러야 소리가 난다: 첫 터치에 깨움 */
 export function initSound(): void {
   const wake = () => {

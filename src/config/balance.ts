@@ -513,6 +513,8 @@ export const BOSS = {
   /** 등장 경고 표시 시간 (초) */
   introTime: 2.2,
   radius: 50,
+  /** 보스 바로 뒤 칸을 더 띄우는 거리 (px). 보스 그림(140px)이 뒤 칸을 가려서 (v0.10.5 사용자 요청) */
+  followGap: 46,
 } as const;
 
 /** 무적(개발자 메뉴) 또는 부활 시 행렬을 경로 뒤로 미는 거리 */
@@ -529,6 +531,12 @@ export const HAPTICS = {
 export const SOUND = {
   master: 0.5,
   minGapMs: { shoot: 90, break: 45, bigBreak: 120, button: 60, default: 40 } as Record<string, number>,
+  /** 배경음악 크기 (효과음보다 작게) */
+  music: 0.16,
+  /** 일시정지 중 배경음악 크기 배수 */
+  musicPausedMul: 0.35,
+  /** 곡을 바꿀 때 줄였다 키우는 시간 (초) */
+  musicFade: 0.6,
 } as const;
 
 /** 저사양 모드 (3-3c): 파편·피해 숫자를 줄이고 연기를 끔 */

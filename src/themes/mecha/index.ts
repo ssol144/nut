@@ -4,6 +4,7 @@ import { palette } from './palette';
 import { text } from './text';
 import * as trains from './trains';
 import { sounds } from './sounds';
+import { music } from './music';
 import * as warehouse from './warehouse';
 import * as appIcon from './appIcon';
 import { images } from './images';
@@ -30,6 +31,7 @@ export const mechaTheme: Theme = {
   drawWarehouse: warehouse.drawWarehouse,
   drawNutPile: warehouse.drawNutPile,
   sounds,
+  music,
   images,
   // 적 그림 파일(2안 캐릭터·1안 열차)은 끔: 사용자 결정 "적 이미지가 안 맞아 예전 코드 열차로" (v0.10.3).
   // 다시 쓰려면 enemyArt를 넣는다

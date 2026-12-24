@@ -253,6 +253,7 @@ export interface ThemeText {
   settings: {
     title: string;
     sound: string;
+    music: string;
     vibration: string;
     lowSpec: string;
     lowSpecDesc: string;
@@ -477,6 +478,8 @@ export interface Theme {
   appIconVariants: number;
   /** 효과음 (id → 합성할 음 목록). 재생은 platform/sound.ts */
   sounds: Record<string, SoundSpec>;
+  /** 배경음악 (menu·battle·boss) */
+  music?: Record<string, MusicTrack>;
   /** 9단계: 그림 파일 (텍스처 이름 → 주소). 같은 이름의 코드 그림은 만들지 않음 */
   images?: () => Record<string, string>;
   /** 9-4 뒤: 화면 글꼴 파일 (없으면 기기 글꼴). 게임 시작 전에 불러옴 */
@@ -496,3 +499,21 @@ export interface Tone {
   attack?: number;
 }
 export type SoundSpec = Tone[];
+
+/**
+ * 배경음악 한 곡 (코드 합성, 반복 재생). 줄마다 한 칸 = 8분음표.
+ * 음: 'C4' 'F#5'처럼 쓰고, '.'은 쉼, '~'는 앞 음을 한 칸 더 끎. 칸은 공백으로 나눔.
+ * 드럼: k 킥, s 스네어, h 하이햇, '.' 쉼
+ */
+export interface MusicTrack {
+  bpm: number;
+  lead: string;
+  bass: string;
+  /** 화음 (한 칸에 음 여러 개는 '+'로: 'C4+E4+G4') */
+  pad?: string;
+  drums?: string;
+  leadWave: OscillatorType;
+  bassWave: OscillatorType;
+  /** 곡 크기 (0~1, 전체 음악 크기에 곱함) */
+  vol: number;
+}

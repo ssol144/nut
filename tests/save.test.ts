@@ -40,7 +40,7 @@ describe('저장 데이터', () => {
     expect(s.stageRecords['2']).toEqual({ bestPercent: 100, chests: [true, false, false], firstClearClaimed: false });
     expect(s.cards.laser).toEqual({ unlocked: true, level: 1, shards: 0 }); // 기본 무기는 잠기지 않음
     expect('hacker' in s.cards).toBe(false);
-    expect(s.settings).toEqual({ speed2x: false, sound: false, vibration: true, lowSpec: false });
+    expect(s.settings).toEqual({ speed2x: false, sound: false, music: true, vibration: true, lowSpec: false });
   });
 
   it('버전 1 → 2: 레일건 카드를 유도 미사일 카드로 합침 (레벨은 높은 쪽, 조각은 합침)', () => {
