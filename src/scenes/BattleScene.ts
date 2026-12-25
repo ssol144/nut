@@ -221,6 +221,7 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
           withSupply: true,
           hpGrowth: data.sim?.hpGrowth,
           perIndexHp: data.sim?.perIndexHp,
+          hpMul: data.sim?.hpMul,
         });
     this.state = 'ready';
     this.views = [];

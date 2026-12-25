@@ -22,6 +22,8 @@ export interface SimOptions {
   cardLevel: number;
   speed: number;
   hpGrowth?: number;
+  /** 체력 전체 배수 (hm=) */
+  hpMul?: number;
   perIndexHp?: number;
   endless?: boolean;
   /** 무한 모드 체력 증가율 시험값 (eg=1.3) */
@@ -55,6 +57,7 @@ export function simFromHash(): SimOptions | null {
     speed: Number(kv.spd ?? 8),
     hpGrowth: kv.hp ? Number(kv.hp) : undefined,
     perIndexHp: kv.pi ? Number(kv.pi) : undefined,
+    hpMul: kv.hm ? Number(kv.hm) : undefined,
     weapons: kv.w
       ? kv.w
           .split('+')

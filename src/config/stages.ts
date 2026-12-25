@@ -44,6 +44,8 @@ export interface StageOptions {
   /** 난이도 측정용: 체력 증가율·칸 번호별 증가 덮어쓰기 (#sim) */
   hpGrowth?: number;
   perIndexHp?: number;
+  /** 난이도 측정용: 체력 전체 배수 (#sim hm=) */
+  hpMul?: number;
 }
 
 export function segmentCount(stage: number): number {
@@ -67,7 +69,7 @@ export function buildStage(stage: number, opts: StageOptions = {}): StageDef {
   const world = Math.ceil(stage / F.stagesPerWorld);
   const indexInWorld = stage - (world - 1) * F.stagesPerWorld;
   const isBoss = indexInWorld === F.stagesPerWorld;
-  const base = baseHp(stage, opts.hpGrowth) * tuneOf(stage).hpMul;
+  const base = baseHp(stage, opts.hpGrowth) * tuneOf(stage).hpMul * (opts.hpMul ?? 1);
   const perIndex = opts.perIndexHp ?? F.perIndexHp;
   const total = segmentCount(stage);
 

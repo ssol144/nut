@@ -26,16 +26,22 @@ describe('Chain', () => {
     for (let i = 1; i < 5; i++) expect(c.segments[i - 1].d - c.segments[i].d).toBeCloseTo(50);
   });
 
-  it('중간 마디가 파괴되면 뒤 마디가 스프링처럼 빠르게 따라잡는다', () => {
+  it('중간 마디가 파괴되면 앞쪽 몸이 뒤로 물러나 붙는다 (뒤 칸은 그대로 진행)', () => {
     const c = make();
     c.damage(c.segments[2], 999);
     // 빈자리: 1번(950)과 3번(850) 사이 100 → 초과 50
     c.update(1 / 60, 40);
-    // 앞 마디가 먼저 40/60 전진 → 초과 거리 50 + 40/60
-    // 첫 프레임 속도 = 40 + 10 × (50 + 40/60) + 60
-    expect(c.segments[3].d - 850).toBeCloseTo((40 + 10 * (50 + 40 / 60) + 60) / 60, 5);
+    // 뒤 칸(3·4번)은 기본 속도만큼만 전진
+    expect(c.segments[3].d - 850).toBeCloseTo(40 / 60, 5);
+    // 앞 칸(0·1번)은 함께 물러남: 전진 40/60 − (10 × 50 + 60)/60
+    const back = (10 * 50 + 60) / 60;
+    expect(c.segments[1].d - 950).toBeCloseTo(40 / 60 - back, 5);
+    expect(c.segments[0].d - 1000).toBeCloseTo(40 / 60 - back, 5);
     run(c, 0.3, 40);
     expect(c.segments[1].d - c.segments[3].d).toBeCloseTo(50, 5);
+    expect(c.segments[0].d - c.segments[1].d).toBeCloseTo(50, 5);
+    // 맨 앞은 0.3초 + 1프레임 전진분에서 빈자리 1칸(50)만큼 뒤로
+    expect(c.segments[0].d).toBeCloseTo(1000 + 40 * (0.3 + 1 / 60) - 50, 1);
   });
 
   it('1칸 빈자리는 0.25초 안에 메워진다 (돌진 중에도)', () => {

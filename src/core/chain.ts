@@ -1,10 +1,11 @@
 /**
  * 행렬(지네)의 마디 이동.
- * - 맨 앞 살아있는 마디는 기본 속도로 전진한다.
+ * - 모든 살아있는 마디는 기본 속도로 전진한다.
  * - 얼어붙은(감속) 마디가 있으면 행렬 전체가 느려진다.
- * - 뒤 마디는 앞 마디와 간격이 기본 간격보다 벌어져 있으면 스프링처럼 따라잡는다:
- *   속도 = 현재 속도 + pull × (벌어진 거리 − 간격) + minExtra.
- *   기본 간격보다 가까워지지는 않는다.
+ * - 중간 마디가 부서져 빈자리가 생기면 빈자리 앞쪽 몸 전체가 뒤로 물러나 뒤 마디에 붙는다
+ *   (v0.11.0 사용자 요청 "몸이 뒤로 붙어야 한다": 칸을 부술수록 열차가 뒤로 밀림. 예전엔 뒤 칸이 따라잡음):
+ *   물러나는 속도 = pull × (벌어진 거리 − 간격) + minExtra. 기본 간격보다 가까워지지는 않는다.
+ *   맨 앞 마디가 부서지면 다음 칸이 새 머리가 되므로 그만큼(간격 1칸) 뒤에서 시작하는 셈.
  */
 import type { SegmentSpec, SegmentType } from '../config/stages';
 
@@ -131,23 +132,28 @@ export class Chain {
     const frozen = this.freezeLeft > 0;
     if (frozen) this.freezeLeft = Math.max(0, this.freezeLeft - dt);
     const v0 = frozen ? 0 : speed * (1 - this.currentSlow());
-    let prev: Segment | undefined;
+    const alive: Segment[] = [];
     for (const s of this.segments) {
       if (!s.alive) continue;
       if (s.slowLeft > 0) {
         s.slowLeft = Math.max(0, s.slowLeft - dt);
         if (s.slowLeft === 0) s.slow = 0;
       }
-      if (!prev) {
-        s.d += v0 * dt;
-      } else {
-        const gap = this.spacing + (prev.index === 0 ? this.leadGap : 0);
-        const target = prev.d - gap;
-        const excess = prev.d - s.d - gap;
-        const v = excess > 0.01 ? v0 + this.catchUpPull * excess + this.catchUpMinExtra : v0;
-        s.d = Math.min(s.d + v * dt, target);
+      alive.push(s);
+    }
+    // 꼬리부터 앞으로: 뒤쪽 빈자리들이 메워지는 만큼 그 앞 몸 전체가 함께 물러남
+    let shift = 0;
+    for (let i = alive.length - 1; i >= 0; i--) {
+      const s = alive[i];
+      const ahead = alive[i - 1];
+      let retreat = 0;
+      if (ahead) {
+        const gap = this.spacing + (ahead.index === 0 ? this.leadGap : 0);
+        const excess = ahead.d - s.d - gap;
+        if (excess > 0.01) retreat = Math.min(excess, (this.catchUpPull * excess + this.catchUpMinExtra) * dt);
       }
-      prev = s;
+      s.d += v0 * dt - shift;
+      shift += retreat;
     }
   }
 
