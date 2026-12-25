@@ -82,7 +82,8 @@ export class ShopScene extends Phaser.Scene {
     y += 48;
     this.layer.add(makeText(this, W / 2, y, T.shop.capsuleDesc(CAPSULE.shardsPerDraw), 21, P.css.subText, '700'));
     y += 120;
-    const cap = this.add.image(W / 2, y, TEX.icon('capsule')).setScale(2.6);
+    const cap = this.add.image(W / 2, y, TEX.icon('capsule'));
+    cap.setScale(170 / cap.height);
     this.tweens.add({ targets: cap, y: y - 10, duration: 900, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
     this.layer.add(cap);
     y += 130;

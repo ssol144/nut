@@ -868,6 +868,8 @@ export class BattleScene extends Phaser.Scene implements WeaponHost {
       if (this.state === 'ready') {
         if (over.length > 0) return; // 제목(개발자 메뉴), 로비로 버튼
         this.startBattle();
+        // 중앙형: 시작하려고 누른 손가락은 조준으로 치지 않음 → 자동 조준으로 시작 (v0.10.6 사용자 요청)
+        if (this.layout.kind === 'center') return;
       } else if (this.state === 'paused') {
         if (over.length === 0) this.resume();
         return;

@@ -71,6 +71,8 @@ export function images(): Record<string, string> {
   // 랜덤 보급 무기: 카드 아이콘과 로봇 위 룰렛 표시
   out['tex-icon-gacha'] = url('gacha');
   out['tex-proj-gacha'] = url('gacha');
+  // 상점 보급 캡슐 (v0.10.6 사용자 요청): 같은 그림을 크게
+  out['tex-icon-capsule'] = url('capsule');
   for (const k of ['btn-orange', 'btn-blue', 'btn-purple', 'btn-gray', 'panel', 'panel-on', 'topbar', 'tab-on', 'tabbar', 'pill'])
     out[`tex-ui-${k}`] = url(`ui-${k}`);
   return out;
